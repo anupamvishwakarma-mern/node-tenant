@@ -1,0 +1,27 @@
+{
+  "name": "example-nestjs-typeorm-postgres",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Example: NestJS + TypeORM + PostgreSQL multi-tenant app",
+  "type": "module",
+  "scripts": {
+    "dev": "nest start --watch",
+    "build": "echo \"Example — run with pnpm dev\"",
+    "start": "node dist/main"
+  },
+  "dependencies": {
+    "@node-tenant/tenant-core": "workspace:*",
+    "@node-tenant/tenant-nestjs": "workspace:*",
+    "@node-tenant/tenant-storage-typeorm": "workspace:*",
+    "@nestjs/common": "^10.3.0",
+    "@nestjs/core": "^10.3.0",
+    "@nestjs/platform-express": "^10.3.0",
+    "reflect-metadata": "^0.2.1",
+    "rxjs": "^7.8.0",
+    "typeorm": "^0.3.20"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^10.3.0",
+    "typescript": "^5.4.0"
+  }
+}

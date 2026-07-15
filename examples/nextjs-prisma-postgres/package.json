@@ -1,0 +1,29 @@
+{
+  "name": "example-nextjs-prisma-postgres",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Example: Next.js + Prisma + PostgreSQL multi-tenant app",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "echo \"Example — run with pnpm dev\"",
+    "start": "next start",
+    "db:push": "prisma db push"
+  },
+  "dependencies": {
+    "@node-tenant/tenant-core": "workspace:*",
+    "@node-tenant/tenant-next": "workspace:*",
+    "@node-tenant/tenant-storage-prisma": "workspace:*",
+    "@node-tenant/tenant-prisma": "workspace:*",
+    "@prisma/client": "^5.10.0",
+    "next": "^14.2.0",
+    "react": "^18.3.0",
+    "react-dom": "^18.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/react": "^18.3.0",
+    "prisma": "^5.10.0",
+    "typescript": "^5.4.0"
+  }
+}

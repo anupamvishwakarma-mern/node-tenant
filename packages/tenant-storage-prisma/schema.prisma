@@ -1,0 +1,103 @@
+// Prisma schema for @node-tenant/tenant public control layer.
+// Copy this into your app's schema.prisma or use prisma merge.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model TenantOrganization {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  metadata  Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tenants   Tenant[]
+
+  @@map("tenant_organizations")
+}
+
+model Tenant {
+  id             String              @id @default(cuid())
+  organizationId String?
+  organization   TenantOrganization? @relation(fields: [organizationId], references: [id])
+  name           String
+  slug           String              @unique
+  strategy       String              @default("tenantId")
+  status         String              @default("active")
+  config         Json                @default("{}")
+  metadata       Json?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  domains              TenantDomain[]
+  sourceRelationships  TenantRelationship[] @relation("SourceTenant")
+  targetRelationships  TenantRelationship[] @relation("TargetTenant")
+  ownedShares          ResourceShare[]      @relation("OwnerTenant")
+  receivedShares       ResourceShare[]      @relation("TargetTenant")
+  auditLogs            AuditLog[]
+
+  @@map("tenants")
+}
+
+model TenantDomain {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  domain    String   @unique
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@map("tenant_domains")
+}
+
+model TenantRelationship {
+  id             String   @id @default(cuid())
+  sourceTenantId String
+  targetTenantId String
+  sourceTenant   Tenant   @relation("SourceTenant", fields: [sourceTenantId], references: [id])
+  targetTenant   Tenant   @relation("TargetTenant", fields: [targetTenantId], references: [id])
+  type           String
+  metadata       Json?
+  createdAt      DateTime @default(now())
+
+  @@unique([sourceTenantId, targetTenantId, type])
+  @@map("tenant_relationships")
+}
+
+model ResourceShare {
+  id             String   @id @default(cuid())
+  resourceType   String
+  resourceId     String
+  ownerTenantId  String
+  targetTenantId String
+  ownerTenant    Tenant   @relation("OwnerTenant", fields: [ownerTenantId], references: [id])
+  targetTenant   Tenant   @relation("TargetTenant", fields: [targetTenantId], references: [id])
+  permission     String   @default("read")
+  expiresAt      DateTime?
+  metadata       Json?
+  createdAt      DateTime @default(now())
+
+  @@unique([resourceType, resourceId, ownerTenantId, targetTenantId])
+  @@map("resource_shares")
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id])
+  action       String
+  actorId      String?
+  resourceType String?
+  resourceId   String?
+  metadata     Json?
+  createdAt    DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+  @@map("audit_logs")
+}
