@@ -1,6 +1,6 @@
 {
   "name": "@node-tenant/tenant-mongoose",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Mongoose multi-tenant connection switcher for @node-tenant/tenant",
   "license": "MIT",
   "type": "module",
@@ -14,7 +14,7 @@
     } },
   "files": ["dist"],
   "scripts": { "build": "tsup", "dev": "tsup --watch", "clean": "rimraf dist" },
-  "dependencies": { "@node-tenant/tenant-core": "workspace:*" },
+  "dependencies": { "@node-tenant/tenant-core": "^0.1.0" },
   "peerDependencies": { "mongoose": ">=7.0.0" },
   "devDependencies": { "mongoose": "^8.2.0", "rimraf": "^5.0.5", "tsup": "^8.0.0", "typescript": "^5.4.0" }
 }

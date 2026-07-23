@@ -1,9 +1,9 @@
 {
   "name": "@node-tenant/tenant-monorepo",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Enterprise Multi-Tenant Platform for Node.js",
-  "author": "AdPulseFlow",
+  "author": "Anupam Vishwakarma",
   "license": "MIT",
   "engines": {
     "node": ">=20.0.0",
@@ -11,8 +11,7 @@
   },
   "packageManager": "pnpm@9.0.0",
   "workspaces": [
-    "packages/*",
-    "examples/*"
+    "packages/*"
   ],
   "scripts": {
     "build": "turbo run build",
