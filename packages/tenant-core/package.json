@@ -9,13 +9,15 @@
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
-    ".":{
+    ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
@@ -30,6 +32,13 @@
     "typescript": "^5.4.0",
     "vitest": "^1.4.0"
   },
-  "keywords": ["multi-tenant", "tenant", "saas", "node", "typescript"]
+  "keywords": [
+    "multi-tenant",
+    "tenant",
+    "saas",
+    "node",
+    "typescript",
+    "node-tenant",
+    "multi-tenancy"
+  ]
 }
-

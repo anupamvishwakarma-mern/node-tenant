@@ -318,7 +318,11 @@ export default function MongoTenantPage() {
             difference is the <em>layer of abstraction</em> they provide:
           </p>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
+          <Alert type="warning">
+            These packages only handle database connections and schema scoping. To use them, you must install and initialize the <Link href="/docs/tenant-core" className="text-[#087ea4] hover:underline font-semibold">@node-tenant/tenant-core</Link> engine which provides the underlying <code>TenantManager</code>.
+          </Alert>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6 mt-4">
             {/* mongodb card */}
             <div className="rounded-xl border border-blue-200 bg-blue-50 p-5">
               <div className="flex items-center gap-2 mb-3">
@@ -948,27 +952,28 @@ const products = await Product.find({ inStock: true });`} />
           </SectionHeading>
 
           <p className="text-gray-700 mb-5">
-            Both packages implement the <strong>Database-per-Tenant</strong>{" "}
-            strategy. Here's how it compares to other MongoDB isolation approaches:
+            Understanding when to use which package is critical for your data isolation strategy:
           </p>
+          <ul className="list-disc list-inside text-gray-700 mb-5 space-y-2">
+            <li>
+              <strong>Strategy 1: Database-per-Tenant</strong> (Dedicated Isolation). 
+              If you need maximum isolation, use the <code>@node-tenant/tenant-mongodb</code> or <code>@node-tenant/tenant-mongoose</code> packages described on this page. They dynamically provision and switch databases per tenant.
+            </li>
+            <li>
+              <strong>Strategy 2: Shared Database (`tenantId`)</strong> (Logical Isolation). 
+              If you want all tenants to share the same database, you do <strong>not</strong> need the adapters on this page. Instead, use the raw MongoDB driver alongside the <Link href="/docs/tenant-storage-mongodb" className="text-[#087ea4] hover:underline font-semibold">@node-tenant/tenant-storage-mongodb</Link> package, manually filtering queries by a <code>tenantId</code> field.
+            </li>
+          </ul>
 
           <div className="space-y-3 mb-6">
             {[
               {
-                strategy: "Database per Tenant ✓ (this package)",
+                strategy: "Database per Tenant ✓ (tenant-mongodb packages)",
                 isolation: "Maximum",
                 performance: "High",
                 complexity: "Medium",
                 bestFor: "Enterprise / regulated industries (HIPAA, GDPR)",
                 highlight: true,
-              },
-              {
-                strategy: "Collection prefix per Tenant",
-                isolation: "Medium",
-                performance: "High",
-                complexity: "Low",
-                bestFor: "Simple SaaS apps with few tenants",
-                highlight: false,
               },
               {
                 strategy: "Shared Collection (tenantId field)",
@@ -1007,6 +1012,39 @@ const products = await Product.find({ inStock: true });`} />
               </div>
             ))}
           </div>
+
+          <h4 className="font-semibold text-gray-800 mb-2 mt-8">Strategy 1: Database-per-Tenant (Using Adapters)</h4>
+          <p className="text-gray-700 mb-4 text-sm">Use <code>createMongoDBDatabaseAdapter</code> to automatically provision and switch to separate databases.</p>
+          <CodeSnippet code={`import { createMongoDBDatabaseAdapter } from '@node-tenant/tenant-mongodb';
+
+const dbAdapter = createMongoDBDatabaseAdapter({ client: mongoClient });
+const manager = new TenantManager({ storage, databaseAdapter: dbAdapter });
+
+app.get('/api/orders', async (req, res) => {
+  // Automatically switches to tenant_acme, tenant_globex, etc.
+  const db = await dbAdapter.switchTenant((req as any).tenant);
+  const orders = await db.collection('orders').find({}).toArray();
+  res.json(orders);
+});`} />
+
+          <h4 className="font-semibold text-gray-800 mb-2 mt-8">Strategy 2: Shared Database (tenantId)</h4>
+          <p className="text-gray-700 mb-4 text-sm">Omit the database adapter. Query the shared master database directly and filter by the tenant's ID.</p>
+          <CodeSnippet code={`const manager = new TenantManager({ storage }); // No database adapter
+
+app.get('/api/orders', async (req, res) => {
+  const tenant = (req as any).tenant;
+  
+  // Use masterDb and manually append { tenantId: tenant.id }
+  const orders = await masterDb.collection('orders').find({ tenantId: tenant.id }).toArray();
+  res.json(orders);
+});
+
+app.post('/api/orders', async (req, res) => {
+  const tenant = (req as any).tenant;
+  // Always attach tenantId on insertion
+  await masterDb.collection('orders').insertOne({ ...req.body, tenantId: tenant.id });
+  res.status(201).send();
+});`} />
         </section>
 
         <hr className="my-10 border-gray-100" />

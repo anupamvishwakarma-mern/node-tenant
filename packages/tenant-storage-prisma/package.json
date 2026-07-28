@@ -8,14 +8,17 @@
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
-    ".":{
+    ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
     "./schema": "./schema.prisma"
   },
-  "files": ["dist", "schema.prisma"],
+  "files": [
+    "dist",
+    "schema.prisma"
+  ],
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
@@ -35,6 +38,12 @@
     "tsup": "^8.0.0",
     "typescript": "^5.4.0",
     "vitest": "^1.4.0"
-  }
+  },
+  "keywords": [
+    "multi-tenant",
+    "tenant",
+    "saas",
+    "node-tenant",
+    "multi-tenancy"
+  ]
 }
-

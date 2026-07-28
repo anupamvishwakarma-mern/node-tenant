@@ -200,7 +200,9 @@ app.listen(3000, () => console.log('Server is running on port 3000'));`} />
               
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                 <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
-                  <h4 className="font-semibold text-sm text-gray-900">@node-tenant/tenant-core</h4>
+                  <Link href="/docs/tenant-core" className="hover:opacity-80 transition-opacity block">
+                    <h4 className="font-semibold text-sm text-[#087ea4] hover:underline flex items-center gap-1">@node-tenant/tenant-core <ExternalLink className="w-3.5 h-3.5" /></h4>
+                  </Link>
                   <p className="text-xs text-gray-600 mt-1">Core orchestration engine, context manager, permission engine, and hooks.</p>
                 </div>
                 <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
@@ -270,11 +272,15 @@ app.listen(3000, () => console.log('Server is running on port 3000'));`} />
 
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
                 <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
-                  <h4 className="font-semibold text-xs text-gray-900">@node-tenant/tenant-storage-prisma</h4>
+                  <Link href="/docs/tenant-storage-prisma" className="hover:opacity-80 transition-opacity block">
+                    <h4 className="font-semibold text-xs text-[#087ea4] hover:underline flex items-center gap-1">@node-tenant/tenant-storage-prisma <ExternalLink className="w-3 h-3" /></h4>
+                  </Link>
                   <p className="text-[11px] text-gray-600 mt-1">Store tenant metadata using Prisma.</p>
                 </div>
                 <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
-                  <h4 className="font-semibold text-xs text-gray-900">@node-tenant/tenant-storage-mongodb</h4>
+                  <Link href="/docs/tenant-storage-mongodb" className="hover:opacity-80 transition-opacity block">
+                    <h4 className="font-semibold text-xs text-[#087ea4] hover:underline flex items-center gap-1">@node-tenant/tenant-storage-mongodb <ExternalLink className="w-3 h-3" /></h4>
+                  </Link>
                   <p className="text-[11px] text-gray-600 mt-1">Store tenant metadata in MongoDB collections.</p>
                 </div>
                 <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
@@ -315,7 +321,9 @@ app.listen(3000, () => console.log('Server is running on port 3000'));`} />
                   <p className="text-xs text-gray-600 mt-1">Manages dynamically created tenant MySQL databases.</p>
                 </div>
                 <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
-                  <h4 className="font-semibold text-sm text-gray-900">@node-tenant/tenant-mongodb</h4>
+                  <Link href="/docs/mongo-tenant" className="hover:opacity-80 transition-opacity block">
+                    <h4 className="font-semibold text-sm text-[#087ea4] hover:underline flex items-center gap-1">@node-tenant/tenant-mongodb <ExternalLink className="w-3.5 h-3.5" /></h4>
+                  </Link>
                   <p className="text-xs text-gray-600 mt-1">Manages connection switching and isolation in MongoDB.</p>
                 </div>
                 <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
@@ -344,7 +352,9 @@ app.listen(3000, () => console.log('Server is running on port 3000'));`} />
 
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
                 <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
-                  <h4 className="font-semibold text-sm text-gray-900">@node-tenant/tenant-express</h4>
+                  <Link href="/docs/tenant-express" className="hover:opacity-80 transition-opacity block">
+                    <h4 className="font-semibold text-sm text-[#087ea4] hover:underline flex items-center gap-1">@node-tenant/tenant-express <ExternalLink className="w-3.5 h-3.5" /></h4>
+                  </Link>
                   <p className="text-xs text-gray-600 mt-1">Express middlewares, context bindings, and header resolution.</p>
                 </div>
                 <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">

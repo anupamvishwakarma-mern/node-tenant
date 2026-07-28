@@ -1,6 +1,6 @@
 {
   "name": "@node-tenant/tenant-storage-mongodb",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "MongoDB storage adapter for @node-tenant/tenant",
   "license": "MIT",
   "type": "module",
@@ -8,13 +8,15 @@
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
-    ".":{
+    ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
@@ -22,7 +24,7 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@node-tenant/tenant-core": "workspace:*"
+    "@node-tenant/tenant-core": "^0.1.0"
   },
   "peerDependencies": {
     "mongodb": ">=6.0.0"
@@ -33,6 +35,12 @@
     "tsup": "^8.0.0",
     "typescript": "^5.4.0",
     "vitest": "^1.4.0"
-  }
+  },
+  "keywords": [
+    "multi-tenant",
+    "tenant",
+    "saas",
+    "node-tenant",
+    "multi-tenancy"
+  ]
 }
-

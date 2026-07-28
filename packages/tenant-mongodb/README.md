@@ -462,13 +462,49 @@ export class OrdersService {
 
 ## Multi-Tenant Strategies
 
-This package implements the **Database-per-Tenant** strategy:
+This package explicitly implements the **Database-per-Tenant** strategy (the `database` strategy). The `createMongoDBDatabaseAdapter` always connects to a separate database per tenant, isolated by the tenant's slug.
 
-| Strategy | Isolation | Best For |
-|---|---|---|
-| **Database per Tenant** ← this package | 🔒 Maximum | Enterprise, GDPR/HIPAA regulated apps |
-| Collection prefix per Tenant | 🔑 Medium | Simple SaaS with few tenants |
-| Shared collection (tenantId field) | 🔓 Minimal | High-scale apps with relaxed isolation |
+| Strategy | Isolation | Best For | Support in this package |
+|---|---|---|---|
+| **Database per Tenant** | 🔒 Maximum | Enterprise, GDPR/HIPAA regulated apps | ✅ Full (via `createMongoDBDatabaseAdapter`) |
+| **Shared Collection (tenantId)** | 🔓 Minimal | High-scale apps where isolation is less critical | ❌ Requires manual implementation (see below) |
+
+### How to use the `tenantId` strategy (Shared Database)
+
+If you configure a tenant with `strategy: 'tenantId'`, you should **not** use `createMongoDBDatabaseAdapter` in your request handlers, as it forces database-level isolation. Instead, use a single shared database instance and manually append the `tenantId` to all your MongoDB queries:
+
+```ts
+import { MongoClient } from 'mongodb';
+import { TenantManager } from '@node-tenant/tenant-core';
+
+// 1. Connect to single shared database
+const client = new MongoClient('mongodb://localhost:27017');
+await client.connect();
+const masterDb = client.db('master_db');
+
+// 2. Initialize manager without a DatabaseAdapter
+const manager = new TenantManager({ storage });
+
+// 3. In your route handlers, manually scope queries by tenantId
+app.get('/api/orders', async (req, res) => {
+  const tenant = (req as any).tenant;
+  
+  // Notice we use the masterDb and append tenantId to the query filter
+  const orders = await masterDb.collection('orders').find({ tenantId: tenant.id }).toArray();
+  res.json(orders);
+});
+
+app.post('/api/orders', async (req, res) => {
+  const tenant = (req as any).tenant;
+  
+  // Attach tenantId when inserting new documents
+  const result = await masterDb.collection('orders').insertOne({
+    ...req.body,
+    tenantId: tenant.id
+  });
+  res.json({ id: result.insertedId });
+});
+```
 
 ---
 

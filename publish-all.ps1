@@ -49,7 +49,7 @@ foreach ($pkg in $packages) {
     Write-Host "Publishing $pkg ..." -ForegroundColor Cyan
 
     Push-Location $pkgPath
-    $result = npm publish --access public 2>&1
+    $result = pnpm publish --access public --no-git-checks 2>&1
     $exitCode = $LASTEXITCODE
     Pop-Location
 
