@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable react/no-unescaped-entities */
 
 import React, { useState } from "react";
 import Link from "next/link";
@@ -204,10 +205,18 @@ export default function TenantExpressPage() {
                 Overview
               </SectionHeading>
               <p className="text-gray-700 mb-4 leading-relaxed">
-                To isolate data per request, your server must know <em>which</em> tenant is making the request. <code>@node-tenant/tenant-express</code> provides a middleware that extracts this information from the HTTP request (via headers or subdomains), validates it against the <code>TenantManager</code>, and sets up a secure execution boundary (via <code>AsyncLocalStorage</code>).
+                <strong>What is a middleware?</strong> In Express.js, a middleware is a function that catches an incoming HTTP request from a user <em>before</em> it reaches your route code. 
+                <br/><br/>
+                <strong>Why do we need this?</strong> When a user visits your app, your server needs to figure out <em>which customer</em> they belong to so it doesn't accidentally show them someone else's data. <code>@node-tenant/tenant-express</code> provides a ready-made middleware that looks at the incoming request, figures out the customer, and securely locks them into their own sandbox (using AsyncLocalStorage) for the duration of that request.
               </p>
+              <div className="bg-blue-50 border-l-4 border-blue-500 p-4 mb-4">
+                <h4 className="font-bold text-blue-800 mb-1">Real-world Analogy</h4>
+                <p className="text-sm text-blue-900">
+                  Imagine your Express app is an exclusive nightclub. The <strong>Middleware</strong> is the Bouncer at the front door. He checks everyone's ID card (the Tenant ID), verifies they are on the guest list (checks the database using <code>TenantManager</code>), and hands them a specific colored wristband (the Tenant Context). Once inside, the bartenders (your route handlers) know exactly what drinks to serve them based on the wristband color.
+                </p>
+              </div>
               <Alert type="warning">
-                This package relies heavily on <Link href="/docs/tenant-core" className="text-[#087ea4] hover:underline font-semibold">@node-tenant/tenant-core</Link>. You must pass an initialized <code>TenantManager</code> instance into the middleware.
+                This package relies heavily on <Link href="/docs/tenant-core" className="text-[#087ea4] hover:underline font-semibold">@node-tenant/tenant-core</Link>. You must initialize a <code>TenantManager</code> and give it to the middleware so the Bouncer has a guest list to check against!
               </Alert>
             </section>
 
@@ -217,7 +226,9 @@ export default function TenantExpressPage() {
               <SectionHeading id="installation" icon={<Terminal className="text-[#087ea4] w-6 h-6" />}>
                 Installation
               </SectionHeading>
-              
+              <p className="text-gray-700 mb-4">
+                Install this package in your Express.js project. You will also need <code>@node-tenant/tenant-core</code> if you haven't installed it already.
+              </p>
               <div className="flex border-b border-gray-200 mb-0 bg-gray-50 px-1 pt-1 rounded-t-lg gap-1">
                 {(["npm", "pnpm", "yarn"] as const).map((pm) => (
                   <button
@@ -243,35 +254,38 @@ export default function TenantExpressPage() {
                 Detailed Setup Example
               </SectionHeading>
               <p className="text-gray-700 mb-4 leading-relaxed">
-                The most common pattern is to mount the <code>tenantMiddleware</code> globally across your API routes so that every endpoint implicitly runs within a secured tenant context.
+                <strong>How to use it:</strong> You add the <code>tenantMiddleware</code> to your Express app using <code>app.use()</code>. You should do this <em>before</em> you define any routes, so that every single route is protected.
               </p>
               
               <CodeSnippet
                 code={`import express from 'express';
 import { TenantManager, TenantContextManager } from '@node-tenant/tenant-core';
-// Import the Express middleware and a resolver strategy
+// Import the middleware and a "resolver" (explained below)
 import { tenantMiddleware, headerResolver } from '@node-tenant/tenant-express';
 
-// (Assuming storage is initialized here, e.g. Prisma or MongoDB)
+// 1. Initialize the Core Manager (The guest list)
 const manager = new TenantManager({ storage });
 
 const app = express();
 app.use(express.json());
 
-// 1. Inject the Tenant Middleware
-// This will intercept all requests, look for the 'x-tenant-id' header,
-// validate the tenant exists via the manager, and inject it into AsyncLocalStorage.
+// 2. Inject the Bouncer (The Tenant Middleware)
 app.use(tenantMiddleware({
   manager,
+  
+  // We tell the middleware to look at the 'x-tenant-id' HTTP header sent by the frontend
   resolver: headerResolver('x-tenant-id'),
-  // Optional: Reject requests that do not specify a tenant with a 400 error
+  
+  // Optional: If someone visits without an ID, kick them out with a 400 Bad Request error.
   requireTenant: true 
 }));
 
-// 2. Build your routes
+// 3. Build your secure routes
 app.get('/api/profile', async (req, res) => {
-  // Since the middleware is active, you can grab the current context safely!
-  // No need to pass 'tenantId' manually down to your database queries.
+  // We are completely safe here! The middleware guarantees that if this code is running,
+  // the user has a valid tenant ID.
+  
+  // We can ask the global context for the active tenant's details:
   const activeTenant = TenantContextManager.currentOrThrow();
   
   res.json({
@@ -284,6 +298,10 @@ app.listen(3000, () => {
   console.log('Server running on port 3000');
 });`}
               />
+              <div className="bg-blue-50 border-l-4 border-blue-500 p-4 mt-3 mb-8">
+                <h4 className="font-bold text-blue-800 mb-1">Common Mistake to Avoid</h4>
+                <p className="text-sm text-blue-900">Do <strong>not</strong> put <code>tenantMiddleware</code> <em>after</em> your routes! Express runs code top-to-bottom. If you define <code>app.get('/api/profile')</code> before you call <code>app.use(tenantMiddleware)</code>, the profile route will be completely unprotected and anyone could steal data.</p>
+              </div>
             </section>
 
             <hr className="my-10 border-gray-100" />
@@ -293,26 +311,38 @@ app.listen(3000, () => {
                 Context Resolvers
               </SectionHeading>
               <p className="text-gray-700 mb-4 leading-relaxed">
-                Resolvers tell the middleware <strong>where</strong> to look for the tenant identifier in the incoming HTTP request. We ship several built-in resolvers, but you can also write custom ones.
+                <strong>What is a Resolver?</strong> The middleware needs to know <em>where</em> to find the customer's ID in the incoming HTTP request. Does it look at the website URL? Does it look at a secret header sent by a mobile app? A "Resolver" is a tiny helper function that tells the middleware exactly where to look.
               </p>
               
               <div className="space-y-6">
                 <div className="bg-gray-50 border border-gray-200 rounded-lg p-5">
-                  <h4 className="font-semibold text-gray-900 mb-2">Header Resolver</h4>
-                  <p className="text-sm text-gray-600 mb-4">Extracts the tenant ID from an HTTP header. Perfect for mobile apps or API-first SaaS platforms.</p>
-                  <CodeSnippet code={`import { headerResolver } from '@node-tenant/tenant-express';\n\n// Extracts the tenant slug/id from the 'x-tenant-id' header\nconst resolver = headerResolver('x-tenant-id');`} />
+                  <h4 className="font-semibold text-[#087ea4] mb-2">1. Header Resolver</h4>
+                  <p className="text-sm text-gray-700 mb-4"><strong>How it works:</strong> It extracts the tenant ID from an HTTP header. <br/><strong>When to use it:</strong> Perfect if you are building an API that will be used by mobile apps (iOS/Android) or external developers.</p>
+                  <CodeSnippet code={`import { headerResolver } from '@node-tenant/tenant-express';
+
+// It will look for a header named 'x-tenant-id'
+const resolver = headerResolver('x-tenant-id');`} />
                 </div>
 
                 <div className="bg-gray-50 border border-gray-200 rounded-lg p-5">
-                  <h4 className="font-semibold text-gray-900 mb-2">Subdomain Resolver</h4>
-                  <p className="text-sm text-gray-600 mb-4">Extracts the tenant ID from the host URL (e.g., <code>acme.myapp.com</code> resolves to <code>acme</code>). Ideal for web-based B2B platforms.</p>
-                  <CodeSnippet code={`import { subdomainResolver } from '@node-tenant/tenant-express';\n\n// Extracts the first segment of the hostname as the tenant slug\nconst resolver = subdomainResolver();`} />
+                  <h4 className="font-semibold text-[#087ea4] mb-2">2. Subdomain Resolver</h4>
+                  <p className="text-sm text-gray-700 mb-4"><strong>How it works:</strong> It extracts the tenant ID from the website's URL prefix (e.g., if a user visits <code>https://acme.myapp.com</code>, it resolves to <code>acme</code>). <br/><strong>When to use it:</strong> Ideal for standard B2B SaaS applications where every customer gets their own subdomain.</p>
+                  <CodeSnippet code={`import { subdomainResolver } from '@node-tenant/tenant-express';
+
+// Extracts the first segment of the hostname as the tenant slug
+const resolver = subdomainResolver();`} />
                 </div>
 
                 <div className="bg-gray-50 border border-gray-200 rounded-lg p-5">
-                  <h4 className="font-semibold text-gray-900 mb-2">Chain Resolvers</h4>
-                  <p className="text-sm text-gray-600 mb-4">Combine multiple resolvers! It will attempt each strategy in order until one succeeds.</p>
-                  <CodeSnippet code={`import { chainResolvers, headerResolver, subdomainResolver } from '@node-tenant/tenant-express';\n\n// Checks headers first, if empty, falls back to checking the subdomain.\nconst resolver = chainResolvers([\n  headerResolver('x-tenant-id'),\n  subdomainResolver()\n]);`} />
+                  <h4 className="font-semibold text-[#087ea4] mb-2">3. Chain Resolvers</h4>
+                  <p className="text-sm text-gray-700 mb-4"><strong>How it works:</strong> It lets you combine multiple resolvers together! It will try the first one, and if it fails to find an ID, it will try the next one. <br/><strong>When to use it:</strong> If your backend serves BOTH a website (using subdomains) AND a mobile app (using headers).</p>
+                  <CodeSnippet code={`import { chainResolvers, headerResolver, subdomainResolver } from '@node-tenant/tenant-express';
+
+// Checks headers first. If empty, falls back to checking the subdomain.
+const resolver = chainResolvers([
+  headerResolver('x-tenant-id'),
+  subdomainResolver()
+]);`} />
                 </div>
               </div>
             </section>

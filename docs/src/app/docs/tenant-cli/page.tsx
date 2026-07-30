@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable react/no-unescaped-entities */
 
 import React, { useState, useEffect } from 'react';
 import {
@@ -281,26 +282,32 @@ export default function TenantCliDocsPage() {
               Command Line Interface
             </h1>
             
-            <p className="text-lg text-gray-600 leading-relaxed mb-10 max-w-3xl">
-              The powerful terminal companion for <strong className="text-gray-900">@node-tenant</strong>. 
-              Manage tenants, run database migrations, inspect relationships, and execute lifecycle operations directly from your command line.
+            <p className="text-lg text-gray-600 leading-relaxed mb-6 max-w-3xl">
+              <strong>What is this?</strong> The CLI (Command Line Interface) is a powerful terminal tool that acts as the "control panel" for your multi-tenant application. Instead of writing custom scripts to add new customers or update databases, you can just run simple commands in your terminal!
             </p>
+
+            <div className="bg-blue-50 border-l-4 border-blue-500 p-4 mb-10">
+              <h4 className="font-bold text-blue-800 mb-1">Real-world Analogy</h4>
+              <p className="text-sm text-blue-900">
+                If <code>tenant-core</code> is the engine of your car, the CLI is the steering wheel and dashboard. It lets you safely drive the car, check the fuel (list tenants), and perform maintenance (run migrations) without ever having to open the hood and touch the engine directly!
+              </p>
+            </div>
 
             <div className="grid sm:grid-cols-3 gap-6">
               <div className="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
                 <Zap className="w-8 h-8 text-[#087ea4] mb-4" />
                 <h3 className="text-lg font-semibold mb-2">Zero Config</h3>
-                <p className="text-sm text-gray-600">Automatically detects your `tenant.config.ts` and adapts to your chosen storage adapter.</p>
+                <p className="text-sm text-gray-600">It automatically finds your <code>tenant.config.ts</code> file and instantly knows which database you are using!</p>
               </div>
               <div className="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
                 <Code className="w-8 h-8 text-[#087ea4] mb-4" />
                 <h3 className="text-lg font-semibold mb-2">Interactive</h3>
-                <p className="text-sm text-gray-600">Enjoy colored output, animated spinners, formatted tables, and interactive confirmation prompts.</p>
+                <p className="text-sm text-gray-600">Enjoy beautiful colored terminal output, animated spinners, formatted tables, and safe confirmation prompts.</p>
               </div>
               <div className="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
                 <Shield className="w-8 h-8 text-[#087ea4] mb-4" />
                 <h3 className="text-lg font-semibold mb-2">Full Lifecycle</h3>
-                <p className="text-sm text-gray-600">Create, update, migrate, seed, and delete tenants across any strategy effortlessly.</p>
+                <p className="text-sm text-gray-600">Create customers, update their details, run their database migrations, and even safely delete them.</p>
               </div>
             </div>
           </section>
@@ -314,14 +321,14 @@ export default function TenantCliDocsPage() {
               Installation
             </h2>
             <p className="text-gray-600 mb-4">
-              You can install the CLI globally on your machine, or use it via `npx` for one-time execution within your project context.
+              <strong>How do I install it?</strong> You have two choices. You can either install it globally on your computer (so you can use it in any project), or you can use `npx` to download and run it just one time.
             </p>
 
             <Alert type="tip">
-              Using `npx @node-tenant/tenant-cli` ensures you always use the latest version without needing global updates.
+              <strong>Our Recommendation:</strong> Using <code>npx @node-tenant/tenant-cli</code> is usually better because you are guaranteed to always use the absolute latest version!
             </Alert>
 
-            <h3 className="text-xl font-semibold mt-8 mb-4">Global Installation</h3>
+            <h3 className="text-xl font-semibold mt-8 mb-4">Global Installation (Install once on your PC)</h3>
             <PackageManagerTabs 
               global
               npm="npm install -g @node-tenant/tenant-cli"
@@ -340,8 +347,10 @@ export default function TenantCliDocsPage() {
               Configuration File
             </h2>
             <p className="text-gray-600 mb-6">
-              The CLI requires a configuration file in your Current Working Directory (CWD). It automatically resolves 
-              <code>tenant.config.ts</code>, <code>tenant.config.js</code>, or <code>tenant.config.mjs</code>. The file <strong>must export a `manager` instance</strong>.
+              <strong>How does the CLI know about my database?</strong> 
+              For the CLI to work, you must create a configuration file at the root of your project folder. The CLI will automatically look for a file named <code>tenant.config.ts</code>, <code>tenant.config.js</code>, or <code>tenant.config.mjs</code>. 
+              <br/><br/>
+              <strong>CRITICAL:</strong> Inside this file, you MUST export your <code>TenantManager</code> variable as exactly <code>manager</code>. This is the only way the CLI can plug into your database!
             </p>
 
             <div className="rounded-xl overflow-hidden border border-gray-200 bg-white shadow-sm">
@@ -368,10 +377,15 @@ export default function TenantCliDocsPage() {
 
           {/* Commands */}
           <section id="commands" className="mb-16 scroll-mt-4">
-            <h2 className="text-3xl font-bold mb-10 flex items-center gap-3">
+            <h2 className="text-3xl font-bold mb-6 flex items-center gap-3">
               <Terminal className="text-[#087ea4]" />
               CLI Commands
             </h2>
+            <p className="text-gray-600 mb-10 leading-relaxed">
+              <strong>What can I do with the CLI?</strong> Below is a complete list of commands you can type into your terminal. Each command is designed to perform a specific task, like creating a new customer or deleting an old one. 
+              <br/><br/>
+              <strong>Tip:</strong> If you ever forget these commands, you can always type <code>tenant --help</code> in your terminal to see a cheat sheet!
+            </p>
 
             <div className="space-y-12">
               

@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable react/no-unescaped-entities */
 
 import React, { useState } from "react";
 import Link from "next/link";
@@ -225,13 +226,16 @@ export default function TenantStorageMongoDbPage() {
                 Overview
               </SectionHeading>
               <p className="text-gray-700 mb-4 leading-relaxed">
-                By default, the <code>@node-tenant/tenant</code> platform provides SQL-based adapters (like Prisma or TypeORM) to act as the <strong>Control Plane</strong>. However, if your entire infrastructure is built on MongoDB and you prefer to keep it that way, you can use <code>@node-tenant/tenant-storage-mongodb</code> to use MongoDB as your centralized tenant metadata store.
+                <strong>What is this package?</strong> In a multi-tenant platform, you need a "master database" that keeps track of who all your customers are, what their custom domain names are, and whether their accounts are active. This master database is called the <em>Control Plane</em>. This package is an adapter that teaches the core <code>TenantManager</code> how to save and read this master list using MongoDB.
               </p>
+              <div className="bg-blue-50 border-l-4 border-blue-500 p-4 mb-4">
+                <h4 className="font-bold text-blue-800 mb-1">Real-world Analogy</h4>
+                <p className="text-sm text-blue-900">
+                  Imagine you are building a hotel management system. The <code>TenantManager</code> is the Receptionist. But the Receptionist needs a physical ledger to write down the names of the guests. This <code>tenant-storage-mongodb</code> package provides that ledger, formatted specifically for MongoDB!
+                </p>
+              </div>
               <Alert type="tip">
-                This package replaces the need for Prisma, TypeORM, or Sequelize. You can use it in combination with <code>tenant-mongodb</code> or <code>tenant-mongoose</code> to achieve a 100% MongoDB architecture.
-              </Alert>
-              <Alert type="warning">
-                Just like all other storage adapters, this package only reads and writes metadata. To actually manage the tenant lifecycle, you must pass this storage adapter into the <Link href="/docs/tenant-core" className="text-[#087ea4] hover:underline font-semibold">@node-tenant/tenant-core</Link> engine.
+                If your entire backend is built on MongoDB, you can use this package alongside <code>@node-tenant/tenant-mongodb</code> to create a 100% NoSQL multi-tenant architecture!
               </Alert>
             </section>
 
@@ -241,6 +245,9 @@ export default function TenantStorageMongoDbPage() {
               <SectionHeading id="installation" icon={<Terminal className="text-[#087ea4] w-6 h-6" />}>
                 Installation
               </SectionHeading>
+              <p className="text-gray-700 mb-4">
+                Install this package alongside the core engine. You will also need the official <code>mongodb</code> driver installed in your project.
+              </p>
               
               <div className="flex border-b border-gray-200 mb-0 bg-gray-50 px-1 pt-1 rounded-t-lg gap-1">
                 {(["npm", "pnpm", "yarn"] as const).map((pm) => (
@@ -271,28 +278,30 @@ ${installCmd("mongodb")} # required peer dependency`}
                 Initialization
               </SectionHeading>
               <p className="text-gray-700 mb-4 leading-relaxed">
-                Using this adapter is incredibly straightforward. Connect your <code>MongoClient</code>, select the master database, and initialize the adapter.
+                <strong>How to use it:</strong> You will connect to MongoDB, select a specific database for your master list (e.g. <code>master_tenants_db</code>), pass that to <code>createMongoStorage</code>, and then give the result to the <code>TenantManager</code>.
               </p>
               
               <CodeSnippet
                 code={`import { MongoClient } from 'mongodb';
 import { TenantManager } from '@node-tenant/tenant-core';
+// Import the MongoDB storage adapter
 import { createMongoStorage } from '@node-tenant/tenant-storage-mongodb';
 
-// 1. Connect to MongoDB
+// 1. Connect to your MongoDB server normally
 const mongoClient = new MongoClient("mongodb://localhost:27017/");
 await mongoClient.connect();
 
-// 2. Select the "master" database for control layer data
+// 2. Choose which database will act as the "master ledger"
 const masterDb = mongoClient.db('master_tenants_db');
 
-// 3. Create the storage adapter
+// 3. Wrap the database in the Storage Adapter so the Manager can understand it
 const storage = createMongoStorage(masterDb);
 
-// 4. Initialize the Tenant Manager
+// 4. Initialize the Core Tenant Manager with this storage
 const manager = new TenantManager({ storage });
 
-// Example: Create a new tenant
+// Example: Create a new customer workspace!
+// Behind the scenes, this runs: masterDb.collection('tenants').insertOne(...)
 await manager.createTenant({
   name: 'Acme Corp',
   slug: 'acme',
@@ -309,15 +318,15 @@ await manager.createTenant({
                 Collections Created
               </SectionHeading>
               <p className="text-gray-700 mb-4 leading-relaxed">
-                Once initialized, the adapter will automatically manage documents inside the following collections within your chosen master database:
+                When you run the code above, the adapter will automatically create and manage several MongoDB Collections inside your master database. Here is what they are used for:
               </p>
               <ul className="list-disc pl-6 space-y-2 text-gray-700">
-                <li><code>tenants</code>: Stores the core tenant records.</li>
-                <li><code>tenant_organizations</code>: Handles hierarchical groups of tenants.</li>
-                <li><code>tenant_domains</code>: Stores custom domains mapped to specific tenants.</li>
-                <li><code>tenant_relationships</code>: Manages B2B connections between tenants.</li>
-                <li><code>resource_shares</code>: Handles cross-tenant access control lists.</li>
-                <li><code>audit_logs</code>: An immutable log of mutations applied to tenants.</li>
+                <li><code>tenants</code>: The main list of all your customers.</li>
+                <li><code>tenant_organizations</code>: Used if you want to group multiple tenants under a single parent company.</li>
+                <li><code>tenant_domains</code>: Used if you allow customers to map their own custom domains (e.g., <code>app.acme.com</code>).</li>
+                <li><code>tenant_relationships</code>: Manages B2B connections between different tenants.</li>
+                <li><code>resource_shares</code>: Handles permissions if one tenant shares a file with another tenant.</li>
+                <li><code>audit_logs</code>: A permanent history of changes made to tenant settings.</li>
               </ul>
             </section>
 
@@ -328,22 +337,22 @@ await manager.createTenant({
                 Full Integration (Data Plane)
               </SectionHeading>
               <p className="text-gray-700 mb-5">
-                Understanding how this package works with your data plane is critical for your multi-tenancy strategy:
+                The Control Plane (this package) manages the master list of customers. But how do you secure the actual user data (the Data Plane)? You have two main choices when using MongoDB:
               </p>
               <ul className="list-disc list-inside text-gray-700 mb-6 space-y-2">
                 <li>
-                  <strong>Strategy 1: Database-per-Tenant</strong> (Dedicated Isolation). 
-                  If you want every tenant to have their own database, you must pair this package with the <Link href="/docs/tenant-mongodb" className="text-[#087ea4] hover:underline font-semibold">@node-tenant/tenant-mongodb</Link> adapter to automatically provision those isolated databases.
+                  <strong>Strategy 1: Database-per-Tenant</strong> (Highest Security). 
+                  Every single customer gets their own separate MongoDB Database. You will use this package alongside <Link href="/docs/tenant-mongodb" className="text-[#087ea4] hover:underline font-semibold">@node-tenant/tenant-mongodb</Link> to achieve this automatically.
                 </li>
                 <li>
-                  <strong>Strategy 2: Shared Database (`tenantId`)</strong> (Logical Isolation). 
-                  If you want all tenants to share the same master database, you only need this storage package and the raw MongoDB driver, filtering queries manually.
+                  <strong>Strategy 2: Shared Database</strong> (Easiest Setup). 
+                  All customers share one giant MongoDB Database. Every document has a <code>tenantId</code> field. You don't need any other packages, you just filter queries manually using the active <code>tenantId</code>.
                 </li>
               </ul>
 
               <h4 className="font-semibold text-gray-800 mb-2 mt-6">Strategy 1: Database-per-Tenant</h4>
               <p className="text-gray-700 mb-4 text-sm">
-                To create a completely isolated MongoDB architecture, wire the Control Plane (this package) alongside the Data Plane (using <Link href="/docs/tenant-mongodb" className="text-[#087ea4] hover:underline">@node-tenant/tenant-mongodb</Link>).
+                In this strategy, we configure the <code>TenantManager</code> with TWO adapters: a Storage Adapter (for the master list) and a Database Adapter (to handle switching the active database for the user's data).
               </p>
               
               <CodeSnippet
@@ -351,30 +360,33 @@ await manager.createTenant({
 import { MongoClient } from 'mongodb';
 import { TenantManager } from '@node-tenant/tenant-core';
 import { tenantMiddleware, subdomainResolver } from '@node-tenant/tenant-express';
+// 1. Import BOTH the Storage (Control) and Database (Data) adapters
 import { createMongoStorage } from '@node-tenant/tenant-storage-mongodb';
 import { createMongoDBDatabaseAdapter } from '@node-tenant/tenant-mongodb';
 
 const mongoClient = new MongoClient("mongodb://localhost:27017/");
 await mongoClient.connect();
 
-// Setup Control Plane Storage Adapter
+// 2. Setup Control Plane: The Master List
 const storage = createMongoStorage(mongoClient.db('master_db'));
 
-// Setup Data Plane Database Adapter
+// 3. Setup Data Plane: The automatic database switcher
 const dbAdapter = createMongoDBDatabaseAdapter({
   client: mongoClient,
-  dbPrefix: 'tenant_', // Will create: tenant_acme, tenant_globex
+  // If a tenant's slug is "acme", their database will be named "tenant_acme"
+  dbPrefix: 'tenant_', 
 });
 
-// Initialize Manager
+// 4. Initialize Manager with BOTH adapters
 const manager = new TenantManager({ storage, databaseAdapter: dbAdapter });
 
 const app = express();
 app.use(express.json());
-app.use(tenantMiddleware({ manager, resolver: subdomainResolver(storage) }));
+app.use(tenantMiddleware({ manager, resolver: subdomainResolver() }));
 
-// Route handlers will automatically connect to the correct database!
+// 5. In your routes, you can now safely ask the dbAdapter for the isolated database!
 app.get('/api/orders', async (req, res) => {
+  // It automatically returns the "tenant_acme" database based on the active request
   const db = await dbAdapter.switchTenant((req as any).tenant);
   const orders = await db.collection('orders').find({}).toArray();
   res.json(orders);
@@ -385,7 +397,7 @@ app.listen(3000);`}
 
               <h4 className="font-semibold text-gray-800 mb-2 mt-8">Strategy 2: Shared Database (tenantId)</h4>
               <p className="text-gray-700 mb-4 text-sm">
-                If you prefer to keep all tenant data in a single shared database, simply omit the database adapter entirely and filter by <code>tenantId</code> in your queries.
+                If you prefer to keep all tenant data in a single shared database, simply omit the database adapter entirely and manually filter by <code>tenantId</code> in your queries.
               </p>
 
               <CodeSnippet
@@ -401,17 +413,18 @@ await mongoClient.connect();
 const masterDb = mongoClient.db('master_db');
 const storage = createMongoStorage(masterDb);
 
-// Omit databaseAdapter from Manager
+// Notice we only provide the storage adapter here!
 const manager = new TenantManager({ storage });
 
 const app = express();
 app.use(express.json());
-app.use(tenantMiddleware({ manager, resolver: subdomainResolver(storage) }));
+app.use(tenantMiddleware({ manager, resolver: subdomainResolver() }));
 
-// Route handlers connect to masterDb and filter manually
+// Route handlers connect to the giant master database and filter manually using the active tenant's ID
 app.get('/api/orders', async (req, res) => {
-  const tenant = (req as any).tenant;
-  const orders = await masterDb.collection('orders').find({ tenantId: tenant.id }).toArray();
+  const activeTenant = (req as any).tenant;
+  // Always remember to include the tenantId filter!
+  const orders = await masterDb.collection('orders').find({ tenantId: activeTenant.id }).toArray();
   res.json(orders);
 });
 

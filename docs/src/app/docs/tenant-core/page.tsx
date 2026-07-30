@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable react/no-unescaped-entities */
 
 import React, { useState } from "react";
 import Link from "next/link";
@@ -205,10 +206,19 @@ export default function TenantCorePage() {
                 Overview
               </SectionHeading>
               <p className="text-gray-700 mb-4 leading-relaxed">
-                The core package is the mandatory base dependency for all other <code>@node-tenant</code> modules. It provides the central <code>TenantManager</code> class, which orchestrates how tenants are created, updated, and injected into the execution context using native <code>AsyncLocalStorage</code>.
+                <strong>What is it?</strong> The <code>@node-tenant/tenant-core</code> package is the mandatory base dependency for all other modules in this ecosystem. It contains the central <code>TenantManager</code>.
+              </p>
+              <div className="bg-blue-50 border-l-4 border-blue-500 p-4 mb-4">
+                <h4 className="font-bold text-blue-800 mb-1">Real-world Analogy</h4>
+                <p className="text-sm text-blue-900">
+                  Think of your server as a busy hotel. <code>tenant-core</code> is the Front Desk Receptionist. When a guest (a web request) walks in, the Receptionist checks their ID, finds their room key (tenant context), and makes sure they only go to their assigned room. Without the Receptionist, guests would wander into each other's rooms!
+                </p>
+              </div>
+              <p className="text-gray-700 mb-4 leading-relaxed">
+                It orchestrates how tenants are created, updated, and injected into the execution context using Node's native <code>AsyncLocalStorage</code>. 
               </p>
               <Alert type="tip">
-                Every application using this ecosystem must install <code>tenant-core</code>. It acts as the bridge connecting your HTTP frameworks (like <Link href="/docs/tenant-express" className="text-[#087ea4] hover:underline">tenant-express</Link>) to your storage adapters (like <Link href="/docs/tenant-storage-prisma" className="text-[#087ea4] hover:underline">tenant-storage-prisma</Link> or <Link href="/docs/tenant-storage-mongodb" className="text-[#087ea4] hover:underline">tenant-storage-mongodb</Link>).
+                Every application using this ecosystem <strong>must</strong> install <code>tenant-core</code>. It acts as the central brain, connecting your HTTP frameworks (like <Link href="/docs/tenant-express" className="text-[#087ea4] hover:underline">tenant-express</Link>) to your databases (like <Link href="/docs/tenant-storage-prisma" className="text-[#087ea4] hover:underline">tenant-storage-prisma</Link>).
               </Alert>
             </section>
 
@@ -218,7 +228,9 @@ export default function TenantCorePage() {
               <SectionHeading id="installation" icon={<Terminal className="text-[#087ea4] w-6 h-6" />}>
                 Installation
               </SectionHeading>
-              
+              <p className="text-gray-700 mb-4">
+                To get started, install the package using your favorite package manager. You will also need to install a storage adapter (e.g., Prisma or MongoDB) alongside it.
+              </p>
               <div className="flex border-b border-gray-200 mb-0 bg-gray-50 px-1 pt-1 rounded-t-lg gap-1">
                 {(["npm", "pnpm", "yarn"] as const).map((pm) => (
                   <button
@@ -244,55 +256,68 @@ export default function TenantCorePage() {
                 Detailed Setup Example
               </SectionHeading>
               <p className="text-gray-700 mb-4 leading-relaxed">
-                The <code>TenantManager</code> must be initialized with at least one storage adapter. This storage adapter controls where your master metadata (the list of all tenants) is saved. Below is a complete, long-form example demonstrating how to integrate the core manager into an application lifecycle, complete with database adapters and manual tenant operations.
+                <strong>How do you set it up?</strong> The <code>TenantManager</code> must be initialized with at least one "storage adapter". This adapter tells the manager exactly how to save your list of customers (tenants) to your database.
+                Below is a complete example of how to start the engine and run code safely isolated for a specific customer.
               </p>
               
               <CodeSnippet
                 code={`import { TenantManager, TenantContextManager } from '@node-tenant/tenant-core';
-// Import a storage adapter (e.g. Prisma or MongoDB)
+// We use Prisma in this example to save the tenant list
 import { createPrismaStorage } from '@node-tenant/tenant-storage-prisma';
 import { PrismaClient } from '@prisma/client';
 
 const prismaClient = new PrismaClient();
 const controlStorage = createPrismaStorage(prismaClient);
 
-// 1. Initialize the central Tenant Manager
+// 1. Initialize the central Tenant Manager (The Front Desk Receptionist)
 const tenantManager = new TenantManager({
   storage: controlStorage,
-  // Optionally define global configurations for new tenants
+  
+  // (Optional) If you want all new customers to have these default settings:
   defaultConfig: {
     maxUsers: 100,
     features: ['basic_analytics']
   },
-  auditEnabled: true // Logs mutations for security compliance
+  
+  // Highly recommended: Logs exactly who changed what, for security audits.
+  auditEnabled: true 
 });
 
 async function bootstrap() {
-  // 2. Create a new tenant directly through the Core Manager
+  // 2. Create a new tenant (a new customer signing up for your app)
   const acmeTenant = await tenantManager.createTenant({
     name: 'Acme Corporation',
     slug: 'acme-corp',
-    strategy: 'tenantId', // 'tenantId' (shared DB) or 'database' (isolated DB)
+    strategy: 'tenantId', // They will share a database with others
     status: 'active'
   });
   
   console.log('Successfully provisioned tenant:', acmeTenant.id);
 
-  // 3. Running code in a specific tenant's context manually
-  // This is highly useful for background jobs, CRONs, or seeding scripts!
+  // 3. Manually running code "as" a specific customer.
+  // This is very useful if you have background tasks (like sending a weekly email report)
+  // that need to fetch data belonging only to Acme Corp.
   await tenantManager.runAsTenant(acmeTenant.id, async () => {
-    // Everything executed inside this callback happens under Acme's context.
+    
+    // Everything executed inside this block is securely trapped in Acme's context!
     const activeContext = TenantContextManager.currentOrThrow();
+    console.log('Current running context is:', activeContext.name); 
     
-    console.log('Current running context is:', activeContext.name); // 'Acme Corporation'
-    
-    // If using ORM hooks (like tenant-prisma or tenant-mongoose), 
-    // any database queries here will automatically append { tenantId: 'acme-corp' }!
+    // If you run database queries here using our ORM adapters, 
+    // it will automatically only fetch Acme's data!
   });
 }
 
 bootstrap().catch(console.error);`}
               />
+              <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 mt-3 mb-8">
+                <h4 className="font-bold text-gray-900 mb-2 flex items-center gap-2"><Code className="w-4 h-4"/> Line-by-Line Breakdown</h4>
+                <ul className="list-disc pl-5 text-sm text-gray-700 space-y-1">
+                  <li><strong>Line 10-18:</strong> We create the <code>TenantManager</code>. This should only be done once globally in your app.</li>
+                  <li><strong>Line 22-27:</strong> We tell the manager to create a new customer in the database.</li>
+                  <li><strong>Line 34:</strong> <code>runAsTenant</code> creates an invisible "sandbox" around the function block. Any code inside that block will automatically know it belongs to Acme.</li>
+                </ul>
+              </div>
             </section>
 
             <hr className="my-10 border-gray-100" />
@@ -302,24 +327,29 @@ bootstrap().catch(console.error);`}
                 Events and Hooks
               </SectionHeading>
               <p className="text-gray-700 mb-4 leading-relaxed">
-                <code>TenantManager</code> extends the native Node.js EventEmitter. You can hook into various lifecycle events to trigger external services (like Stripe billing, sending emails, or provisioning AWS resources) whenever a tenant is modified.
+                <strong>What are events?</strong> <code>TenantManager</code> is an "EventEmitter". This means it can shout out loud when something important happens (e.g. "Hey everyone, a new tenant was just created!"). You can write code that "listens" for these shouts and reacts to them.
+                <br/><br/>
+                <strong>Why is this useful?</strong> It's perfect for connecting to third-party services. When a customer signs up, you can automatically tell Stripe to create a billing profile, or tell AWS to spin up a new server.
               </p>
               
               <CodeSnippet
-                code={`// Triggered immediately after a tenant is successfully saved
+                code={`// Listen for the 'tenant.created' shout
 tenantManager.on('tenant.created', async (tenant) => {
   console.log(\`Provisioning billing pipeline for \${tenant.name}...\`);
+  
+  // Example: Automatically charge the customer via Stripe
   // await stripe.customers.create({ email: tenant.contactEmail });
 });
 
-// Triggered when a tenant's status is changed (e.g. suspended or deleted)
+// Listen for when a tenant's data changes
 tenantManager.on('tenant.updated', async ({ previous, current }) => {
+  // If their account was just suspended...
   if (previous.status === 'active' && current.status === 'suspended') {
-    console.warn(\`Alert: Tenant \${current.name} was suspended.\`);
+    console.warn(\`Alert: Tenant \${current.name} was suspended. Stopping their services.\`);
   }
 });
 
-// Triggered when the AsyncLocalStorage context boundary switches
+// Advanced: Listen for every time a web request enters a tenant's sandbox
 tenantManager.on('tenant.switched', ({ from, to }) => {
   console.debug(\`Context shifted from \${from?.name || 'SYSTEM'} to \${to.name}\`);
 });`}

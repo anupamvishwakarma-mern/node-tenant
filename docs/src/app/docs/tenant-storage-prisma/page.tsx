@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable react/no-unescaped-entities */
 
 import React, { useState } from "react";
 import Link from "next/link";
@@ -203,10 +204,18 @@ export default function TenantStoragePrismaPage() {
                 Overview
               </SectionHeading>
               <p className="text-gray-700 mb-4 leading-relaxed">
-                The <code>@node-tenant</code> architecture splits data into two planes: the <strong>Data Plane</strong> (your application data) and the <strong>Control Plane</strong> (the master list of tenants). This package provides the adapter that tells the <Link href="/docs/tenant-core" className="text-[#087ea4] hover:underline">tenant-core</Link> module how to save and read that Control Plane metadata using your Prisma database.
+                <strong>What is the Control Plane?</strong> In a multi-tenant system, you have two types of data: the data belonging to your customers (like their user accounts or posts), and the "master list" of who your customers actually are. This master list is called the <em>Control Plane</em>. 
+                <br/><br/>
+                <strong>What does this package do?</strong> The central <code>TenantManager</code> needs to know how to save and read this master list. If you are using Prisma ORM to talk to your database, you install this adapter. It acts as a translator between the <code>TenantManager</code> and your Prisma Client.
               </p>
+              <div className="bg-blue-50 border-l-4 border-blue-500 p-4 mb-4">
+                <h4 className="font-bold text-blue-800 mb-1">Real-world Analogy</h4>
+                <p className="text-sm text-blue-900">
+                  Imagine the <code>TenantManager</code> is a librarian who needs to look up which person borrowed which book. But the librarian only speaks English, and the filing cabinet (your database) is written in Spanish. This <code>tenant-storage-prisma</code> adapter is the Translator standing between them!
+                </p>
+              </div>
               <Alert type="tip">
-                This package does <strong>not</strong> scope your application queries. For scoping user data, you should combine this with <code>@node-tenant/tenant-prisma</code>.
+                This package does <strong>not</strong> secure your customers' data. It is only used for saving the list of customers themselves. For securing user data, see the <Link href="/docs/tenant-prisma" className="text-[#087ea4] hover:underline">tenant-prisma</Link> package.
               </Alert>
             </section>
 
@@ -216,6 +225,9 @@ export default function TenantStoragePrismaPage() {
               <SectionHeading id="installation" icon={<Terminal className="text-[#087ea4] w-6 h-6" />}>
                 Installation
               </SectionHeading>
+              <p className="text-gray-700 mb-4">
+                Install this package alongside your existing Prisma setup. You must also have <code>@prisma/client</code> installed.
+              </p>
               
               <div className="flex border-b border-gray-200 mb-0 bg-gray-50 px-1 pt-1 rounded-t-lg gap-1">
                 {(["npm", "pnpm", "yarn"] as const).map((pm) => (
@@ -242,7 +254,7 @@ export default function TenantStoragePrismaPage() {
                 Detailed Setup Example
               </SectionHeading>
               <p className="text-gray-700 mb-4 leading-relaxed">
-                To use the Prisma storage adapter, you first initialize your Prisma Client, pass it to <code>createPrismaStorage</code>, and then provide that storage adapter to the central <code>TenantManager</code>. Here is a long-form example showing the end-to-end initialization sequence.
+                <strong>How to use it:</strong> You simply initialize your standard Prisma Client, pass it through the <code>createPrismaStorage</code> function, and hand the result to your <code>TenantManager</code>.
               </p>
               
               <CodeSnippet
@@ -251,42 +263,37 @@ import { TenantManager } from '@node-tenant/tenant-core';
 // Import the Prisma storage adapter
 import { createPrismaStorage } from '@node-tenant/tenant-storage-prisma';
 
-// 1. Initialize your Prisma Client connected to your master database
-const prisma = new PrismaClient({
-  log: ['query', 'info', 'warn', 'error'],
-});
+// 1. Initialize your normal Prisma Client
+const prisma = new PrismaClient();
 
-async function initializeTenancy() {
+async function startServer() {
   await prisma.$connect();
   
-  // 2. Wrap the Prisma client in the Storage Adapter
+  // 2. Wrap your Prisma client so the Manager can understand it
   const controlPlaneStorage = createPrismaStorage(prisma);
 
-  // 3. Initialize the Core Tenant Manager with this storage
+  // 3. Give it to the TenantManager
   const tenantManager = new TenantManager({
     storage: controlPlaneStorage,
   });
 
-  // Now you can safely use the manager to read/write tenants
-  // The manager will automatically translate these calls into Prisma queries
-  // (e.g. prisma.tenant.create(...))
-  
-  const existingTenants = await tenantManager.getAllTenants();
-  console.log(\`Found \${existingTenants.length} tenants in the database.\`);
-  
-  if (existingTenants.length === 0) {
-    console.log('No tenants found, creating default tenant...');
-    await tenantManager.createTenant({
-      name: 'Default Workspace',
-      slug: 'default',
-      strategy: 'tenantId',
-      status: 'active'
-    });
-  }
+  // Test it out!
+  // Behind the scenes, this will run: prisma.tenant.findMany()
+  const allCustomers = await tenantManager.getAllTenants();
+  console.log(\`You currently have \${allCustomers.length} customers.\`);
 }
 
-initializeTenancy().catch(console.error);`}
+startServer().catch(console.error);`}
               />
+              <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 mt-3 mb-8">
+                <h4 className="font-bold text-gray-900 mb-2 flex items-center gap-2"><Code className="w-4 h-4"/> Line-by-Line Breakdown</h4>
+                <ul className="list-disc pl-5 text-sm text-gray-700 space-y-1">
+                  <li><strong>Line 8:</strong> We create a standard <code>PrismaClient</code>. This connects to your database normally.</li>
+                  <li><strong>Line 14:</strong> <code>createPrismaStorage</code> takes your client and wraps it in a standardized interface that the core system requires.</li>
+                  <li><strong>Line 17:</strong> The <code>TenantManager</code> now knows how to save things to Prisma!</li>
+                  <li><strong>Line 23:</strong> Because they are connected, asking the manager for tenants will automatically execute the correct Prisma SQL queries for you.</li>
+                </ul>
+              </div>
             </section>
 
           </main>

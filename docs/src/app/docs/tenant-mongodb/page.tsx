@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable react/no-unescaped-entities */
 
 import React, { useState } from "react";
 import Link from "next/link";
@@ -304,22 +305,16 @@ export default function MongoTenantPage() {
 
         {/* ── OVERVIEW ─────────────────────────────────────────────────────── */}
         <section id="overview">
-          <SectionHeading
-            id="overview"
-            icon={<BookOpen className="text-[#087ea4] w-6 h-6" />}
-          >
+          <SectionHeading id="overview" icon={<BookOpen className="text-[#087ea4] w-6 h-6" />}>
             Overview
           </SectionHeading>
 
           <p className="text-gray-700 mb-4 leading-relaxed">
-            Both packages implement <strong>database-per-tenant</strong> isolation
-            for MongoDB — each tenant gets its own MongoDB database (e.g.{" "}
-            <code>tenant_acme</code>, <code>tenant_globex</code>). The key
-            difference is the <em>layer of abstraction</em> they provide:
+            <strong>What are these packages?</strong> If you want every single one of your customers to have their own completely separate MongoDB database (this is called <strong>database-per-tenant isolation</strong>), you need a way to easily switch databases. <code>@node-tenant</code> provides two separate packages to help you do this, depending on how you like to write your code:
           </p>
 
           <Alert type="warning">
-            These packages only handle database connections and schema scoping. To use them, you must install and initialize the <Link href="/docs/tenant-core" className="text-[#087ea4] hover:underline font-semibold">@node-tenant/tenant-core</Link> engine which provides the underlying <code>TenantManager</code>.
+            These packages only handle the "Data Plane" (creating databases and switching between them). You still need <Link href="/docs/tenant-core" className="text-[#087ea4] hover:underline font-semibold">@node-tenant/tenant-core</Link> to manage the master list of customers.
           </Alert>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6 mt-4">
@@ -339,16 +334,10 @@ export default function MongoTenantPage() {
                 </div>
               </div>
               <p className="text-sm text-gray-700 mb-3">
-                Wraps the official <strong>mongodb</strong> npm driver. Gives you
-                a raw <code>Db</code> object per tenant — full control, no
-                schema enforcement, no ODM overhead.
+                <strong>What it is:</strong> A wrapper around the official, raw <code>mongodb</code> driver. <br/>
+                <strong>Why use it:</strong> Gives you total, unrestricted access to the database without any extra overhead. <br/>
+                <strong>When to use it:</strong> When you need to run complex, custom MongoDB aggregations, or if you don't like using schemas.
               </p>
-              <ul className="space-y-1 text-sm text-gray-600">
-                <li className="flex items-center gap-2"><Check2 /> Uses <code>MongoClient</code> directly</li>
-                <li className="flex items-center gap-2"><Check2 /> Implements <code>DatabaseAdapter</code> lifecycle</li>
-                <li className="flex items-center gap-2"><Check2 /> Create / delete / switch / seed / migrate</li>
-                <li className="flex items-center gap-2"><Check2 /> Best for custom pipelines & aggregations</li>
-              </ul>
             </div>
 
             {/* mongoose card */}
@@ -367,26 +356,16 @@ export default function MongoTenantPage() {
                 </div>
               </div>
               <p className="text-sm text-gray-700 mb-3">
-                Built on top of <strong>Mongoose</strong>. Gives you scoped{" "}
-                <code>Connection</code> and <code>Model&lt;T&gt;</code> per
-                tenant — schemas, validation, hooks, and <code>populate()</code>{" "}
-                all work out of the box.
+                <strong>What it is:</strong> A multi-tenant extension for <strong>Mongoose</strong>. <br/>
+                <strong>Why use it:</strong> Gives you all the magic of Mongoose (schemas, validation, hooks, <code>.populate()</code>) automatically scoped to the right customer's database. <br/>
+                <strong>When to use it:</strong> If your app is already built using Mongoose models.
               </p>
-              <ul className="space-y-1 text-sm text-gray-600">
-                <li className="flex items-center gap-2"><Check2 /> Uses <code>mongoose.createConnection()</code></li>
-                <li className="flex items-center gap-2"><Check2 /> Reads from <code>TenantContextManager</code></li>
-                <li className="flex items-center gap-2"><Check2 /> Built-in connection pool cache</li>
-                <li className="flex items-center gap-2"><Check2 /> Best for schema-driven Mongoose apps</li>
-              </ul>
             </div>
           </div>
 
           <Alert type="note">
-            These packages are <strong>not alternatives for the same use case</strong>.{" "}
-            <code>tenant-mongodb</code> manages the <em>tenant lifecycle</em> (create,
-            delete, migrate databases). <code>tenant-mongoose</code> manages{" "}
-            <em>per-request query routing</em> using Mongoose models.
-            Many projects use <strong>both</strong> together.
+            These packages are <strong>not alternatives for the same use case</strong>. 
+            <code>tenant-mongodb</code> is a "Database Adapter" that manages the <em>tenant lifecycle</em> (actually creating or deleting the MongoDB databases when a customer signs up). <code>tenant-mongoose</code> is just a helper that manages <em>per-request query routing</em>. You will usually use <strong>both</strong> together!
           </Alert>
         </section>
 
@@ -496,30 +475,30 @@ ${installCmd("mongodb")}  # peer dependency`}
           </SectionHeading>
 
           <p className="text-gray-700 mb-4 leading-relaxed">
-            The adapter follows the <code>DatabaseAdapter</code> interface from{" "}
-            <code>tenant-core</code>. When a tenant is provisioned, it pings the
-            MongoDB database to lazily create it. When a request arrives, calling{" "}
-            <code>switchTenant(tenant)</code> returns a <code>Db</code> object
-            scoped to that tenant's database — completely isolated from all other
-            tenants.
+            <strong>How does it actually work?</strong> Whenever a new customer signs up, this package tells your MongoDB server: "Hey, create a brand new database for this guy!". When that customer later visits your website, the <code>@node-tenant/tenant-express</code> middleware figures out who they are. Then, <code>tenant-mongodb</code> steps in and gives you a direct connection strictly to that customer's database.
           </p>
+
+          <div className="bg-blue-50 border-l-4 border-blue-500 p-4 mb-4">
+            <h4 className="font-bold text-blue-800 mb-1">Real-world Analogy</h4>
+            <p className="text-sm text-blue-900">
+              Imagine you rent out storage units. <code>tenant-mongodb</code> is the manager who builds a brand new storage unit every time someone rents one (Provisioning). When a renter shows up (HTTP Request), the manager hands them the exact key (the <code>Db</code> object) that ONLY opens their specific unit, making it physically impossible for them to accidentally open someone else's unit!
+            </p>
+          </div>
 
           {/* Architecture diagram (ASCII art in code block) */}
           <CodeSnippet
-            code={`// Architecture: tenant-mongodb data flow
-//
-//  HTTP Request
+            code={`// Step 1: User visits "acme.myapp.com"
 //       │
 //       ▼
-//  TenantMiddleware  ─── resolves slug from subdomain/header/JWT
+// Step 2: TenantMiddleware sees "acme", checks the Master List
 //       │
 //       ▼
-//  TenantContextManager.run(tenant, () => { ... })
+// Step 3: TenantContextManager securely locks the request to "acme"
 //       │
-//       ├─► adapter.switchTenant(tenant)
-//       │        └─► client.db("tenant_acme")   ← isolated Db object
+//       ├─► dbAdapter.switchTenant(activeTenant)
+//       │        └─► Returns: client.db("tenant_acme")
 //       │
-//       └─► Your route handler uses raw Db / Collection API`}
+//       └─► Step 4: Your route handler uses that specific database!`}
           />
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 my-6">
@@ -609,6 +588,9 @@ ${installCmd("mongodb")}  # peer dependency`}
           </SectionHeading>
 
           <h4 className="font-semibold text-gray-800 mb-2 mt-4">Basic Setup with Express</h4>
+          <p className="text-sm text-gray-600 mb-3">
+            Here is a complete example of how to wire everything together in an Express app. We use the Prisma storage adapter for the Master List (Control Plane) and this MongoDB adapter for the actual user data.
+          </p>
           <CodeSnippet code={`import { MongoClient } from 'mongodb';
 import express from 'express';
 import { TenantManager } from '@node-tenant/tenant-core';
@@ -617,38 +599,42 @@ import { createMongoDBDatabaseAdapter } from '@node-tenant/tenant-mongodb';
 import { createPrismaStorage } from '@node-tenant/tenant-storage-prisma';
 import { PrismaClient } from '@prisma/client';
 
-// Connect MongoDB
+// 1. Connect to your MongoDB server
 const mongoClient = new MongoClient(process.env.MONGODB_URI!);
 await mongoClient.connect();
 
-// Create the tenant-mongodb adapter
+// 2. Setup the Data Plane (Where user data goes)
 const dbAdapter = createMongoDBDatabaseAdapter({
   client: mongoClient,
-  dbPrefix: 'tenant_',   // databases: tenant_acme, tenant_globex, ...
+  // If a customer's slug is "acme", their database will be named "tenant_acme"
+  dbPrefix: 'tenant_',   
 });
 
-// Control-plane storage (stores tenant metadata — using Prisma here)
+// 3. Setup the Control Plane (Where the master customer list is saved)
 const prisma = new PrismaClient();
 const storage = createPrismaStorage(prisma);
 
-// Tenant manager
+// 4. Combine them in the Manager
 const manager = new TenantManager({ storage, databaseAdapter: dbAdapter });
 
 const app = express();
 app.use(express.json());
 
-// Resolve tenant from subdomain
-app.use(tenantMiddleware({ manager, resolver: subdomainResolver(storage) }));
+// 5. Secure all routes
+app.use(tenantMiddleware({ manager, resolver: subdomainResolver() }));
 
-// Route handler — use raw MongoDB Db
+// 6. Access the secure database in your routes!
 app.get('/api/orders', async (req, res) => {
+  // It securely fetches the "tenant_acme" database for us
   const db = await dbAdapter.switchTenant((req as any).tenant);
+  
+  // Notice we don't need a "WHERE tenantId = ..." filter! 
+  // It's impossible to see another customer's orders because we are in a totally different database.
   const orders = await db.collection('orders').find({}).toArray();
   res.json(orders);
 });
 
 app.listen(3000);`} />
-
           <h4 className="font-semibold text-gray-800 mb-2 mt-6">Provisioning a New Tenant</h4>
           <CodeSnippet code={`// When a new customer signs up — provision their MongoDB database
 async function provisionTenant(slug: string, name: string) {
@@ -750,33 +736,30 @@ ${installCmd("mongoose")}  # peer dependency`}
           </SectionHeading>
 
           <p className="text-gray-700 mb-4 leading-relaxed">
-            At request time, the tenant context is active (set by your framework
-            middleware). <code>useTenantConnection(factory)</code> reads that context
-            and asks the <strong>connection pool</strong> (a simple{" "}
-            <code>Map&lt;slug, Connection&gt;</code>) for the right Mongoose
-            connection. If it doesn't exist yet, one is created via{" "}
-            <code>mongoose.createConnection()</code> and cached for reuse.
+            <strong>How does it actually work?</strong> The beauty of Mongoose is that you define your schemas (like <code>User</code> or <code>Product</code>) once, and you can re-use them across multiple databases. When a customer visits your app, this package takes your pre-defined Mongoose models and binds them exclusively to that customer's database on the fly.
           </p>
+          
+          <div className="bg-blue-50 border-l-4 border-blue-500 p-4 mb-4">
+            <h4 className="font-bold text-blue-800 mb-1">Real-world Analogy</h4>
+            <p className="text-sm text-blue-900">
+              Imagine you have a cookie cutter (your Mongoose Schema). You have 10 different bowls of dough belonging to 10 different customers (the databases). <code>tenant-mongoose</code> simply grabs the correct bowl of dough for the current customer before pressing the cookie cutter down!
+            </p>
+          </div>
 
           <CodeSnippet
-            code={`// Architecture: tenant-mongoose data flow
-//
-//  HTTP Request
+            code={`// Step 1: User visits "acme.myapp.com"
 //       │
 //       ▼
-//  TenantMiddleware  ─── resolves slug, sets context
+// Step 2: TenantMiddleware sees "acme", sets the Global Context
 //       │
 //       ▼
-//  useTenantModel('User', UserSchema, getConnection)
+// Step 3: You call useTenantModel('User', UserSchema) in your route
 //       │
-//       ├─► TenantContextManager.currentOrThrow()
-//       │        └─► { slug: 'acme' }
+//       ├─► It asks the Context for the active customer ("acme")
 //       │
-//       ├─► connectionPool.get('acme')
-//       │        └─► mongoose.createConnection('mongodb://...tenant_acme')
+//       ├─► It asks the Connection Pool for the "acme" connection
 //       │
-//       └─► conn.model('User', UserSchema)
-//                └─► User.find()  ← queries tenant_acme.users collection`}
+//       └─► Step 4: It returns a standard Mongoose Model permanently locked to "tenant_acme"!`}
           />
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 my-6">
@@ -860,6 +843,7 @@ ${installCmd("mongoose")}  # peer dependency`}
           <CodeSnippet code={`// schemas/User.ts
 import { Schema } from 'mongoose';
 
+// 1. Define the shape of your data
 export interface IUser {
   name: string;
   email: string;
@@ -867,6 +851,8 @@ export interface IUser {
   createdAt: Date;
 }
 
+// 2. Create the raw Mongoose Schema
+// Notice we DO NOT call mongoose.model() here!
 export const UserSchema = new Schema<IUser>({
   name:      { type: String, required: true },
   email:     { type: String, required: true, unique: true },
@@ -874,38 +860,41 @@ export const UserSchema = new Schema<IUser>({
   createdAt: { type: Date, default: Date.now },
 });
 
-// Pre-save hook works normally
+// All your normal Mongoose hooks, virtuals, and methods work perfectly
 UserSchema.pre('save', function (next) {
   this.email = this.email.toLowerCase();
   next();
 });`} />
 
           <h4 className="font-semibold text-gray-800 mb-2 mt-6">Setup & Route Handler with Express</h4>
+          <p className="text-sm text-gray-600 mb-3">
+            Here is a full example of using the Models securely inside your API routes.
+          </p>
           <CodeSnippet code={`import express from 'express';
 import { TenantManager } from '@node-tenant/tenant-core';
 import { tenantMiddleware, subdomainResolver } from '@node-tenant/tenant-express';
-import {
-  createConnectionPool,
-  useTenantModel,
-} from '@node-tenant/tenant-mongoose';
+import { createConnectionPool, useTenantModel } from '@node-tenant/tenant-mongoose';
 import { UserSchema, IUser } from './schemas/User';
 
-// Create a cached connection pool
+// 1. Create a Connection Pool
+// This is like a factory that produces database connections when needed.
 const getConnection = createConnectionPool(
-  process.env.MONGODB_URI!,  // e.g. mongodb://localhost:27017
-  'tenant_'                  // databases: tenant_acme, tenant_globex, ...
+  process.env.MONGODB_URI!,  
+  'tenant_' // e.g. tenant_acme
 );
 
 const app = express();
 app.use(express.json());
 
-// Tenant resolution middleware
-app.use(tenantMiddleware({ manager, resolver: subdomainResolver(storage) }));
+// 2. Secure your app with the middleware
+app.use(tenantMiddleware({ manager, resolver: subdomainResolver() }));
 
-// Routes — every useTenantModel() call is automatically scoped
+// 3. Write your routes
 app.get('/api/users', async (req, res) => {
-  // Automatically routes to the active tenant's database
+  // Magic! This automatically gives you the 'User' model for the active customer
   const User = useTenantModel<IUser>('User', UserSchema, getConnection);
+  
+  // It only fetches users from their database
   const users = await User.find({ role: 'member' });
   res.json(users);
 });
@@ -913,26 +902,31 @@ app.get('/api/users', async (req, res) => {
 app.post('/api/users', async (req, res) => {
   const User = useTenantModel<IUser>('User', UserSchema, getConnection);
   const user = new User(req.body);
-  await user.save(); // pre('save') hook runs, email lowercased
+  
+  // Mongoose pre-save hooks will run normally!
+  await user.save(); 
   res.status(201).json(user);
 });
 
 app.listen(3000);`} />
 
           <h4 className="font-semibold text-gray-800 mb-2 mt-6">Using useTenantConnection directly</h4>
+          <p className="text-sm text-gray-600 mb-3">
+            If you need to use multiple models at once, it's faster to grab the connection directly and bind your models to it.
+          </p>
           <CodeSnippet code={`import { useTenantConnection } from '@node-tenant/tenant-mongoose';
 
-// When you need the connection itself (e.g. to define multiple models)
+// Grab the raw Mongoose Connection for the active customer
 const conn = useTenantConnection(getConnection);
 
+// Bind multiple schemas at once
 const User    = conn.model<IUser>('User', UserSchema);
 const Product = conn.model<IProduct>('Product', ProductSchema);
 const Order   = conn.model<IOrder>('Order', OrderSchema);
 
-// All three models are isolated to the current tenant's database
+// Now use them normally!
 const users    = await User.find();
 const products = await Product.find({ inStock: true });`} />
-
           <Alert type="tip">
             Define your schemas once (outside of any request handler) and reuse
             them across tenants. The schema objects themselves are stateless —
@@ -1014,35 +1008,36 @@ const products = await Product.find({ inStock: true });`} />
           </div>
 
           <h4 className="font-semibold text-gray-800 mb-2 mt-8">Strategy 1: Database-per-Tenant (Using Adapters)</h4>
-          <p className="text-gray-700 mb-4 text-sm">Use <code>createMongoDBDatabaseAdapter</code> to automatically provision and switch to separate databases.</p>
+          <p className="text-gray-700 mb-4 text-sm">Use <code>createMongoDBDatabaseAdapter</code> to automatically provision and switch to separate databases. This guarantees your customers can never see each other's data, even if you make a mistake in your code!</p>
           <CodeSnippet code={`import { createMongoDBDatabaseAdapter } from '@node-tenant/tenant-mongodb';
 
 const dbAdapter = createMongoDBDatabaseAdapter({ client: mongoClient });
 const manager = new TenantManager({ storage, databaseAdapter: dbAdapter });
 
 app.get('/api/orders', async (req, res) => {
-  // Automatically switches to tenant_acme, tenant_globex, etc.
+  // It securely switches to tenant_acme, tenant_globex, etc. for you
   const db = await dbAdapter.switchTenant((req as any).tenant);
   const orders = await db.collection('orders').find({}).toArray();
   res.json(orders);
 });`} />
-
           <h4 className="font-semibold text-gray-800 mb-2 mt-8">Strategy 2: Shared Database (tenantId)</h4>
-          <p className="text-gray-700 mb-4 text-sm">Omit the database adapter. Query the shared master database directly and filter by the tenant's ID.</p>
-          <CodeSnippet code={`const manager = new TenantManager({ storage }); // No database adapter
+          <p className="text-gray-700 mb-4 text-sm">Omit the database adapter entirely. You just use one giant database and you are responsible for always adding <code>{`{ tenantId: ... }`}</code> to your queries.</p>
+          <CodeSnippet code={`// No database adapter provided here!
+const manager = new TenantManager({ storage }); 
 
 app.get('/api/orders', async (req, res) => {
-  const tenant = (req as any).tenant;
+  const activeCustomer = (req as any).tenant;
   
-  // Use masterDb and manually append { tenantId: tenant.id }
-  const orders = await masterDb.collection('orders').find({ tenantId: tenant.id }).toArray();
+  // DANGER: You MUST remember to include tenantId here, otherwise 
+  // you will return everyone's orders to this customer!
+  const orders = await masterDb.collection('orders').find({ tenantId: activeCustomer.id }).toArray();
   res.json(orders);
 });
 
 app.post('/api/orders', async (req, res) => {
-  const tenant = (req as any).tenant;
-  // Always attach tenantId on insertion
-  await masterDb.collection('orders').insertOne({ ...req.body, tenantId: tenant.id });
+  const activeCustomer = (req as any).tenant;
+  // Always attach tenantId when saving new data
+  await masterDb.collection('orders').insertOne({ ...req.body, tenantId: activeCustomer.id });
   res.status(201).send();
 });`} />
         </section>
