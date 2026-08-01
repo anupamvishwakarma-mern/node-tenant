@@ -15,6 +15,7 @@ import {
   Terminal,
   Activity,
 } from "lucide-react";
+import Image from "next/image";
 
 export default function HomePage() {
   return (
@@ -22,11 +23,12 @@ export default function HomePage() {
       {/* Header */}
       <header className="sticky top-0 z-40 w-full border-b border-gray-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#087ea4] text-white font-bold text-lg">
-              NT
+          <div className="flex items-center">
+            <div className="flex h-10 w-10 items-center justify-center">
+              <Image src="/mono.png" alt="Node Tenant Logo" width={40} height={40} />
             </div>
-            <span className="font-bold text-lg tracking-tight text-gray-900">@node-tenant</span>
+            <span className="font-bold text-lg tracking-tight text-primary">node-</span>
+            <span className="font-bold text-lg tracking-tight text-secondary">tenant</span>
           </div>
           
           <nav className="flex items-center gap-6">

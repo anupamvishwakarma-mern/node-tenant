@@ -19,6 +19,7 @@ import {
   AlertCircle,
   Lightbulb
 } from "lucide-react";
+import Image from "next/image";
 
 // ─── Reusable Code Snippet with copy button ───────────────────────────────────
 const CodeSnippet: React.FC<{ code: string; lang?: string }> = ({ code }) => {
@@ -41,16 +42,16 @@ const CodeSnippet: React.FC<{ code: string; lang?: string }> = ({ code }) => {
         );
       }
       const keywords = [
-        "import","from","const","let","await","async","function","export",
-        "class","new","return","type","interface","extends","true","false",
-        "default","switch","case","if","else","try","catch","throw",
+        "import", "from", "const", "let", "await", "async", "function", "export",
+        "class", "new", "return", "type", "interface", "extends", "true", "false",
+        "default", "switch", "case", "if", "else", "try", "catch", "throw",
       ];
       const parts = line.split(/(\s+|=|\{|\}|\(|\)|\.|\;|\,|\<|\>)/);
       const highlighted = parts.map((part, pIdx) => {
         if (keywords.includes(part))
           return <span key={pIdx} className="hl-keyword">{part}</span>;
         if ((part.startsWith('"') && part.endsWith('"')) ||
-            (part.startsWith("'") && part.endsWith("'")))
+          (part.startsWith("'") && part.endsWith("'")))
           return <span key={pIdx} className="hl-string">{part}</span>;
         if (/^\d+$/.test(part))
           return <span key={pIdx} className="hl-number">{part}</span>;
@@ -146,12 +147,12 @@ export default function TenantStorageMongoDbPage() {
       <header className="sticky top-0 z-40 w-full border-b border-gray-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
           <div className="flex items-center gap-3">
-            <Link href="/" className="flex items-center gap-3 hover:opacity-95 transition-opacity">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#087ea4] text-white font-bold text-lg">NT</div>
-              <div>
-                <span className="font-bold text-lg tracking-tight text-gray-900">@node-tenant</span>
-                <span className="ml-2 rounded bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600">v0.1.0</span>
+            <Link href="/" className="flex items-center hover:opacity-95 transition-opacity">
+              <div className="flex h-10 w-10 items-center justify-center">
+                <Image src="/mono.png" alt="Node Tenant Logo" width={40} height={40} />
               </div>
+              <span className="font-bold text-lg tracking-tight text-primary">node-</span>
+              <span className="font-bold text-lg tracking-tight text-secondary">tenant</span>
             </Link>
           </div>
           <div className="flex items-center gap-6">
@@ -248,17 +249,16 @@ export default function TenantStorageMongoDbPage() {
               <p className="text-gray-700 mb-4">
                 Install this package alongside the core engine. You will also need the official <code>mongodb</code> driver installed in your project.
               </p>
-              
+
               <div className="flex border-b border-gray-200 mb-0 bg-gray-50 px-1 pt-1 rounded-t-lg gap-1">
                 {(["npm", "pnpm", "yarn"] as const).map((pm) => (
                   <button
                     key={pm}
                     onClick={() => setPkgMgr(pm)}
-                    className={`px-4 py-2 text-sm font-medium rounded-t-md transition-all ${
-                      pkgMgr === pm
+                    className={`px-4 py-2 text-sm font-medium rounded-t-md transition-all ${pkgMgr === pm
                         ? "bg-white shadow-sm text-[#087ea4] border-b-2 border-[#087ea4]"
                         : "text-gray-500 hover:text-gray-800"
-                    }`}
+                      }`}
                   >
                     {pm}
                   </button>
@@ -280,7 +280,7 @@ ${installCmd("mongodb")} # required peer dependency`}
               <p className="text-gray-700 mb-4 leading-relaxed">
                 <strong>How to use it:</strong> You will connect to MongoDB, select a specific database for your master list (e.g. <code>master_tenants_db</code>), pass that to <code>createMongoStorage</code>, and then give the result to the <code>TenantManager</code>.
               </p>
-              
+
               <CodeSnippet
                 code={`import { MongoClient } from 'mongodb';
 import { TenantManager } from '@node-tenant/tenant-core';
@@ -341,11 +341,11 @@ await manager.createTenant({
               </p>
               <ul className="list-disc list-inside text-gray-700 mb-6 space-y-2">
                 <li>
-                  <strong>Strategy 1: Database-per-Tenant</strong> (Highest Security). 
+                  <strong>Strategy 1: Database-per-Tenant</strong> (Highest Security).
                   Every single customer gets their own separate MongoDB Database. You will use this package alongside <Link href="/docs/tenant-mongodb" className="text-[#087ea4] hover:underline font-semibold">@node-tenant/tenant-mongodb</Link> to achieve this automatically.
                 </li>
                 <li>
-                  <strong>Strategy 2: Shared Database</strong> (Easiest Setup). 
+                  <strong>Strategy 2: Shared Database</strong> (Easiest Setup).
                   All customers share one giant MongoDB Database. Every document has a <code>tenantId</code> field. You don't need any other packages, you just filter queries manually using the active <code>tenantId</code>.
                 </li>
               </ul>
@@ -354,7 +354,7 @@ await manager.createTenant({
               <p className="text-gray-700 mb-4 text-sm">
                 In this strategy, we configure the <code>TenantManager</code> with TWO adapters: a Storage Adapter (for the master list) and a Database Adapter (to handle switching the active database for the user's data).
               </p>
-              
+
               <CodeSnippet
                 code={`import express from 'express';
 import { MongoClient } from 'mongodb';

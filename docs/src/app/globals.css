@@ -154,3 +154,9 @@ pre code {
   color: var(--text-main);
   background-color: var(--border-color);
 }
+.text-primary {
+  color: var(--primary);
+}
+.text-secondary {
+  color: var(--secondary);
+}

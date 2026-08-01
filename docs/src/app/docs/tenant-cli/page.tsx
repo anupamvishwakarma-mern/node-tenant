@@ -32,6 +32,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import Link from 'next/link';
+import Image from 'next/image';
 
 // --- Reusable Components ---
 
@@ -46,7 +47,7 @@ const CodeSnippet: React.FC<{ code: string }> = ({ code }) => {
     raw.split('\n').map((line, idx) => {
       if (line.trim().startsWith('//') || line.trim().startsWith('#'))
         return <span key={idx} className="hl-comment">{line}{'\n'}</span>;
-      const keywords = ['import','from','const','let','await','async','function','export','class','new','return','type','interface','extends','true','false','default','switch','case','if','else','try','catch','throw'];
+      const keywords = ['import', 'from', 'const', 'let', 'await', 'async', 'function', 'export', 'class', 'new', 'return', 'type', 'interface', 'extends', 'true', 'false', 'default', 'switch', 'case', 'if', 'else', 'try', 'catch', 'throw'];
       const parts = line.split(/(\s+|=|\{|\}|\(|\)|\.|;|,|<|>)/);
       const highlighted = parts.map((part, pIdx) => {
         if (keywords.includes(part)) return <span key={pIdx} className="hl-keyword">{part}</span>;
@@ -108,11 +109,10 @@ const PackageManagerTabs: React.FC<{ npm: string; pnpm: string; yarn: string; gl
           <button
             key={pm}
             onClick={() => setActive(pm)}
-            className={`px-4 py-2.5 text-sm font-medium transition-colors border-b-2 ${
-              active === pm
+            className={`px-4 py-2.5 text-sm font-medium transition-colors border-b-2 ${active === pm
                 ? 'border-[#087ea4] text-[#087ea4] bg-white'
                 : 'border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-100'
-            }`}
+              }`}
           >
             {pm}
           </button>
@@ -139,8 +139,8 @@ export default function TenantCliDocsPage() {
     { id: 'overview', title: 'Overview' },
     { id: 'installation', title: 'Installation' },
     { id: 'config-file', title: 'Configuration File' },
-    { 
-      id: 'commands', 
+    {
+      id: 'commands',
       title: 'Commands',
       subsections: [
         { id: 'cmd-list', title: 'tenant list' },
@@ -191,12 +191,12 @@ export default function TenantCliDocsPage() {
       <header className="sticky top-0 z-40 w-full border-b border-gray-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
           <div className="flex items-center gap-3">
-            <Link href="/" className="flex items-center gap-3 hover:opacity-95 transition-opacity">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#087ea4] text-white font-bold text-lg">NT</div>
-              <div>
-                <span className="font-bold text-lg tracking-tight text-gray-900">@node-tenant</span>
-                <span className="ml-2 rounded bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600">v0.1.0</span>
+            <Link href="/" className="flex items-center hover:opacity-95 transition-opacity">
+              <div className="flex h-10 w-10 items-center justify-center">
+                <Image src="/mono.png" alt="Node Tenant Logo" width={40} height={40} />
               </div>
+              <span className="font-bold text-lg tracking-tight text-primary">node-</span>
+              <span className="font-bold text-lg tracking-tight text-secondary">tenant</span>
             </Link>
           </div>
           <div className="flex items-center gap-6">
@@ -222,15 +222,14 @@ export default function TenantCliDocsPage() {
               <div key={section.id}>
                 <a
                   href={`#${section.id}`}
-                  className={`block py-1.5 px-3 rounded-md transition-colors text-sm ${
-                    activeSection === section.id
+                  className={`block py-1.5 px-3 rounded-md transition-colors text-sm ${activeSection === section.id
                       ? 'bg-[#087ea4]/10 text-[#087ea4] font-medium'
                       : 'text-gray-600 hover:text-[#087ea4] hover:bg-gray-100'
-                  }`}
+                    }`}
                 >
                   {section.title}
                 </a>
-                
+
                 {/* Subsections for Commands */}
                 {section.subsections && (
                   <div className="ml-4 pl-3 mt-1 space-y-1 border-l border-gray-200">
@@ -238,11 +237,10 @@ export default function TenantCliDocsPage() {
                       <a
                         key={sub.id}
                         href={`#${sub.id}`}
-                        className={`block py-1 px-2 rounded-md transition-colors text-xs font-mono ${
-                          activeSection === sub.id
+                        className={`block py-1 px-2 rounded-md transition-colors text-xs font-mono ${activeSection === sub.id
                             ? 'text-[#087ea4] font-semibold bg-[#087ea4]/5'
                             : 'text-gray-500 hover:text-[#087ea4] hover:bg-gray-100'
-                        }`}
+                          }`}
                       >
                         {sub.title}
                       </a>
@@ -277,11 +275,11 @@ export default function TenantCliDocsPage() {
               <Package size={16} />
               @node-tenant/tenant-cli
             </div>
-            
+
             <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-gray-900 mb-6">
               Command Line Interface
             </h1>
-            
+
             <p className="text-lg text-gray-600 leading-relaxed mb-6 max-w-3xl">
               <strong>What is this?</strong> The CLI (Command Line Interface) is a powerful terminal tool that acts as the "control panel" for your multi-tenant application. Instead of writing custom scripts to add new customers or update databases, you can just run simple commands in your terminal!
             </p>
@@ -329,7 +327,7 @@ export default function TenantCliDocsPage() {
             </Alert>
 
             <h3 className="text-xl font-semibold mt-8 mb-4">Global Installation (Install once on your PC)</h3>
-            <PackageManagerTabs 
+            <PackageManagerTabs
               global
               npm="npm install -g @node-tenant/tenant-cli"
               pnpm="pnpm add -g @node-tenant/tenant-cli"
@@ -347,9 +345,9 @@ export default function TenantCliDocsPage() {
               Configuration File
             </h2>
             <p className="text-gray-600 mb-6">
-              <strong>How does the CLI know about my database?</strong> 
-              For the CLI to work, you must create a configuration file at the root of your project folder. The CLI will automatically look for a file named <code>tenant.config.ts</code>, <code>tenant.config.js</code>, or <code>tenant.config.mjs</code>. 
-              <br/><br/>
+              <strong>How does the CLI know about my database?</strong>
+              For the CLI to work, you must create a configuration file at the root of your project folder. The CLI will automatically look for a file named <code>tenant.config.ts</code>, <code>tenant.config.js</code>, or <code>tenant.config.mjs</code>.
+              <br /><br />
               <strong>CRITICAL:</strong> Inside this file, you MUST export your <code>TenantManager</code> variable as exactly <code>manager</code>. This is the only way the CLI can plug into your database!
             </p>
 
@@ -359,11 +357,10 @@ export default function TenantCliDocsPage() {
                   <button
                     key={tab}
                     onClick={() => setActiveConfigTab(tab)}
-                    className={`px-5 py-3 text-sm font-medium transition-colors border-b-2 capitalize ${
-                      activeConfigTab === tab
+                    className={`px-5 py-3 text-sm font-medium transition-colors border-b-2 capitalize ${activeConfigTab === tab
                         ? 'border-[#087ea4] text-[#087ea4] bg-white'
                         : 'border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-100'
-                    }`}
+                      }`}
                   >
                     {tab}
                   </button>
@@ -382,13 +379,13 @@ export default function TenantCliDocsPage() {
               CLI Commands
             </h2>
             <p className="text-gray-600 mb-10 leading-relaxed">
-              <strong>What can I do with the CLI?</strong> Below is a complete list of commands you can type into your terminal. Each command is designed to perform a specific task, like creating a new customer or deleting an old one. 
-              <br/><br/>
+              <strong>What can I do with the CLI?</strong> Below is a complete list of commands you can type into your terminal. Each command is designed to perform a specific task, like creating a new customer or deleting an old one.
+              <br /><br />
               <strong>Tip:</strong> If you ever forget these commands, you can always type <code>tenant --help</code> in your terminal to see a cheat sheet!
             </p>
 
             <div className="space-y-12">
-              
+
               {/* List */}
               <div id="cmd-list" className="scroll-mt-2 bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
                 <div className="bg-gray-50 px-6 py-4 border-b border-gray-200 flex items-center gap-3">
@@ -399,7 +396,7 @@ export default function TenantCliDocsPage() {
                   <p className="text-gray-600 mb-6 flex items-center gap-2">
                     <List size={18} className="text-gray-400" /> Lists all tenants in a beautifully formatted terminal table.
                   </p>
-                  
+
                   <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-4">Options</h4>
                   <div className="overflow-x-auto rounded-lg border border-gray-200 mb-6">
                     <table className="w-full text-sm text-left text-gray-600">
@@ -419,7 +416,7 @@ export default function TenantCliDocsPage() {
                       </tbody>
                     </table>
                   </div>
-                  
+
                   <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-2">Example</h4>
                   <CodeSnippet code="tenant list --status active" />
                 </div>
@@ -435,7 +432,7 @@ export default function TenantCliDocsPage() {
                   <p className="text-gray-600 mb-6 flex items-center gap-2">
                     <Plus size={18} className="text-gray-400" /> Creates and provisions a new tenant in the system.
                   </p>
-                  
+
                   <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-4">Options</h4>
                   <div className="overflow-x-auto rounded-lg border border-gray-200 mb-6">
                     <table className="w-full text-sm text-left text-gray-600">
@@ -613,8 +610,8 @@ export default function TenantCliDocsPage() {
                 </div>
               </div>
 
-               {/* Seed */}
-               <div id="cmd-seed" className="scroll-mt-2 bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
+              {/* Seed */}
+              <div id="cmd-seed" className="scroll-mt-2 bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
                 <div className="bg-gray-50 px-6 py-4 border-b border-gray-200 flex items-center gap-3">
                   <Terminal size={18} className="text-gray-500" />
                   <code className="text-gray-900 font-bold font-mono text-lg">tenant seed &lt;id&gt;</code>
@@ -651,7 +648,7 @@ export default function TenantCliDocsPage() {
                   <p className="text-gray-600 mb-6 flex items-center gap-2">
                     <Share2 size={18} className="text-gray-400" /> Shares a specific resource from an owner tenant to a target tenant.
                   </p>
-                  
+
                   <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-4">Options</h4>
                   <div className="overflow-x-auto rounded-lg border border-gray-200 mb-6">
                     <table className="w-full text-sm text-left text-gray-600">
@@ -713,7 +710,7 @@ export default function TenantCliDocsPage() {
               Terminal Output
             </h2>
             <p className="text-gray-600 mb-6">
-              The CLI uses `chalk` and `table` for rich formatting, and `ora` for elegant loading animations. 
+              The CLI uses `chalk` and `table` for rich formatting, and `ora` for elegant loading animations.
               Here's an example of what <code>tenant list</code> looks like in your terminal.
             </p>
 
@@ -727,7 +724,7 @@ export default function TenantCliDocsPage() {
                 <span className="text-green-400">➜</span> <span className="text-blue-400">~</span> <span className="text-white">tenant list</span>
               </div>
               <div className="mt-4 text-gray-300">
-                Fetching tenants...<br/><br/>
+                Fetching tenants...<br /><br />
                 <table className="min-w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-gray-700">
@@ -765,7 +762,7 @@ export default function TenantCliDocsPage() {
                 <div className="mt-4 text-gray-500">Total: 3 tenants found.</div>
               </div>
             </div>
-            
+
             <Alert type="note">
               When creating or deleting a tenant, the CLI displays an animated spinner to indicate background processing, ensuring the terminal doesn't freeze during long database operations.
             </Alert>
@@ -815,7 +812,7 @@ export default function TenantCliDocsPage() {
               CI/CD Integration
             </h2>
             <p className="text-gray-600 mb-6">
-              The CLI is designed to run seamlessly inside continuous integration pipelines. 
+              The CLI is designed to run seamlessly inside continuous integration pipelines.
               All interactive prompts can be bypassed using specific flags, and proper exit codes (0 for success, 1+ for errors) are emitted.
             </p>
 
@@ -825,7 +822,7 @@ export default function TenantCliDocsPage() {
 
             <h3 className="text-xl font-semibold mt-8 mb-4">GitHub Actions Example</h3>
             <p className="text-gray-600 mb-4">Automatically run migrations across all tenants after deploying a new release:</p>
-            
+
             <CodeSnippet code={`name: Deploy and Migrate\n\non:\n  push:\n    branches: [ "main" ]\n\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v3\n      \n      - name: Setup Node.js\n        uses: actions/setup-node@v3\n        with:\n          node-version: '18'\n          \n      - name: Install dependencies\n        run: npm ci\n        \n      - name: Run Global Tenant Migrations\n        env:\n          DATABASE_URL: \${{ secrets.DATABASE_URL }}\n        run: npx @node-tenant/tenant-cli migrate-all --path ./src/db/migrations`} />
           </section>
 

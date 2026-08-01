@@ -23,6 +23,7 @@ import {
   Menu,
   X,
 } from "lucide-react";
+import Image from "next/image";
 
 interface CodeSnippetProps {
   code: string;
@@ -44,11 +45,11 @@ const CodeSnippet: React.FC<CodeSnippetProps> = ({ code }) => {
       if (line.trim().startsWith("//")) {
         return <span key={idx} className="hl-comment">{line}{"\n"}</span>;
       }
-      
+
       // Keywords
       let content: React.ReactNode = line;
       const keywords = ["import", "from", "const", "await", "async", "function", "export", "class", "new", "return", "type", "interface", "extends", "true", "false", "default", "switch", "case"];
-      
+
       // Split line into tokens for basic highlighting
       const parts = line.split(/(\s+|=|\{|\}|\(|\)|\.|;|,)/);
       const highlightedParts = parts.map((part, pIdx) => {
@@ -105,7 +106,7 @@ export default function DocsPage() {
           <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
             <Terminal className="text-[#087ea4] w-6 h-6" /> Quick Start Guide
           </h2>
-          
+
           {/* 1. Introduction */}
           <div className="mb-6 text-gray-700">
             <h3 className="text-xl font-bold mb-2">Introduction</h3>
@@ -116,7 +117,7 @@ export default function DocsPage() {
 
           {/* Real-world Analogy */}
           <div className="bg-blue-50 border-l-4 border-[#087ea4] p-4 mb-6">
-            <h4 className="font-bold text-[#087ea4] flex items-center gap-2 mb-1"><Home className="w-4 h-4"/> Real-world Analogy</h4>
+            <h4 className="font-bold text-[#087ea4] flex items-center gap-2 mb-1"><Home className="w-4 h-4" /> Real-world Analogy</h4>
             <p className="text-sm text-gray-700">Imagine an apartment building. The building itself (the foundation, the plumbing, the electricity) is your <strong>application</strong>. Each individual apartment is a <strong>tenant</strong>. All apartments share the same building infrastructure, but every tenant has their own key, and they cannot enter someone else's apartment. This framework is the "lock and key" system for your database.</p>
           </div>
 
@@ -132,17 +133,16 @@ export default function DocsPage() {
 
           <h3 className="text-lg font-bold mt-6 mb-2">1. Installation</h3>
           <p className="mb-3 text-gray-700">To get started, you need to install a few packages. Our framework is highly modular, meaning you only install what you actually use. Select your preferred package manager:</p>
-          
+
           <div className="flex border-b border-gray-200 mb-4 bg-gray-50 p-1 rounded-t-lg">
             {(["pnpm", "npm", "yarn"] as const).map((pm) => (
               <button
                 key={pm}
                 onClick={() => setPackageManager(pm)}
-                className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${
-                  packageManager === pm
+                className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${packageManager === pm
                     ? "bg-white shadow-sm text-[#087ea4] border-b-2 border-[#087ea4]"
                     : "text-gray-500 hover:text-gray-800"
-                }`}
+                  }`}
               >
                 {pm}
               </button>
@@ -225,7 +225,7 @@ app.listen(3000, () => console.log('Server is running on port 3000'));`} />
 
           {/* Code Explanation */}
           <div className="mt-4 mb-8">
-            <h4 className="font-bold text-gray-900 mb-3 flex items-center gap-2"><Code className="w-4 h-4"/> Line-by-Line Explanation</h4>
+            <h4 className="font-bold text-gray-900 mb-3 flex items-center gap-2"><Code className="w-4 h-4" /> Line-by-Line Explanation</h4>
             <div className="space-y-3 text-sm text-gray-700">
               <p><strong>Step 1:</strong> We initialize the standard Prisma Client. Then, we pass it to <code>createPrismaStorage</code>, which tells our Tenant Manager to save the list of customers in our Prisma database.</p>
               <p><strong>Step 3:</strong> <code>tenantMiddleware</code> is a function that runs on every HTTP request. <code>subdomainResolver</code> looks at the URL (e.g., <code>acme.myapp.com</code>) and extracts "acme". It then fetches the tenant data for "acme" from the database and saves it in a hidden memory space called <em>AsyncLocalStorage</em> for the duration of the request.</p>
@@ -235,13 +235,13 @@ app.listen(3000, () => console.log('Server is running on port 3000'));`} />
 
           {/* Best Practices */}
           <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-6">
-            <h4 className="font-bold text-gray-900 flex items-center gap-2 mb-2"><ShieldCheck className="w-4 h-4 text-green-600"/> Best Practices for Beginners</h4>
+            <h4 className="font-bold text-gray-900 flex items-center gap-2 mb-2"><ShieldCheck className="w-4 h-4 text-green-600" /> Best Practices for Beginners</h4>
             <ul className="list-disc pl-5 text-sm text-gray-700 space-y-1">
               <li><strong>Always use the scoped client:</strong> Once you set this up, never use the raw <code>PrismaClient</code> inside your routes. Always use the scoped <code>useTenantPrisma</code> client to ensure data doesn't leak.</li>
               <li><strong>Environment Variables:</strong> Ensure your <code>DATABASE_URL</code> is properly configured in a <code>.env</code> file before running this code.</li>
             </ul>
           </div>
-          
+
           <h3 className="text-lg font-bold mt-6 mb-2">Summary</h3>
           <ul className="list-disc pl-5 text-gray-700 space-y-1">
             <li>The framework uses middleware to detect who is making the request (e.g., via subdomains).</li>
@@ -262,7 +262,7 @@ app.listen(3000, () => console.log('Server is running on port 3000'));`} />
             <Layers className="text-[#087ea4] w-6 h-6" /> Packages Directory
           </h2>
           <p className="mb-6 text-gray-700">
-            The <code>@node-tenant/*</code> ecosystem is split into <strong>21 modular packages</strong>. 
+            The <code>@node-tenant/*</code> ecosystem is split into <strong>21 modular packages</strong>.
             <strong>Why split it into so many packages?</strong> Because you shouldn't have to install MongoDB code if you're only using PostgreSQL. By keeping packages modular, your application remains lightweight and fast. Choose only the adapters and modules that you need for your specific technology stack.
           </p>
 
@@ -274,10 +274,10 @@ app.listen(3000, () => console.log('Server is running on port 3000'));`} />
               </h3>
               <p className="text-sm text-gray-700 mb-4">
                 <strong>What is it?</strong> These packages form the brain of the multi-tenant system. They handle the creation of tenants, grouping tenants together, and managing the security permissions.
-                <br/><br/>
+                <br /><br />
                 <strong>When to use:</strong> You will <strong>always</strong> need <code>tenant-core</code>. You only need the others if your app has complex organizational hierarchies (like a parent company with multiple sub-companies).
               </p>
-              
+
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                 <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
                   <Link href="/docs/tenant-core" className="hover:opacity-80 transition-opacity block">
@@ -303,7 +303,7 @@ app.listen(3000, () => console.log('Server is running on port 3000'));`} />
               </h3>
               <p className="text-sm text-gray-700 mb-4">
                 <strong>What is it?</strong> An ORM (Object-Relational Mapper) like Prisma or TypeORM helps you write database queries using JavaScript instead of raw SQL. These adapters intercept your JavaScript queries and automatically attach the active customer's ID to them.
-                <br/><br/>
+                <br /><br />
                 <strong>Why do we need it?</strong> To prevent developers from accidentally forgetting to add <code>WHERE tenantId = ...</code> and leaking data.
               </p>
 
@@ -464,7 +464,7 @@ app.listen(3000, () => console.log('Server is running on port 3000'));`} />
           <h3 className="text-xl font-semibold mt-6 mb-2">1. TenantManager</h3>
           <p className="mb-3 text-gray-700">
             <strong>What is it?</strong> The <code>TenantManager</code> is the "brain" of your multi-tenant system. It is the central object that knows how to create, update, retrieve, and delete tenants.
-            <br/><br/>
+            <br /><br />
             <strong>Why do we need it?</strong> Instead of writing manual database queries to find a tenant's configuration, you ask the <code>TenantManager</code>. It wraps your storage adapters and triggers automated events (like provisioning a new database schema when a new tenant signs up).
           </p>
           <CodeSnippet code={`import { TenantManager } from '@node-tenant/tenant-core';
@@ -489,7 +489,7 @@ const newTenant = await manager.createTenant({
   config: { plan: 'premium' } // Custom JSON data
 });`} />
           <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 mt-3 mb-8">
-            <h4 className="font-bold text-gray-900 mb-2 flex items-center gap-2"><Code className="w-4 h-4"/> Code Breakdown</h4>
+            <h4 className="font-bold text-gray-900 mb-2 flex items-center gap-2"><Code className="w-4 h-4" /> Code Breakdown</h4>
             <ul className="list-disc pl-5 text-sm text-gray-700 space-y-1">
               <li><code>createPrismaStorage</code> tells the manager exactly how to save tenant metadata. Here we use Prisma.</li>
               <li><code>manager.createTenant</code> handles the entire lifecycle. If this tenant required a physical database (<code>strategy: 'database'</code>), this function would automatically tell your SQL server to create a new database.</li>
@@ -499,7 +499,7 @@ const newTenant = await manager.createTenant({
           <h3 className="text-xl font-semibold mt-8 mb-2">2. TenantContext & AsyncLocalStorage</h3>
           <p className="mb-3 text-gray-700">
             <strong>What is it?</strong> A hidden "backpack" of memory that Node.js carries around during a single HTTP request. We put the active tenant inside this backpack.
-            <br/><br/>
+            <br /><br />
             <strong>Why do we need it?</strong> Without this, you would have to pass a <code>tenantId</code> variable down through 15 layers of functions just to save a database record. With <code>AsyncLocalStorage</code>, the tenant ID is globally available anywhere in your code, but completely isolated from other simultaneous requests.
           </p>
           <CodeSnippet code={`import { TenantContextManager } from '@node-tenant/tenant-core';
@@ -522,7 +522,7 @@ await manager.runAsTenant('acme', async () => {
           <h3 className="text-xl font-semibold mt-8 mb-2">3. Events System</h3>
           <p className="mb-3 text-gray-700">
             <strong>What is it?</strong> An event emitter. You can listen for things happening in your system (like a tenant being created) and trigger custom code.
-            <br/><br/>
+            <br /><br />
             <strong>Where is it used?</strong> Useful for sending welcome emails automatically when a tenant is created, or firing a webhook to an external billing provider (like Stripe).
           </p>
           <CodeSnippet code={`// Subscribe to the 'tenant.created' event
@@ -549,8 +549,8 @@ manager.on('tenant.switched', ({ from, to }) => {
             <Database className="text-[#087ea4] w-6 h-6" /> Multi-Tenancy Strategies
           </h2>
           <p className="mb-4 text-gray-700">
-            <strong>What is it?</strong> A "strategy" defines how data is physically stored in your database. 
-            <br/><br/>
+            <strong>What is it?</strong> A "strategy" defines how data is physically stored in your database.
+            <br /><br />
             <strong>Why do we need it?</strong> Different businesses have different security requirements. A small startup might want to put all customers in a single database to save money. A healthcare app might be legally required to put every customer in their own separate database.
           </p>
 
@@ -559,11 +559,10 @@ manager.on('tenant.switched', ({ from, to }) => {
               <button
                 key={strat}
                 onClick={() => setStrategy(strat)}
-                className={`py-3 text-center text-sm font-semibold border-r last:border-0 border-gray-200 transition-all ${
-                  strategy === strat
+                className={`py-3 text-center text-sm font-semibold border-r last:border-0 border-gray-200 transition-all ${strategy === strat
                     ? "bg-white text-[#087ea4]"
                     : "text-gray-500 hover:text-gray-800"
-                }`}
+                  }`}
               >
                 {strat === "tenantId" ? "tenantId (Shared DB)" : strat === "schema" ? "schema (Shared DB, Multi-Schema)" : "database (Dedicated DB)"}
               </button>
@@ -683,11 +682,10 @@ manager.on('tenant.switched', ({ from, to }) => {
               <button
                 key={o}
                 onClick={() => setOrm(o)}
-                className={`px-4 py-2 text-sm font-semibold rounded-md transition-all ${
-                  orm === o
+                className={`px-4 py-2 text-sm font-semibold rounded-md transition-all ${orm === o
                     ? "bg-white shadow-sm text-[#087ea4] border-b-2 border-[#087ea4]"
                     : "text-gray-500 hover:text-gray-800"
-                }`}
+                  }`}
               >
                 {o.charAt(0).toUpperCase() + o.slice(1)}
               </button>
@@ -1021,17 +1019,15 @@ const sharedShares = await manager.getShares({
       <header className="sticky top-0 z-40 w-full border-b border-gray-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
           <div className="flex items-center gap-3">
-            <Link href="/" className="flex items-center gap-3 hover:opacity-95 transition-opacity">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#087ea4] text-white font-bold text-lg">
-                NT
+            <Link href="/" className="flex items-center hover:opacity-95 transition-opacity">
+              <div className="flex h-10 w-10 items-center justify-center">
+                <Image src="/mono.png" alt="Node Tenant Logo" width={40} height={40} />
               </div>
-              <div>
-                <span className="font-bold text-lg tracking-tight text-gray-900">@node-tenant</span>
-                <span className="ml-2 rounded bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600">v0.1.0</span>
-              </div>
+              <span className="font-bold text-lg tracking-tight text-primary">node-</span>
+              <span className="font-bold text-lg tracking-tight text-secondary">tenant</span>
             </Link>
           </div>
-          
+
           <div className="flex items-center gap-6">
             <Link
               href="/"
@@ -1047,7 +1043,7 @@ const sharedShares = await manager.getShares({
             >
               GitHub <ExternalLink className="w-3.5 h-3.5" />
             </a>
-            
+
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
               className="p-2 rounded-md md:hidden hover:bg-gray-100 text-gray-600 hover:text-gray-900 focus:outline-none"
@@ -1061,11 +1057,11 @@ const sharedShares = await manager.getShares({
 
       {/* Mobile Menu Drawer Overlay */}
       {isMobileMenuOpen && (
-        <div 
+        <div
           className="fixed inset-0 z-50 md:hidden bg-black/30 backdrop-blur-sm"
           onClick={() => setIsMobileMenuOpen(false)}
         >
-          <aside 
+          <aside
             className="fixed inset-y-0 left-0 w-72 bg-white p-6 shadow-2xl overflow-y-auto flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1077,7 +1073,7 @@ const sharedShares = await manager.getShares({
                 </div>
                 <span className="font-bold text-sm text-gray-900">Navigation Menu</span>
               </div>
-              <button 
+              <button
                 onClick={() => setIsMobileMenuOpen(false)}
                 className="p-1 rounded hover:bg-gray-100 text-gray-500 hover:text-gray-800"
               >

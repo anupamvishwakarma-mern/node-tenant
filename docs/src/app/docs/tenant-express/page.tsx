@@ -19,6 +19,7 @@ import {
   AlertCircle,
   Lightbulb
 } from "lucide-react";
+import Image from "next/image";
 
 const CodeSnippet: React.FC<{ code: string; lang?: string }> = ({ code }) => {
   const [copied, setCopied] = useState(false);
@@ -38,16 +39,16 @@ const CodeSnippet: React.FC<{ code: string; lang?: string }> = ({ code }) => {
         );
       }
       const keywords = [
-        "import","from","const","let","await","async","function","export",
-        "class","new","return","type","interface","extends","true","false",
-        "default","switch","case","if","else","try","catch","throw",
+        "import", "from", "const", "let", "await", "async", "function", "export",
+        "class", "new", "return", "type", "interface", "extends", "true", "false",
+        "default", "switch", "case", "if", "else", "try", "catch", "throw",
       ];
       const parts = line.split(/(\s+|=|\{|\}|\(|\)|\.|\;|\,|\<|\>)/);
       const highlighted = parts.map((part, pIdx) => {
         if (keywords.includes(part))
           return <span key={pIdx} className="hl-keyword">{part}</span>;
         if ((part.startsWith('"') && part.endsWith('"')) ||
-            (part.startsWith("'") && part.endsWith("'")))
+          (part.startsWith("'") && part.endsWith("'")))
           return <span key={pIdx} className="hl-string">{part}</span>;
         if (/^\d+$/.test(part))
           return <span key={pIdx} className="hl-number">{part}</span>;
@@ -129,12 +130,12 @@ export default function TenantExpressPage() {
       <header className="sticky top-0 z-40 w-full border-b border-gray-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
           <div className="flex items-center gap-3">
-            <Link href="/" className="flex items-center gap-3 hover:opacity-95 transition-opacity">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#087ea4] text-white font-bold text-lg">NT</div>
-              <div>
-                <span className="font-bold text-lg tracking-tight text-gray-900">@node-tenant</span>
-                <span className="ml-2 rounded bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600">v0.1.0</span>
+            <Link href="/" className="flex items-center hover:opacity-95 transition-opacity">
+              <div className="flex h-10 w-10 items-center justify-center">
+                <Image src="/mono.png" alt="Node Tenant Logo" width={40} height={40} />
               </div>
+              <span className="font-bold text-lg tracking-tight text-primary">node-</span>
+              <span className="font-bold text-lg tracking-tight text-secondary">tenant</span>
             </Link>
           </div>
           <div className="flex items-center gap-6">
@@ -205,8 +206,8 @@ export default function TenantExpressPage() {
                 Overview
               </SectionHeading>
               <p className="text-gray-700 mb-4 leading-relaxed">
-                <strong>What is a middleware?</strong> In Express.js, a middleware is a function that catches an incoming HTTP request from a user <em>before</em> it reaches your route code. 
-                <br/><br/>
+                <strong>What is a middleware?</strong> In Express.js, a middleware is a function that catches an incoming HTTP request from a user <em>before</em> it reaches your route code.
+                <br /><br />
                 <strong>Why do we need this?</strong> When a user visits your app, your server needs to figure out <em>which customer</em> they belong to so it doesn't accidentally show them someone else's data. <code>@node-tenant/tenant-express</code> provides a ready-made middleware that looks at the incoming request, figures out the customer, and securely locks them into their own sandbox (using AsyncLocalStorage) for the duration of that request.
               </p>
               <div className="bg-blue-50 border-l-4 border-blue-500 p-4 mb-4">
@@ -234,11 +235,10 @@ export default function TenantExpressPage() {
                   <button
                     key={pm}
                     onClick={() => setPkgMgr(pm)}
-                    className={`px-4 py-2 text-sm font-medium rounded-t-md transition-all ${
-                      pkgMgr === pm
+                    className={`px-4 py-2 text-sm font-medium rounded-t-md transition-all ${pkgMgr === pm
                         ? "bg-white shadow-sm text-[#087ea4] border-b-2 border-[#087ea4]"
                         : "text-gray-500 hover:text-gray-800"
-                    }`}
+                      }`}
                   >
                     {pm}
                   </button>
@@ -256,7 +256,7 @@ export default function TenantExpressPage() {
               <p className="text-gray-700 mb-4 leading-relaxed">
                 <strong>How to use it:</strong> You add the <code>tenantMiddleware</code> to your Express app using <code>app.use()</code>. You should do this <em>before</em> you define any routes, so that every single route is protected.
               </p>
-              
+
               <CodeSnippet
                 code={`import express from 'express';
 import { TenantManager, TenantContextManager } from '@node-tenant/tenant-core';
@@ -313,11 +313,11 @@ app.listen(3000, () => {
               <p className="text-gray-700 mb-4 leading-relaxed">
                 <strong>What is a Resolver?</strong> The middleware needs to know <em>where</em> to find the customer's ID in the incoming HTTP request. Does it look at the website URL? Does it look at a secret header sent by a mobile app? A "Resolver" is a tiny helper function that tells the middleware exactly where to look.
               </p>
-              
+
               <div className="space-y-6">
                 <div className="bg-gray-50 border border-gray-200 rounded-lg p-5">
                   <h4 className="font-semibold text-[#087ea4] mb-2">1. Header Resolver</h4>
-                  <p className="text-sm text-gray-700 mb-4"><strong>How it works:</strong> It extracts the tenant ID from an HTTP header. <br/><strong>When to use it:</strong> Perfect if you are building an API that will be used by mobile apps (iOS/Android) or external developers.</p>
+                  <p className="text-sm text-gray-700 mb-4"><strong>How it works:</strong> It extracts the tenant ID from an HTTP header. <br /><strong>When to use it:</strong> Perfect if you are building an API that will be used by mobile apps (iOS/Android) or external developers.</p>
                   <CodeSnippet code={`import { headerResolver } from '@node-tenant/tenant-express';
 
 // It will look for a header named 'x-tenant-id'
@@ -326,7 +326,7 @@ const resolver = headerResolver('x-tenant-id');`} />
 
                 <div className="bg-gray-50 border border-gray-200 rounded-lg p-5">
                   <h4 className="font-semibold text-[#087ea4] mb-2">2. Subdomain Resolver</h4>
-                  <p className="text-sm text-gray-700 mb-4"><strong>How it works:</strong> It extracts the tenant ID from the website's URL prefix (e.g., if a user visits <code>https://acme.myapp.com</code>, it resolves to <code>acme</code>). <br/><strong>When to use it:</strong> Ideal for standard B2B SaaS applications where every customer gets their own subdomain.</p>
+                  <p className="text-sm text-gray-700 mb-4"><strong>How it works:</strong> It extracts the tenant ID from the website's URL prefix (e.g., if a user visits <code>https://acme.myapp.com</code>, it resolves to <code>acme</code>). <br /><strong>When to use it:</strong> Ideal for standard B2B SaaS applications where every customer gets their own subdomain.</p>
                   <CodeSnippet code={`import { subdomainResolver } from '@node-tenant/tenant-express';
 
 // Extracts the first segment of the hostname as the tenant slug
@@ -335,7 +335,7 @@ const resolver = subdomainResolver();`} />
 
                 <div className="bg-gray-50 border border-gray-200 rounded-lg p-5">
                   <h4 className="font-semibold text-[#087ea4] mb-2">3. Chain Resolvers</h4>
-                  <p className="text-sm text-gray-700 mb-4"><strong>How it works:</strong> It lets you combine multiple resolvers together! It will try the first one, and if it fails to find an ID, it will try the next one. <br/><strong>When to use it:</strong> If your backend serves BOTH a website (using subdomains) AND a mobile app (using headers).</p>
+                  <p className="text-sm text-gray-700 mb-4"><strong>How it works:</strong> It lets you combine multiple resolvers together! It will try the first one, and if it fails to find an ID, it will try the next one. <br /><strong>When to use it:</strong> If your backend serves BOTH a website (using subdomains) AND a mobile app (using headers).</p>
                   <CodeSnippet code={`import { chainResolvers, headerResolver, subdomainResolver } from '@node-tenant/tenant-express';
 
 // Checks headers first. If empty, falls back to checking the subdomain.

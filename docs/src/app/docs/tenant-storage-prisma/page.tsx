@@ -19,6 +19,7 @@ import {
   AlertCircle,
   Lightbulb
 } from "lucide-react";
+import Image from "next/image";
 
 const CodeSnippet: React.FC<{ code: string; lang?: string }> = ({ code }) => {
   const [copied, setCopied] = useState(false);
@@ -38,16 +39,16 @@ const CodeSnippet: React.FC<{ code: string; lang?: string }> = ({ code }) => {
         );
       }
       const keywords = [
-        "import","from","const","let","await","async","function","export",
-        "class","new","return","type","interface","extends","true","false",
-        "default","switch","case","if","else","try","catch","throw",
+        "import", "from", "const", "let", "await", "async", "function", "export",
+        "class", "new", "return", "type", "interface", "extends", "true", "false",
+        "default", "switch", "case", "if", "else", "try", "catch", "throw",
       ];
       const parts = line.split(/(\s+|=|\{|\}|\(|\)|\.|\;|\,|\<|\>)/);
       const highlighted = parts.map((part, pIdx) => {
         if (keywords.includes(part))
           return <span key={pIdx} className="hl-keyword">{part}</span>;
         if ((part.startsWith('"') && part.endsWith('"')) ||
-            (part.startsWith("'") && part.endsWith("'")))
+          (part.startsWith("'") && part.endsWith("'")))
           return <span key={pIdx} className="hl-string">{part}</span>;
         if (/^\d+$/.test(part))
           return <span key={pIdx} className="hl-number">{part}</span>;
@@ -128,12 +129,12 @@ export default function TenantStoragePrismaPage() {
       <header className="sticky top-0 z-40 w-full border-b border-gray-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
           <div className="flex items-center gap-3">
-            <Link href="/" className="flex items-center gap-3 hover:opacity-95 transition-opacity">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#087ea4] text-white font-bold text-lg">NT</div>
-              <div>
-                <span className="font-bold text-lg tracking-tight text-gray-900">@node-tenant</span>
-                <span className="ml-2 rounded bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600">v0.1.0</span>
+            <Link href="/" className="flex items-center hover:opacity-95 transition-opacity">
+              <div className="flex h-10 w-10 items-center justify-center">
+                <Image src="/mono.png" alt="Node Tenant Logo" width={40} height={40} />
               </div>
+              <span className="font-bold text-lg tracking-tight text-primary">node-</span>
+              <span className="font-bold text-lg tracking-tight text-secondary">tenant</span>
             </Link>
           </div>
           <div className="flex items-center gap-6">
@@ -204,8 +205,8 @@ export default function TenantStoragePrismaPage() {
                 Overview
               </SectionHeading>
               <p className="text-gray-700 mb-4 leading-relaxed">
-                <strong>What is the Control Plane?</strong> In a multi-tenant system, you have two types of data: the data belonging to your customers (like their user accounts or posts), and the "master list" of who your customers actually are. This master list is called the <em>Control Plane</em>. 
-                <br/><br/>
+                <strong>What is the Control Plane?</strong> In a multi-tenant system, you have two types of data: the data belonging to your customers (like their user accounts or posts), and the "master list" of who your customers actually are. This master list is called the <em>Control Plane</em>.
+                <br /><br />
                 <strong>What does this package do?</strong> The central <code>TenantManager</code> needs to know how to save and read this master list. If you are using Prisma ORM to talk to your database, you install this adapter. It acts as a translator between the <code>TenantManager</code> and your Prisma Client.
               </p>
               <div className="bg-blue-50 border-l-4 border-blue-500 p-4 mb-4">
@@ -228,17 +229,16 @@ export default function TenantStoragePrismaPage() {
               <p className="text-gray-700 mb-4">
                 Install this package alongside your existing Prisma setup. You must also have <code>@prisma/client</code> installed.
               </p>
-              
+
               <div className="flex border-b border-gray-200 mb-0 bg-gray-50 px-1 pt-1 rounded-t-lg gap-1">
                 {(["npm", "pnpm", "yarn"] as const).map((pm) => (
                   <button
                     key={pm}
                     onClick={() => setPkgMgr(pm)}
-                    className={`px-4 py-2 text-sm font-medium rounded-t-md transition-all ${
-                      pkgMgr === pm
+                    className={`px-4 py-2 text-sm font-medium rounded-t-md transition-all ${pkgMgr === pm
                         ? "bg-white shadow-sm text-[#087ea4] border-b-2 border-[#087ea4]"
                         : "text-gray-500 hover:text-gray-800"
-                    }`}
+                      }`}
                   >
                     {pm}
                   </button>
@@ -256,7 +256,7 @@ export default function TenantStoragePrismaPage() {
               <p className="text-gray-700 mb-4 leading-relaxed">
                 <strong>How to use it:</strong> You simply initialize your standard Prisma Client, pass it through the <code>createPrismaStorage</code> function, and hand the result to your <code>TenantManager</code>.
               </p>
-              
+
               <CodeSnippet
                 code={`import { PrismaClient } from '@prisma/client';
 import { TenantManager } from '@node-tenant/tenant-core';
@@ -286,7 +286,7 @@ async function startServer() {
 startServer().catch(console.error);`}
               />
               <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 mt-3 mb-8">
-                <h4 className="font-bold text-gray-900 mb-2 flex items-center gap-2"><Code className="w-4 h-4"/> Line-by-Line Breakdown</h4>
+                <h4 className="font-bold text-gray-900 mb-2 flex items-center gap-2"><Code className="w-4 h-4" /> Line-by-Line Breakdown</h4>
                 <ul className="list-disc pl-5 text-sm text-gray-700 space-y-1">
                   <li><strong>Line 8:</strong> We create a standard <code>PrismaClient</code>. This connects to your database normally.</li>
                   <li><strong>Line 14:</strong> <code>createPrismaStorage</code> takes your client and wraps it in a standardized interface that the core system requires.</li>

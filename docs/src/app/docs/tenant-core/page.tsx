@@ -20,6 +20,7 @@ import {
   Lightbulb,
   Zap
 } from "lucide-react";
+import Image from "next/image";
 
 const CodeSnippet: React.FC<{ code: string; lang?: string }> = ({ code }) => {
   const [copied, setCopied] = useState(false);
@@ -39,16 +40,16 @@ const CodeSnippet: React.FC<{ code: string; lang?: string }> = ({ code }) => {
         );
       }
       const keywords = [
-        "import","from","const","let","await","async","function","export",
-        "class","new","return","type","interface","extends","true","false",
-        "default","switch","case","if","else","try","catch","throw",
+        "import", "from", "const", "let", "await", "async", "function", "export",
+        "class", "new", "return", "type", "interface", "extends", "true", "false",
+        "default", "switch", "case", "if", "else", "try", "catch", "throw",
       ];
       const parts = line.split(/(\s+|=|\{|\}|\(|\)|\.|\;|\,|\<|\>)/);
       const highlighted = parts.map((part, pIdx) => {
         if (keywords.includes(part))
           return <span key={pIdx} className="hl-keyword">{part}</span>;
         if ((part.startsWith('"') && part.endsWith('"')) ||
-            (part.startsWith("'") && part.endsWith("'")))
+          (part.startsWith("'") && part.endsWith("'")))
           return <span key={pIdx} className="hl-string">{part}</span>;
         if (/^\d+$/.test(part))
           return <span key={pIdx} className="hl-number">{part}</span>;
@@ -130,12 +131,12 @@ export default function TenantCorePage() {
       <header className="sticky top-0 z-40 w-full border-b border-gray-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
           <div className="flex items-center gap-3">
-            <Link href="/" className="flex items-center gap-3 hover:opacity-95 transition-opacity">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#087ea4] text-white font-bold text-lg">NT</div>
-              <div>
-                <span className="font-bold text-lg tracking-tight text-gray-900">@node-tenant</span>
-                <span className="ml-2 rounded bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600">v0.1.0</span>
+            <Link href="/" className="flex items-center hover:opacity-95 transition-opacity">
+              <div className="flex h-10 w-10 items-center justify-center">
+                <Image src="/mono.png" alt="Node Tenant Logo" width={40} height={40} />
               </div>
+              <span className="font-bold text-lg tracking-tight text-primary">node-</span>
+              <span className="font-bold text-lg tracking-tight text-secondary">tenant</span>
             </Link>
           </div>
           <div className="flex items-center gap-6">
@@ -215,7 +216,7 @@ export default function TenantCorePage() {
                 </p>
               </div>
               <p className="text-gray-700 mb-4 leading-relaxed">
-                It orchestrates how tenants are created, updated, and injected into the execution context using Node's native <code>AsyncLocalStorage</code>. 
+                It orchestrates how tenants are created, updated, and injected into the execution context using Node's native <code>AsyncLocalStorage</code>.
               </p>
               <Alert type="tip">
                 Every application using this ecosystem <strong>must</strong> install <code>tenant-core</code>. It acts as the central brain, connecting your HTTP frameworks (like <Link href="/docs/tenant-express" className="text-[#087ea4] hover:underline">tenant-express</Link>) to your databases (like <Link href="/docs/tenant-storage-prisma" className="text-[#087ea4] hover:underline">tenant-storage-prisma</Link>).
@@ -236,11 +237,10 @@ export default function TenantCorePage() {
                   <button
                     key={pm}
                     onClick={() => setPkgMgr(pm)}
-                    className={`px-4 py-2 text-sm font-medium rounded-t-md transition-all ${
-                      pkgMgr === pm
+                    className={`px-4 py-2 text-sm font-medium rounded-t-md transition-all ${pkgMgr === pm
                         ? "bg-white shadow-sm text-[#087ea4] border-b-2 border-[#087ea4]"
                         : "text-gray-500 hover:text-gray-800"
-                    }`}
+                      }`}
                   >
                     {pm}
                   </button>
@@ -259,7 +259,7 @@ export default function TenantCorePage() {
                 <strong>How do you set it up?</strong> The <code>TenantManager</code> must be initialized with at least one "storage adapter". This adapter tells the manager exactly how to save your list of customers (tenants) to your database.
                 Below is a complete example of how to start the engine and run code safely isolated for a specific customer.
               </p>
-              
+
               <CodeSnippet
                 code={`import { TenantManager, TenantContextManager } from '@node-tenant/tenant-core';
 // We use Prisma in this example to save the tenant list
@@ -311,7 +311,7 @@ async function bootstrap() {
 bootstrap().catch(console.error);`}
               />
               <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 mt-3 mb-8">
-                <h4 className="font-bold text-gray-900 mb-2 flex items-center gap-2"><Code className="w-4 h-4"/> Line-by-Line Breakdown</h4>
+                <h4 className="font-bold text-gray-900 mb-2 flex items-center gap-2"><Code className="w-4 h-4" /> Line-by-Line Breakdown</h4>
                 <ul className="list-disc pl-5 text-sm text-gray-700 space-y-1">
                   <li><strong>Line 10-18:</strong> We create the <code>TenantManager</code>. This should only be done once globally in your app.</li>
                   <li><strong>Line 22-27:</strong> We tell the manager to create a new customer in the database.</li>
@@ -328,10 +328,10 @@ bootstrap().catch(console.error);`}
               </SectionHeading>
               <p className="text-gray-700 mb-4 leading-relaxed">
                 <strong>What are events?</strong> <code>TenantManager</code> is an "EventEmitter". This means it can shout out loud when something important happens (e.g. "Hey everyone, a new tenant was just created!"). You can write code that "listens" for these shouts and reacts to them.
-                <br/><br/>
+                <br /><br />
                 <strong>Why is this useful?</strong> It's perfect for connecting to third-party services. When a customer signs up, you can automatically tell Stripe to create a billing profile, or tell AWS to spin up a new server.
               </p>
-              
+
               <CodeSnippet
                 code={`// Listen for the 'tenant.created' shout
 tenantManager.on('tenant.created', async (tenant) => {
