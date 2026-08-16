@@ -11,8 +11,8 @@
     "db:studio": "prisma studio"
   },
   "dependencies": {
-    "@node-tenant/tenant-core": "workspace:*",
-    "@node-tenant/tenant-express": "workspace:*",
+    "@node-tenant/tenant-core": "^0.1.2",
+    "@node-tenant/tenant-express": "0.1.1",
     "@node-tenant/tenant-storage-prisma": "workspace:*",
     "@node-tenant/tenant-prisma": "workspace:*",
     "@node-tenant/tenant-organizations": "workspace:*",

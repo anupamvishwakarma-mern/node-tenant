@@ -1,6 +1,8 @@
 # @node-tenant/tenant-core
 
-Core engine for the `@node-tenant/tenant` multi-tenant platform.
+> Core engine for the `@node-tenant/tenant` multi-tenant platform.
+> 
+> 🌐 **Website:** [node-tenant.com](https://node-tenant.com)
 
 ## What's included
 

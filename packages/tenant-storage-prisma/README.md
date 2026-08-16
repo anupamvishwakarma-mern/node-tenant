@@ -1,6 +1,8 @@
 # @node-tenant/tenant-storage-prisma
 
 > **Prisma storage adapter** for the `@node-tenant` ecosystem — manages tenant metadata, relationships, and configuration using Prisma ORM.
+>
+> 🌐 **Website:** [node-tenant.com](https://node-tenant.com)
 
 [![npm version](https://img.shields.io/npm/v/@node-tenant/tenant-storage-prisma)](https://www.npmjs.com/package/@node-tenant/tenant-storage-prisma)
 [![license](https://img.shields.io/npm/l/@node-tenant/tenant-storage-prisma)](./LICENSE)
@@ -145,4 +147,4 @@ const storage = createPrismaStorage(prisma);
 
 ## License
 
-MIT © AdPulseFlow
+MIT © Anupam Vishwakarma

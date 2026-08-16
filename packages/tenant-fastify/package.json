@@ -24,7 +24,7 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@node-tenant/tenant-core": "workspace:*",
+    "@node-tenant/tenant-core": "^0.1.2",
     "fastify-plugin": "^4.5.1"
   },
   "peerDependencies": {
@@ -45,5 +45,6 @@
     "saas",
     "node-tenant",
     "multi-tenancy"
-  ]
+  ],
+  "author": "Anupam Vishwakarma"
 }

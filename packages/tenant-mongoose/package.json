@@ -1,6 +1,6 @@
 {
   "name": "@node-tenant/tenant-mongoose",
-  "version": "0.1.1",
+  "version": "0.1.3",
   "description": "Mongoose multi-tenant connection switcher for @node-tenant/tenant",
   "license": "MIT",
   "type": "module",
@@ -23,7 +23,7 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@node-tenant/tenant-core": "^0.1.0"
+    "@node-tenant/tenant-core": "^0.1.2"
   },
   "peerDependencies": {
     "mongoose": ">=7.0.0"
@@ -36,9 +36,25 @@
   },
   "keywords": [
     "multi-tenant",
-    "tenant",
+    "tenant-mongoose",
+    "mongoose",
+    "mongodb",
+    "odm",
+    "tenant-management",
+    "tenant-isolation",
+    "database",
+    "nosql",
     "saas",
-    "node-tenant",
-    "multi-tenancy"
-  ]
+    "nodejs",
+    "typescript",
+    "schema",
+    "data-layer",
+    "multi-tenancy",
+    "database-per-tenant",
+    "tenant-database",
+    "tenant-data",
+    "tenant-connection",
+    "tenant-configuration"
+  ],
+  "author": "Anupam Vishwakarma"
 }

@@ -1,6 +1,8 @@
 # @node-tenant/tenant-mongodb
 
 > **Database-per-tenant adapter** for the `@node-tenant` ecosystem using the official MongoDB native driver.
+>
+> 🌐 **Website:** [node-tenant.com](https://node-tenant.com)
 
 [![npm version](https://img.shields.io/npm/v/@node-tenant/tenant-mongodb)](https://www.npmjs.com/package/@node-tenant/tenant-mongodb)
 [![license](https://img.shields.io/npm/l/@node-tenant/tenant-mongodb)](./LICENSE)
@@ -540,4 +542,4 @@ A: The `migrateTenant` hook is a no-op by default. You can integrate any migrati
 
 ## License
 
-MIT © AdPulseFlow
+MIT © Anupam Vishwakarma

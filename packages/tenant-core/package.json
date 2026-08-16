@@ -1,8 +1,8 @@
 {
   "name": "@node-tenant/tenant-core",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "Core multi-tenant engine â€” context, lifecycle, events, permissions, plugins",
-  "author": "AdPulseFlow",
+  "author": "Anupam Vishwakarma",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -34,11 +34,24 @@
   },
   "keywords": [
     "multi-tenant",
-    "tenant",
+    "tenant-core",
+    "tenant-management",
+    "multi-tenancy",
     "saas",
-    "node",
+    "tenant-isolation",
+    "tenant-resolver",
+    "middleware",
+    "nodejs",
     "typescript",
-    "node-tenant",
-    "multi-tenancy"
+    "core-library",
+    "architecture",
+    "microservices",
+    "microservice",
+    "microservice-architecture",
+    "microservice-framework",
+    "microservice-pattern",
+    "microservice-patterns",
+    "microservice-orchestration",
+    "microservice-orchestrator"
   ]
 }

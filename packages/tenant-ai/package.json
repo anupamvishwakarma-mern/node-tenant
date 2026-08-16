@@ -24,7 +24,7 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@node-tenant/tenant-core": "workspace:*"
+    "@node-tenant/tenant-core": "^0.1.2"
   },
   "peerDependencies": {
     "@anthropic-ai/sdk": ">=0.20.0"
@@ -43,9 +43,19 @@
   },
   "keywords": [
     "multi-tenant",
-    "tenant",
+    "tenant-ai",
+    "ai",
+    "llm",
+    "openai",
+    "tenant-management",
     "saas",
-    "node-tenant",
+    "ai-integration",
+    "nodejs",
+    "typescript",
+    "tenant-isolation",
+    "prompt-engineering",
+    "ai-agent",
     "multi-tenancy"
-  ]
+  ],
+  "author": "Anupam Vishwakarma"
 }

@@ -10,7 +10,7 @@
     "start": "node dist/main"
   },
   "dependencies": {
-    "@node-tenant/tenant-core": "workspace:*",
+    "@node-tenant/tenant-core": "^0.1.2",
     "@node-tenant/tenant-nestjs": "workspace:*",
     "@node-tenant/tenant-storage-typeorm": "workspace:*",
     "@nestjs/common": "^10.3.0",

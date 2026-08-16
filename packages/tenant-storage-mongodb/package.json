@@ -1,6 +1,6 @@
 {
   "name": "@node-tenant/tenant-storage-mongodb",
-  "version": "0.1.1",
+  "version": "0.1.3",
   "description": "MongoDB storage adapter for @node-tenant/tenant",
   "license": "MIT",
   "type": "module",
@@ -24,7 +24,7 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@node-tenant/tenant-core": "^0.1.0"
+    "@node-tenant/tenant-core": "^0.1.2"
   },
   "peerDependencies": {
     "mongodb": ">=6.0.0"
@@ -38,9 +38,22 @@
   },
   "keywords": [
     "multi-tenant",
-    "tenant",
+    "tenant-storage-mongodb",
+    "mongodb",
+    "storage-adapter",
+    "tenant-management",
+    "tenant-isolation",
+    "database",
+    "nosql",
     "saas",
-    "node-tenant",
-    "multi-tenancy"
-  ]
+    "nodejs",
+    "typescript",
+    "data-persistence",
+    "multi-tenancy",
+    "tenant-storage",
+    "tenant-data",
+    "tenant-connection",
+    "tenant-configuration"
+  ],
+  "author": "Anupam Vishwakarma"
 }

@@ -24,7 +24,7 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@node-tenant/tenant-core": "workspace:*"
+    "@node-tenant/tenant-core": "^0.1.2"
   },
   "peerDependencies": {
     "@prisma/client": ">=5.0.0"
@@ -42,5 +42,6 @@
     "saas",
     "node-tenant",
     "multi-tenancy"
-  ]
+  ],
+  "author": "Anupam Vishwakarma"
 }

@@ -140,8 +140,8 @@ export default function DocsPage() {
                 key={pm}
                 onClick={() => setPackageManager(pm)}
                 className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${packageManager === pm
-                    ? "bg-white shadow-sm text-[#087ea4] border-b-2 border-[#087ea4]"
-                    : "text-gray-500 hover:text-gray-800"
+                  ? "bg-white shadow-sm text-[#087ea4] border-b-2 border-[#087ea4]"
+                  : "text-gray-500 hover:text-gray-800"
                   }`}
               >
                 {pm}
@@ -285,6 +285,7 @@ app.listen(3000, () => console.log('Server is running on port 3000'));`} />
                   </Link>
                   <p className="text-xs text-gray-600 mt-1">The mandatory core engine. It manages the context memory and permissions.</p>
                 </div>
+                {/* 
                 <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
                   <h4 className="font-semibold text-sm text-gray-900">@node-tenant/tenant-organizations</h4>
                   <p className="text-xs text-gray-600 mt-1">Organize and group multiple tenants under a parent organization (e.g., Franchises).</p>
@@ -293,6 +294,7 @@ app.listen(3000, () => console.log('Server is running on port 3000'));`} />
                   <h4 className="font-semibold text-sm text-gray-900">@node-tenant/tenant-relations</h4>
                   <p className="text-xs text-gray-600 mt-1">Allows independent tenants to securely share specific data with one another.</p>
                 </div>
+                */}
               </div>
             </div>
 
@@ -308,14 +310,20 @@ app.listen(3000, () => console.log('Server is running on port 3000'));`} />
               </p>
 
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                {/*
                 <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
                   <h4 className="font-semibold text-sm text-gray-900">@node-tenant/tenant-prisma</h4>
                   <p className="text-xs text-gray-600 mt-1">Automatic query scoping proxy for Prisma Client.</p>
                 </div>
+                */}
                 <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
-                  <h4 className="font-semibold text-sm text-gray-900">@node-tenant/tenant-mongoose</h4>
+                  <Link href="/docs/tenant-mongoose" className="hover:opacity-80 transition-opacity block">
+                    <h4 className="font-semibold text-sm text-[#087ea4] hover:underline flex items-center gap-1">@node-tenant/tenant-mongoose <ExternalLink className="w-3.5 h-3.5" /></h4>
+                  </Link>
+                  {/* <h4 className="font-semibold text-sm text-gray-900">@node-tenant/tenant-mongoose</h4> */}
                   <p className="text-xs text-gray-600 mt-1">Global query scoping plugin for Mongoose models.</p>
                 </div>
+                {/*
                 <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
                   <h4 className="font-semibold text-sm text-gray-900">@node-tenant/tenant-typeorm</h4>
                   <p className="text-xs text-gray-600 mt-1">Scoped repository and connection wrapper for TypeORM.</p>
@@ -324,6 +332,7 @@ app.listen(3000, () => console.log('Server is running on port 3000'));`} />
                   <h4 className="font-semibold text-sm text-gray-900">@node-tenant/tenant-sequelize</h4>
                   <p className="text-xs text-gray-600 mt-1">Automatic scopes and query hooks for Sequelize.</p>
                 </div>
+                */}
               </div>
             </div>
 
@@ -349,6 +358,7 @@ app.listen(3000, () => console.log('Server is running on port 3000'));`} />
                   </Link>
                   <p className="text-[11px] text-gray-600 mt-1">Store tenant metadata in MongoDB collections.</p>
                 </div>
+                {/*
                 <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
                   <h4 className="font-semibold text-xs text-gray-900">@node-tenant/tenant-storage-typeorm</h4>
                   <p className="text-[11px] text-gray-600 mt-1">Store tenant metadata via TypeORM entities.</p>
@@ -357,6 +367,7 @@ app.listen(3000, () => console.log('Server is running on port 3000'));`} />
                   <h4 className="font-semibold text-xs text-gray-900">@node-tenant/tenant-storage-sequelize</h4>
                   <p className="text-[11px] text-gray-600 mt-1">Store tenant metadata via Sequelize models.</p>
                 </div>
+                */}
               </div>
             </div>
 
@@ -371,28 +382,34 @@ app.listen(3000, () => console.log('Server is running on port 3000'));`} />
 
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
                 <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
-                  <h4 className="font-semibold text-sm text-gray-900">@node-tenant/tenant-postgres</h4>
+                  <Link href="/docs/tenant-postgres" className="hover:opacity-80 transition-opacity block">
+                    <h4 className="font-semibold text-sm text-[#087ea4] hover:underline flex items-center gap-1">@node-tenant/tenant-postgres <ExternalLink className="w-3.5 h-3.5" /></h4>
+                  </Link>
                   <p className="text-xs text-gray-600 mt-1">Executes Postgres `CREATE SCHEMA` commands.</p>
                 </div>
+                {/*
                 <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
                   <h4 className="font-semibold text-sm text-gray-900">@node-tenant/tenant-mysql</h4>
                   <p className="text-xs text-gray-600 mt-1">Executes MySQL `CREATE DATABASE` commands.</p>
                 </div>
+                */}
                 <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
                   <Link href="/docs/mongo-tenant" className="hover:opacity-80 transition-opacity block">
                     <h4 className="font-semibold text-sm text-[#087ea4] hover:underline flex items-center gap-1">@node-tenant/tenant-mongodb <ExternalLink className="w-3.5 h-3.5" /></h4>
                   </Link>
                   <p className="text-xs text-gray-600 mt-1">Manages MongoDB connection switching.</p>
                 </div>
+                {/*
                 <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
                   <h4 className="font-semibold text-sm text-gray-900">@node-tenant/tenant-sqlserver</h4>
                   <p className="text-xs text-gray-600 mt-1">Adapter for Microsoft SQL Server provisioning.</p>
                 </div>
+                */}
               </div>
             </div>
 
             {/* Category 5 */}
-            <div className="border-b border-gray-100 pb-8">
+            <div>
               <h3 className="text-xl font-bold text-[#087ea4] flex items-center gap-2 mb-2">
                 <Network className="w-5 h-5" /> 5. Framework Adapters (Context Middlewares)
               </h3>
@@ -407,6 +424,7 @@ app.listen(3000, () => console.log('Server is running on port 3000'));`} />
                   </Link>
                   <p className="text-xs text-gray-600 mt-1">Express.js middlewares and context bindings.</p>
                 </div>
+                {/*
                 <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
                   <h4 className="font-semibold text-sm text-gray-900">@node-tenant/tenant-fastify</h4>
                   <p className="text-xs text-gray-600 mt-1">Fastify plugin and request hooks integration.</p>
@@ -419,10 +437,11 @@ app.listen(3000, () => console.log('Server is running on port 3000'));`} />
                   <h4 className="font-semibold text-sm text-gray-900">@node-tenant/tenant-nestjs</h4>
                   <p className="text-xs text-gray-600 mt-1">NestJS module, injectable services, and decorators.</p>
                 </div>
+                */}
               </div>
             </div>
 
-            {/* Category 6 */}
+            {/* Category 6 
             <div>
               <h3 className="text-xl font-bold text-[#087ea4] flex items-center gap-2 mb-2">
                 <Terminal className="w-5 h-5" /> 6. CLI & Utilities
@@ -442,6 +461,7 @@ app.listen(3000, () => console.log('Server is running on port 3000'));`} />
                 </div>
               </div>
             </div>
+            */}
 
           </div>
         </div>
@@ -560,8 +580,8 @@ manager.on('tenant.switched', ({ from, to }) => {
                 key={strat}
                 onClick={() => setStrategy(strat)}
                 className={`py-3 text-center text-sm font-semibold border-r last:border-0 border-gray-200 transition-all ${strategy === strat
-                    ? "bg-white text-[#087ea4]"
-                    : "text-gray-500 hover:text-gray-800"
+                  ? "bg-white text-[#087ea4]"
+                  : "text-gray-500 hover:text-gray-800"
                   }`}
               >
                 {strat === "tenantId" ? "tenantId (Shared DB)" : strat === "schema" ? "schema (Shared DB, Multi-Schema)" : "database (Dedicated DB)"}
@@ -602,6 +622,25 @@ manager.on('tenant.switched', ({ from, to }) => {
                   </tbody>
                 </table>
               </div>
+              <CodeSnippet code={`import { TenantManager } from '@node-tenant/tenant-core';
+
+// 1. Configure the manager to default to 'tenantId'
+const manager = new TenantManager({
+  storage,
+  defaultStrategy: 'tenantId'
+});
+
+// 2. Create the tenant
+await manager.createTenant({
+  name: 'Acme Corp',
+  slug: 'acme',
+  strategy: 'tenantId'
+});
+
+// Result: No new databases or schemas are created. 
+// Instead, subsequent ORM queries will automatically inject:
+// WHERE tenant_id = 'acme'
+`} />
               <div className="bg-blue-50 border-l-4 border-blue-500 p-4 mb-4">
                 <h4 className="font-bold text-blue-800 mb-1">Pros and Cons</h4>
                 <ul className="list-disc pl-5 text-sm text-blue-900 space-y-1">
@@ -624,7 +663,29 @@ manager.on('tenant.switched', ({ from, to }) => {
               <CodeSnippet code={`// Database Schema Mapping:
 // public.tenants       <- Central control data (list of customers)
 // acme.users           <- Customer Acme's isolated 'users' table
-// globex.users         <- Customer Globex's isolated 'users' table`} />
+// globex.users         <- Customer Globex's isolated 'users' table
+
+import { TenantManager } from '@node-tenant/tenant-core';
+// Import the Postgres adapter to provision schemas automatically
+import { createPostgresDatabaseAdapter } from '@node-tenant/tenant-postgres';
+
+// 1. Initialize the manager with the Postgres adapter
+const manager = new TenantManager({
+  storage,
+  databaseAdapter: createPostgresDatabaseAdapter(pool),
+  defaultStrategy: 'schema'
+});
+
+// 2. Create the tenant
+await manager.createTenant({
+  name: 'Acme Corp',
+  slug: 'acme',
+  strategy: 'schema'
+});
+
+// Result: The manager executes \`CREATE SCHEMA IF NOT EXISTS "acme"\`.
+// Subsequent queries run with \`SET search_path TO "acme"\`.
+`} />
               <div className="bg-blue-50 border-l-4 border-blue-500 p-4 mb-4 mt-4">
                 <h4 className="font-bold text-blue-800 mb-1">Pros and Cons</h4>
                 <ul className="list-disc pl-5 text-sm text-blue-900 space-y-1">
@@ -647,7 +708,29 @@ manager.on('tenant.switched', ({ from, to }) => {
               <CodeSnippet code={`// Database Connection Mapping:
 // tenant_control_db    <- Holds overall registry mapping
 // tenant_acme_db       <- Physical isolated DB on Server A
-// tenant_globex_db     <- Physical isolated DB on Server B`} />
+// tenant_globex_db     <- Physical isolated DB on Server B
+
+import { TenantManager } from '@node-tenant/tenant-core';
+import { createPostgresDatabaseAdapter } from '@node-tenant/tenant-postgres';
+
+// 1. Initialize the manager with the Postgres adapter
+const manager = new TenantManager({
+  storage,
+  databaseAdapter: createPostgresDatabaseAdapter(adminPool),
+  defaultStrategy: 'database'
+});
+
+// 2. Create the tenant
+await manager.createTenant({
+  name: 'Acme Corp',
+  slug: 'acme',
+  strategy: 'database'
+});
+
+// Result: The manager executes \`CREATE DATABASE "tenant_acme"\`.
+// The application must dynamically switch connection pools 
+// based on the incoming request context.
+`} />
               <div className="bg-blue-50 border-l-4 border-blue-500 p-4 mb-4 mt-4">
                 <h4 className="font-bold text-blue-800 mb-1">Pros and Cons</h4>
                 <ul className="list-disc pl-5 text-sm text-blue-900 space-y-1">
@@ -678,13 +761,13 @@ manager.on('tenant.switched', ({ from, to }) => {
           </p>
 
           <div className="flex border-b border-gray-200 mb-6 bg-gray-50 p-1 rounded-t-lg">
-            {(["prisma", "mongoose", "typeorm", "sequelize"] as const).map((o) => (
+            {(["prisma", "mongoose"] as const).map((o) => (
               <button
                 key={o}
                 onClick={() => setOrm(o)}
                 className={`px-4 py-2 text-sm font-semibold rounded-md transition-all ${orm === o
-                    ? "bg-white shadow-sm text-[#087ea4] border-b-2 border-[#087ea4]"
-                    : "text-gray-500 hover:text-gray-800"
+                  ? "bg-white shadow-sm text-[#087ea4] border-b-2 border-[#087ea4]"
+                  : "text-gray-500 hover:text-gray-800"
                   }`}
               >
                 {o.charAt(0).toUpperCase() + o.slice(1)}
@@ -741,7 +824,7 @@ const activeUsers = await User.find(); // Injects: { tenantId: activeContextId }
             </div>
           )}
 
-          {orm === "typeorm" && (
+          {/* {orm === "typeorm" && (
             <div>
               <h3 className="text-lg font-semibold mb-2">TypeORM Scoping</h3>
               <p className="mb-3 text-gray-600">
@@ -770,7 +853,7 @@ import { User } from './models/User.js';
 const ScopedUser = getTenantModel(User);
 const users = await ScopedUser.findAll();`} />
             </div>
-          )}
+          )} */}
         </div>
       ),
     },

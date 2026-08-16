@@ -1,6 +1,6 @@
 {
   "name": "@node-tenant/tenant-storage-prisma",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "Prisma storage adapter for @node-tenant/tenant",
   "license": "MIT",
   "type": "module",
@@ -26,7 +26,7 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@node-tenant/tenant-core": "^0.1.0"
+    "@node-tenant/tenant-core": "^0.1.2"
   },
   "peerDependencies": {
     "@prisma/client": ">=5.0.0"
@@ -41,9 +41,27 @@
   },
   "keywords": [
     "multi-tenant",
-    "tenant",
+    "tenant-storage-prisma",
+    "prisma",
+    "storage-adapter",
+    "orm",
+    "tenant-management",
+    "tenant-isolation",
+    "database",
+    "postgresql",
     "saas",
-    "node-tenant",
-    "multi-tenancy"
-  ]
+    "nodejs",
+    "typescript",
+    "data-persistence",
+    "multi-tenancy",
+    "multi-tenant-saas",
+    "multi-tenant-database",
+    "multi-tenant-orm",
+    "multi-tenant-storage",
+    "multi-tenant-adapter",
+    "multi-tenant-prisma",
+    "multi-tenant-adapter-prisma",
+    "multi-tenant-storage-prisma"
+  ],
+  "author": "Anupam Vishwakarma"
 }

@@ -1,6 +1,8 @@
 # @node-tenant/tenant-mongoose
 
 > **Per-request Mongoose connection router** for the `@node-tenant` ecosystem — schema-driven, tenant-isolated, zero boilerplate.
+>
+> 🌐 **Website:** [node-tenant.com](https://node-tenant.com)
 
 [![npm version](https://img.shields.io/npm/v/@node-tenant/tenant-mongoose)](https://www.npmjs.com/package/@node-tenant/tenant-mongoose)
 [![license](https://img.shields.io/npm/l/@node-tenant/tenant-mongoose)](./LICENSE)
@@ -590,4 +592,4 @@ try {
 
 ## License
 
-MIT © AdPulseFlow
+MIT © Anupam Vishwakarma

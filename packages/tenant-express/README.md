@@ -1,6 +1,8 @@
 # @node-tenant/tenant-express
 
 > **Express.js middleware** for the `@node-tenant` ecosystem — effortlessly resolves tenant context from HTTP requests.
+>
+> 🌐 **Website:** [node-tenant.com](https://node-tenant.com)
 
 [![npm version](https://img.shields.io/npm/v/@node-tenant/tenant-express)](https://www.npmjs.com/package/@node-tenant/tenant-express)
 [![license](https://img.shields.io/npm/l/@node-tenant/tenant-express)](./LICENSE)
@@ -133,4 +135,4 @@ const middleware = tenantMiddleware({
 
 ## License
 
-MIT © AdPulseFlow
+MIT © Anupam Vishwakarma

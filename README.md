@@ -16,18 +16,22 @@
 | Feature | Description |
 |---|---|
 | **Tenant Lifecycle** | Create, update, suspend, delete tenants |
+<!--
 | **Organizations** | Group tenants under parent orgs (HiringGo → India, USA, UAE) |
 | **Relationships** | Tenant-to-tenant connections (partner, collaboration, etc.) |
 | **Resource Sharing** | Share candidates, documents, etc. across tenants with permissions |
+-->
 | **Multiple DB Strategies** | `tenantId` column, schema-per-tenant, database-per-tenant, or hybrid |
-| **Framework Adapters** | Express, Next.js, NestJS, Fastify |
-| **ORM Adapters** | Prisma, TypeORM, Sequelize, Mongoose |
+| **Framework Adapters** | Express <!--, Next.js, NestJS, Fastify--> |
+| **ORM Adapters** | Mongoose <!-- Prisma, TypeORM, Sequelize --> |
 | **Storage Adapters** | Pluggable storage for the public control layer |
 | **Plugin System** | Extend with custom plugins and lifecycle hooks |
 | **Event System** | Subscribe to tenant.created, shared, etc. |
 | **Permissions Engine** | read / write / admin / owner per resource type |
+<!--
 | **CLI** | `tenant create`, `migrate-all`, `share`, and more |
 | **AI Plugin** | Tenant-aware Claude AI integration (optional) |
+-->
 
 ---
 
@@ -41,30 +45,38 @@ pnpm add @node-tenant/tenant-core
 
 # Pick your framework adapter
 pnpm add @node-tenant/tenant-express   # Express
+<!--
 pnpm add @node-tenant/tenant-next      # Next.js
 pnpm add @node-tenant/tenant-nestjs    # NestJS
 pnpm add @node-tenant/tenant-fastify   # Fastify
+-->
 
 # Pick your storage adapter (for the control layer)
 pnpm add @node-tenant/tenant-storage-prisma    # Prisma
-pnpm add @node-tenant/tenant-storage-typeorm   # TypeORM
+<!-- pnpm add @node-tenant/tenant-storage-typeorm   # TypeORM -->
 pnpm add @node-tenant/tenant-storage-mongodb   # MongoDB
 
 # Pick your ORM adapter (for tenant query scoping)
+<!--
 pnpm add @node-tenant/tenant-prisma    # Prisma tenant-scoped queries
 pnpm add @node-tenant/tenant-typeorm   # TypeORM
+-->
 pnpm add @node-tenant/tenant-mongoose  # Mongoose
 ```
 
-### Express + Prisma (60 seconds)
+### Express + Mongoose (60 seconds)
 
 ```typescript
 import express from 'express';
-import { PrismaClient } from '@prisma/client';
+import mongoose from 'mongoose';
 import { TenantManager } from '@node-tenant/tenant-core';
 import { tenantMiddleware, subdomainResolver } from '@node-tenant/tenant-express';
 import { createPrismaStorage } from '@node-tenant/tenant-storage-prisma';
-import { useTenantPrisma } from '@node-tenant/tenant-prisma';
+import { tenantMongoosePlugin } from '@node-tenant/tenant-mongoose';
+import { PrismaClient } from '@prisma/client';
+
+// Apply global mongoose plugin for tenant scoping
+mongoose.plugin(tenantMongoosePlugin);
 
 const prisma = new PrismaClient();
 const storage = createPrismaStorage(prisma);
@@ -77,9 +89,8 @@ app.use(express.json());
 app.use(tenantMiddleware({ manager, resolver: subdomainResolver(storage) }));
 
 app.get('/users', async (_req, res) => {
-  // All queries are automatically scoped to the current tenant
-  const db = useTenantPrisma(prisma);
-  const users = await db.user.findMany(); // WHERE tenant_id = 'acme'
+  // All queries are automatically scoped to the current tenant (WHERE tenant_id = 'acme')
+  const users = await User.find();
   res.json(users);
 });
 
@@ -99,7 +110,10 @@ users
   id | tenant_id | name | email
 ```
 
+<!--
 `useTenantPrisma(prisma)` automatically injects `WHERE tenant_id = ?` on every query.
+-->
+Mongoose models automatically inject `WHERE tenant_id = ?` on every query thanks to the plugin.
 
 **Best for:** small-to-medium SaaS apps, lowest infrastructure cost.
 
@@ -111,7 +125,10 @@ acme.users      ← tenant A data
 globex.users    ← tenant B data
 ```
 
+<!--
 `useTenantPrisma(prisma)` issues `SET search_path TO "acme"` before each query.
+-->
+The adapter issues `SET search_path TO "acme"` (or equivalent) before each query.
 
 **Best for:** strong data isolation, medium complexity.
 
@@ -125,6 +142,7 @@ tenant_globex_db   ← tenant B
 
 **Best for:** enterprise / regulated industries requiring strict isolation.
 
+<!--
 ### Hybrid Mode
 
 ```typescript
@@ -135,6 +153,7 @@ const db = useTenantPrisma(prisma, {
   }
 });
 ```
+-->
 
 ---
 
@@ -158,9 +177,9 @@ Framework    Database
 Adapters     Adapters
    │            │
 Express      Prisma
-Next.js      TypeORM
-NestJS       Mongoose
-Fastify      Raw SQL
+<!-- Next.js      TypeORM -->
+<!-- NestJS       Mongoose -->
+<!-- Fastify      Raw SQL -->
 ```
 
 ---
@@ -188,6 +207,7 @@ await manager.runAsTenant('acme', async () => {
 
 ---
 
+<!--
 ## Organizations
 
 Group multiple tenants under one organization:
@@ -282,6 +302,7 @@ await manager.unshareResource(share.id);
 **Permission hierarchy:** `owner > admin > write > read`
 
 ---
+-->
 
 ## Tenant Resolution
 
@@ -338,6 +359,7 @@ manager.on('organization.created', (org) => { /* ... */ });
 
 ---
 
+<!--
 ## CLI
 
 ```bash
@@ -397,6 +419,7 @@ await manager.runAsTenant('acme', async () => {
 ```
 
 ---
+-->
 
 ## NestJS
 
@@ -508,4 +531,4 @@ PRs welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-MIT © AdPulseFlow
+MIT © Anupam Vishwakarma

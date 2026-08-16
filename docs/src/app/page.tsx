@@ -73,13 +73,16 @@ export default function HomePage() {
           
           <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm min-w-0 w-full overflow-hidden">
             <h3 className="font-bold text-gray-900 mb-4 flex items-center gap-2">
-              <Terminal className="text-[#087ea4] w-5 h-5" /> 60-Second Setup (Express + Prisma)
+              <Terminal className="text-[#087ea4] w-5 h-5" /> 60-Second Setup (Express + Mongoose)
             </h3>
             <pre className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-xs font-mono text-gray-800 overflow-x-auto">
 {`import express from 'express';
 import { TenantManager } from '@node-tenant/tenant-core';
 import { tenantMiddleware } from '@node-tenant/tenant-express';
-import { useTenantPrisma } from '@node-tenant/tenant-prisma';
+import mongoose from 'mongoose';
+import { tenantMongoosePlugin } from '@node-tenant/tenant-mongoose';
+
+mongoose.plugin(tenantMongoosePlugin);
 
 const manager = new TenantManager({ storage });
 const app = express();
@@ -88,9 +91,8 @@ const app = express();
 app.use(tenantMiddleware({ manager }));
 
 app.get('/users', async (req, res) => {
-  const db = useTenantPrisma(prisma);
   // Auto-filters query: WHERE tenant_id = 'acme'
-  const users = await db.user.findMany(); 
+  const users = await User.find(); 
   res.json(users);
 });`}
             </pre>
@@ -208,7 +210,7 @@ app.get('/users', async (req, res) => {
         </div>
       </section>
 
-      {/* Advanced Peer Connections */}
+      {/* Advanced Peer Connections 
       <section className="py-20 px-6 bg-white">
         <div className="mx-auto max-w-7xl grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
           <div>
@@ -267,6 +269,7 @@ await manager.shareResource({
           </div>
         </div>
       </section>
+      */}
 
       {/* CTA Footer section */}
       <section className="bg-[#e6f6fc] border-t border-gray-200 py-16 px-6 text-center">
@@ -275,7 +278,7 @@ await manager.shareResource({
             Build your multi-tenant backend today
           </h2>
           <p className="mt-3 text-lg text-gray-600 max-w-xl mx-auto">
-            Take advantage of our 21 modular packages to deploy stable, high-performance backends.
+            Take advantage of our 7 modular packages to deploy stable, high-performance backends.
           </p>
           <div className="mt-8 flex justify-center gap-4">
             <Link

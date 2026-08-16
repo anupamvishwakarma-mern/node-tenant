@@ -2,6 +2,7 @@
   "name": "@node-tenant/tenant-postgres",
   "version": "0.1.0",
   "description": "PostgreSQL database adapter for @node-tenant/tenant (schema & database strategies)",
+  "author": "Anupam Vishwakarma",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -23,7 +24,7 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@node-tenant/tenant-core": "workspace:*"
+    "@node-tenant/tenant-core": "^0.1.2"
   },
   "peerDependencies": {
     "pg": ">=8.0.0"
