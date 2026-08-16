@@ -85,11 +85,11 @@ importers:
   examples/express-mongodb-mongoose:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: workspace:*
-        version: link:../../packages/tenant-core
+        specifier: ^0.1.2
+        version: 0.1.2
       '@node-tenant/tenant-express':
-        specifier: workspace:*
-        version: link:../../packages/tenant-express
+        specifier: 0.1.1
+        version: 0.1.1(express@4.22.2)
       '@node-tenant/tenant-storage-mongodb':
         specifier: workspace:*
         version: link:../../packages/tenant-storage-mongodb
@@ -116,11 +116,11 @@ importers:
   examples/express-prisma-postgres:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: workspace:*
-        version: link:../../packages/tenant-core
+        specifier: ^0.1.2
+        version: 0.1.2
       '@node-tenant/tenant-express':
-        specifier: workspace:*
-        version: link:../../packages/tenant-express
+        specifier: 0.1.1
+        version: 0.1.1(express@4.22.2)
       '@node-tenant/tenant-organizations':
         specifier: workspace:*
         version: link:../../packages/tenant-organizations
@@ -165,8 +165,8 @@ importers:
         specifier: ^10.3.0
         version: 10.4.22(@nestjs/common@10.4.22(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)
       '@node-tenant/tenant-core':
-        specifier: workspace:*
-        version: link:../../packages/tenant-core
+        specifier: ^0.1.2
+        version: 0.1.2
       '@node-tenant/tenant-nestjs':
         specifier: workspace:*
         version: link:../../packages/tenant-nestjs
@@ -193,8 +193,8 @@ importers:
   examples/nextjs-prisma-postgres:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: workspace:*
-        version: link:../../packages/tenant-core
+        specifier: ^0.1.2
+        version: 0.1.2
       '@node-tenant/tenant-next':
         specifier: workspace:*
         version: link:../../packages/tenant-next
@@ -233,8 +233,8 @@ importers:
   packages/tenant-ai:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: workspace:*
-        version: link:../tenant-core
+        specifier: ^0.1.2
+        version: 0.1.2
     devDependencies:
       '@anthropic-ai/sdk':
         specifier: ^0.24.0
@@ -255,8 +255,8 @@ importers:
   packages/tenant-cli:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: workspace:*
-        version: link:../tenant-core
+        specifier: ^0.1.2
+        version: 0.1.2
       chalk:
         specifier: ^5.3.0
         version: 5.6.2
@@ -304,8 +304,8 @@ importers:
   packages/tenant-express:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.1.2
+        version: 0.1.2
     devDependencies:
       '@types/express':
         specifier: ^4.17.21
@@ -329,8 +329,8 @@ importers:
   packages/tenant-fastify:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: workspace:*
-        version: link:../tenant-core
+        specifier: ^0.1.2
+        version: 0.1.2
       fastify-plugin:
         specifier: ^4.5.1
         version: 4.5.1
@@ -357,8 +357,8 @@ importers:
   packages/tenant-mongodb:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.1.2
+        version: 0.1.2
     devDependencies:
       mongodb:
         specifier: ^6.5.0
@@ -376,8 +376,8 @@ importers:
   packages/tenant-mongoose:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.1.2
+        version: 0.1.2
     devDependencies:
       mongoose:
         specifier: ^8.2.0
@@ -395,8 +395,8 @@ importers:
   packages/tenant-mysql:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: workspace:*
-        version: link:../tenant-core
+        specifier: ^0.1.2
+        version: 0.1.2
     devDependencies:
       mysql2:
         specifier: ^3.9.0
@@ -414,8 +414,8 @@ importers:
   packages/tenant-nestjs:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: workspace:*
-        version: link:../tenant-core
+        specifier: ^0.1.2
+        version: 0.1.2
     devDependencies:
       '@nestjs/common':
         specifier: ^10.3.0
@@ -445,8 +445,8 @@ importers:
   packages/tenant-next:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: workspace:*
-        version: link:../tenant-core
+        specifier: ^0.1.2
+        version: 0.1.2
     devDependencies:
       next:
         specifier: ^14.2.0
@@ -467,8 +467,8 @@ importers:
   packages/tenant-organizations:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: workspace:*
-        version: link:../tenant-core
+        specifier: ^0.1.2
+        version: 0.1.2
     devDependencies:
       rimraf:
         specifier: ^5.0.5
@@ -486,8 +486,8 @@ importers:
   packages/tenant-postgres:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: workspace:*
-        version: link:../tenant-core
+        specifier: ^0.1.2
+        version: 0.1.2
     devDependencies:
       '@types/pg':
         specifier: ^8.11.0
@@ -508,8 +508,8 @@ importers:
   packages/tenant-prisma:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: workspace:*
-        version: link:../tenant-core
+        specifier: ^0.1.2
+        version: 0.1.2
     devDependencies:
       '@prisma/client':
         specifier: ^5.10.0
@@ -530,8 +530,8 @@ importers:
   packages/tenant-relations:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: workspace:*
-        version: link:../tenant-core
+        specifier: ^0.1.2
+        version: 0.1.2
     devDependencies:
       rimraf:
         specifier: ^5.0.5
@@ -549,8 +549,8 @@ importers:
   packages/tenant-sequelize:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: workspace:*
-        version: link:../tenant-core
+        specifier: ^0.1.2
+        version: 0.1.2
     devDependencies:
       rimraf:
         specifier: ^5.0.5
@@ -568,8 +568,8 @@ importers:
   packages/tenant-sqlserver:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: workspace:*
-        version: link:../tenant-core
+        specifier: ^0.1.2
+        version: 0.1.2
     devDependencies:
       '@types/mssql':
         specifier: ^9.1.0
@@ -590,8 +590,8 @@ importers:
   packages/tenant-storage-mongodb:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.1.2
+        version: 0.1.2
     devDependencies:
       mongodb:
         specifier: ^6.5.0
@@ -612,8 +612,8 @@ importers:
   packages/tenant-storage-prisma:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.1.2
+        version: 0.1.2
     devDependencies:
       '@prisma/client':
         specifier: ^5.10.0
@@ -637,8 +637,8 @@ importers:
   packages/tenant-storage-sequelize:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: workspace:*
-        version: link:../tenant-core
+        specifier: ^0.1.2
+        version: 0.1.2
     devDependencies:
       rimraf:
         specifier: ^5.0.5
@@ -656,8 +656,8 @@ importers:
   packages/tenant-storage-typeorm:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: workspace:*
-        version: link:../tenant-core
+        specifier: ^0.1.2
+        version: 0.1.2
     devDependencies:
       rimraf:
         specifier: ^5.0.5
@@ -678,8 +678,8 @@ importers:
   packages/tenant-typeorm:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: workspace:*
-        version: link:../tenant-core
+        specifier: ^0.1.2
+        version: 0.1.2
     devDependencies:
       rimraf:
         specifier: ^5.0.5
@@ -1844,8 +1844,13 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@node-tenant/tenant-core@0.1.0':
-    resolution: {integrity: sha512-3ctptyEsl2jC0jO59KvX4hoOlJNBQ1yVhJbJIQaalm/p3mpos4xH1IdYIVQwGWhBiXJQofxmDFzrh+RQISJFJA==}
+  '@node-tenant/tenant-core@0.1.2':
+    resolution: {integrity: sha512-lAu8+0l9f1k42wCT3Jt+K9luIHnlgPAqXB2KyQ1US535/IldfTrfD2BoWBiiOvnZANaB+N5JzUxWXtYAE+mlXw==}
+
+  '@node-tenant/tenant-express@0.1.1':
+    resolution: {integrity: sha512-/Ovtto36yHhVUEB9d9bfr7Hd5Fqbtmsn0Nkyl+PP3Q0nYpz859Ai4AXXnILwtJZP1vhD+7HCaB8+7kOzktevSQ==}
+    peerDependencies:
+      express: '>=4.0.0'
 
   '@nodelib/fs.scandir@2.1.5':
     resolution: {integrity: sha512-vq24Bq3ym5HEQm2NKCr3yXDwjc7vTsEThRDnkp2DK9p1uqLR+DHurm/NOTo0KG7HYHU7eppKZj3MyqYuMBf62g==}
@@ -7185,7 +7190,12 @@ snapshots:
   '@next/swc-win32-x64-msvc@16.2.10':
     optional: true
 
-  '@node-tenant/tenant-core@0.1.0': {}
+  '@node-tenant/tenant-core@0.1.2': {}
+
+  '@node-tenant/tenant-express@0.1.1(express@4.22.2)':
+    dependencies:
+      '@node-tenant/tenant-core': 0.1.2
+      express: 4.22.2
 
   '@nodelib/fs.scandir@2.1.5':
     dependencies:
