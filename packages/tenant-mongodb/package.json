@@ -20,10 +20,12 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@node-tenant/tenant-core": "^0.1.2"
+    "@node-tenant/tenant-core": "workspace:^"
   },
   "peerDependencies": {
     "mongodb": ">=6.0.0"
@@ -32,7 +34,8 @@
     "mongodb": "^6.5.0",
     "rimraf": "^5.0.5",
     "tsup": "^8.0.0",
-    "typescript": "^5.4.0"
+    "typescript": "^5.4.0",
+    "vitest": "^1.4.0"
   },
   "keywords": [
     "multi-tenant",

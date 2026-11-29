@@ -64,6 +64,13 @@ describe('TenantManager', () => {
       });
     });
 
+    it('runs lazy thenables (e.g. an un-awaited Mongoose Query) inside the context', async () => {
+      await manager.createTenant({ name: 'Acme', slug: 'acme', strategy: 'tenantId', status: 'active', config: {} });
+      const lazyQuery = () =>
+        ({ then: (resolve: (v: string) => void) => resolve(TenantContextManager.current()?.slug ?? 'NONE') }) as unknown as Promise<string>;
+      expect(await manager.runAsTenant('acme', () => lazyQuery())).toBe('acme');
+    });
+
     it('throws when no context is active', () => {
       expect(() => TenantContextManager.currentOrThrow()).toThrow(/No tenant context/);
     });

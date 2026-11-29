@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "@node-tenant - Enterprise Multi-Tenant Platform for Node.js",
-  description: "Enterprise Multi-Tenant Platform for Node.js — framework-agnostic, ORM-agnostic, and production-ready.",
+  title: "node-tenant — Multi-tenancy for Node.js",
+  description: "Add multi-tenancy to an Express + MongoDB app in 5 minutes.",
 };
 
 export default function RootLayout({

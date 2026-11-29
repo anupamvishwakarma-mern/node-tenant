@@ -1,9 +1,14 @@
 import type { MongoClient, Db } from 'mongodb';
-import type { DatabaseAdapter, Tenant } from '@node-tenant/tenant-core';
+import { assertValidTenantSlug, type DatabaseAdapter, type Tenant } from '@node-tenant/tenant-core';
 
 export interface MongoDBDatabaseAdapterOptions {
   client: MongoClient;
   dbPrefix?: string;
+}
+
+/** DatabaseAdapter whose `switchTenant()` is typed to return the tenant's `Db`. */
+export interface MongoDBDatabaseAdapter extends DatabaseAdapter {
+  switchTenant(tenant: Tenant): Promise<Db>;
 }
 
 /**
@@ -12,18 +17,18 @@ export interface MongoDBDatabaseAdapterOptions {
  */
 export function createMongoDBDatabaseAdapter(
   options: MongoDBDatabaseAdapterOptions,
-): DatabaseAdapter {
+): MongoDBDatabaseAdapter {
   const { client, dbPrefix = 'tenant_' } = options;
 
   function dbName(tenant: Tenant): string {
-    return `${dbPrefix}${tenant.slug}`;
+    // Defense in depth: never build a database name from an unsafe slug.
+    return `${dbPrefix}${assertValidTenantSlug(tenant.slug)}`;
   }
 
   return {
     async createTenantDatabase(tenant: Tenant): Promise<void> {
       // MongoDB creates the database on first write — just ping it
       await client.db(dbName(tenant)).command({ ping: 1 });
-      console.log(`[tenant-mongodb] Database ready: ${dbName(tenant)}`);
     },
 
     async deleteTenantDatabase(tenant: Tenant): Promise<void> {

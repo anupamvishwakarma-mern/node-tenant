@@ -1,4 +1,18 @@
-import type { Permission, PermissionResource, StorageAdapter } from './types.js';
+import type { Permission, PermissionResource, ResourceShare, StorageAdapter } from './types.js';
+
+/**
+ * True when a share has expired at `now`.
+ * - no `expiresAt` → never expires
+ * - expires AT `expiresAt` (not after)
+ * - `expiresAt` may be a Date or a string (e.g. from JSON); an unreadable value counts as expired (fail closed)
+ */
+export function isShareExpired(share: Pick<ResourceShare, 'expiresAt'>, now: Date = new Date()): boolean {
+  const raw = share.expiresAt as Date | string | number | null | undefined;
+  if (raw === undefined || raw === null) return false;
+  const time = new Date(raw).getTime();
+  if (Number.isNaN(time)) return true;
+  return time <= now.getTime();
+}
 
 const PERMISSION_RANK: Record<Permission, number> = {
   read: 1,
@@ -31,6 +45,7 @@ export const PermissionEngine = {
 
   /**
    * Check if tenantId can access the resource (either as owner or through a share).
+   * Expired shares (`expiresAt` in the past) grant nothing.
    */
   async canAccess(
     storage: StorageAdapter,
@@ -49,7 +64,9 @@ export const PermissionEngine = {
       targetTenantId: tenantId,
     });
 
+    const now = new Date();
     for (const share of shares) {
+      if (isShareExpired(share, now)) continue;
       if (PermissionEngine.satisfies(share.permission, required)) return true;
     }
 

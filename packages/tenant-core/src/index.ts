@@ -4,3 +4,7 @@ export * from './events.js';
 export * from './resolvers.js';
 export * from './permissions.js';
 export * from './manager.js';
+export * from './slug.js';
+export * from './setup.js';
+export * from './middleware.js';
+export * from './cleanup.js';

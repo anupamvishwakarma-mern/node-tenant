@@ -1,7 +1,7 @@
 {
   "name": "@node-tenant/tenant-mongoose",
   "version": "0.1.3",
-  "description": "Mongoose multi-tenant connection switcher for @node-tenant/tenant",
+  "description": "Mongoose multi-tenancy for @node-tenant/tenant: tenantId plugin (shared database) and database-per-tenant connections",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -20,10 +20,12 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@node-tenant/tenant-core": "^0.1.2"
+    "@node-tenant/tenant-core": "workspace:^"
   },
   "peerDependencies": {
     "mongoose": ">=7.0.0"
@@ -32,7 +34,8 @@
     "mongoose": "^8.2.0",
     "rimraf": "^5.0.5",
     "tsup": "^8.0.0",
-    "typescript": "^5.4.0"
+    "typescript": "^5.4.0",
+    "vitest": "^1.4.0"
   },
   "keywords": [
     "multi-tenant",

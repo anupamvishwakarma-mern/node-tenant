@@ -2,8 +2,8 @@ import type { Request, Response, NextFunction, RequestHandler } from 'express';
 import {
   TenantContextManager,
   TenantManager,
+  createHttpTenantMiddleware,
   type TenantResolverFn,
-  type TenantPlugin,
 } from '@node-tenant/tenant-core';
 
 export interface TenantMiddlewareOptions {
@@ -19,65 +19,26 @@ export interface TenantMiddlewareOptions {
  * Express middleware that resolves the tenant for each request and
  * runs the rest of the middleware chain inside that tenant's context.
  *
+ * Most apps don't need this: `app.use(tenant.middleware())` from
+ * `createTenant()` (tenant-core) does the same thing. Use this when you
+ * build the TenantManager yourself.
+ *
  * Usage:
  *   app.use(tenantMiddleware({ manager, resolver: subdomainResolver(manager.storage) }))
  */
 export function tenantMiddleware(options: TenantMiddlewareOptions): RequestHandler {
-  const { manager, resolver, required = true } = options;
-
-  return async (req, res, next) => {
-    try {
-      const result = await resolver(req);
-
-      if (!result) {
-        if (required) {
-          if (options.onNotFound) {
-            return options.onNotFound(req, res, next);
-          }
-          res.status(401).json({ error: 'Tenant not found' });
-          return;
-        }
-        return next();
-      }
-
-      const tenant = await manager.getTenant(result.tenantId);
-      if (!tenant) {
-        if (required) {
-          res.status(401).json({ error: 'Tenant not found' });
-          return;
-        }
-        return next();
-      }
-
-      if (tenant.status !== 'active') {
-        res.status(403).json({ error: `Tenant is ${tenant.status}` });
-        return;
-      }
-
-      const ctx = {
-        id: tenant.id,
-        slug: tenant.slug,
-        strategy: tenant.strategy,
-        organizationId: tenant.organizationId,
-        config: tenant.config,
-      };
-
-      for (const plugin of (manager as any).plugins as TenantPlugin[]) {
-        await plugin.onTenantResolved?.(ctx);
-      }
-
-      manager.emit('tenant.resolved', ctx);
-
-      TenantContextManager.run(ctx, () => next());
-    } catch (err) {
-      next(err);
-    }
+  const mw = createHttpTenantMiddleware<Request, Response>(options.manager, options.resolver, {
+    required: options.required,
+    onNotFound: options.onNotFound,
+  });
+  return (req, res, next) => {
+    void mw(req, res, next);
   };
 }
 
 /**
  * Get the current tenant context inside an Express handler.
- * Must be used after tenantMiddleware().
+ * Must be used after tenantMiddleware() / tenant.middleware().
  */
 export function getCurrentTenant() {
   return TenantContextManager.currentOrThrow();

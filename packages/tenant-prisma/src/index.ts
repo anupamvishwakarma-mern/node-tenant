@@ -1,132 +1,86 @@
-import type { PrismaClient } from '@prisma/client';
-import { TenantContextManager, type TenantStrategy } from '@node-tenant/tenant-core';
+import { TenantContextManager, type TenantContext, type TenantStrategy } from '@node-tenant/tenant-core';
+import { createTenantIdClient, type TenantIdClientOptions } from './tenant-id.js';
 
-export interface TenantPrismaOptions {
-  /**
-   * Override strategy per tenant (for hybrid mode).
-   * Map of tenantId → strategy.
-   */
+export { createTenantIdClient, CONTROL_LAYER_MODELS, type TenantIdClientOptions } from './tenant-id.js';
+
+export interface TenantPrismaOptions extends TenantIdClientOptions {
+  /** Override the strategy per tenant id (hybrid mode). */
   strategyOverrides?: Record<string, TenantStrategy>;
-  /** PostgreSQL schema prefix for schema strategy. Default: tenant slug */
+  /**
+   * Required for the `schema` and `database` strategies: return a PrismaClient for one tenant.
+   * - schema:   `key` is the schema name → e.g. `new PrismaClient({ datasourceUrl: `${url}?schema=${key}` })`
+   * - database: `key` is the tenant slug → e.g. `new PrismaClient({ datasourceUrl: `${base}/tenant_${key}` })`
+   * Called once per key; the client is cached. `key` is validated (`^[a-z0-9_]+$`, max 63) first.
+   */
+  getClient?: (key: string, ctx: TenantContext) => unknown;
+  /** Schema name = `${schemaPrefix}_${slug}` (schema strategy). Default: the slug. */
   schemaPrefix?: string;
 }
 
+const KEY_PATTERN = /^[a-z0-9_]+$/;
+
+function assertSafeKey(key: string, what: string): string {
+  if (!KEY_PATTERN.test(key) || key.length > 63) {
+    throw new Error(`[tenant-prisma] Unsafe ${what} ${JSON.stringify(key)} (allowed: a-z, 0-9, _; max 63 chars).`);
+  }
+  return key;
+}
+
+const tenantIdClients = new WeakMap<object, unknown>();
+const routedClients = new WeakMap<object, Map<string, unknown>>();
+
 /**
- * Returns a Prisma client scoped to the current tenant context.
+ * Returns the Prisma client to use for the CURRENT tenant.
  *
- * For 'tenantId' strategy: returns a proxy that automatically injects
- * `where: { tenantId }` into all queries.
- *
- * For 'schema' strategy: returns a client using the tenant's schema
- * (via Prisma's schema extension or raw SET search_path).
- *
- * For 'database' strategy: returns a client connected to the tenant's database.
+ * - `tenantId`: one shared client that scopes every query (`createTenantIdClient`, cached).
+ * - `schema` / `database`: a separate client per tenant from `options.getClient` (cached).
+ *   There is no `SET search_path` on a shared pool — each tenant has its own connections.
  *
  * Usage:
  *   const db = useTenantPrisma(prisma);
- *   const users = await db.user.findMany(); // auto-filtered by tenantId
+ *   const users = await db.user.findMany(); // only the current tenant's users
  */
-export function useTenantPrisma(
-  prisma: PrismaClient,
-  options: TenantPrismaOptions = {},
-): PrismaClient {
+export function useTenantPrisma<T extends object>(prisma: T, options: TenantPrismaOptions = {}): T {
   const ctx = TenantContextManager.currentOrThrow();
   const strategy = options.strategyOverrides?.[ctx.id] ?? ctx.strategy;
 
-  switch (strategy) {
-    case 'tenantId':
-      return createTenantIdProxy(prisma, ctx.id);
-    case 'schema':
-      return createSchemaProxy(prisma, ctx.slug, options.schemaPrefix);
-    case 'database':
-      // For database strategy the caller should maintain a connection pool.
-      // Return the prisma client as-is; switching is done at connection level.
-      return prisma;
-    default:
-      return prisma;
+  if (strategy === 'tenantId') {
+    let client = tenantIdClients.get(prisma);
+    if (!client) {
+      client = createTenantIdClient(prisma, options);
+      tenantIdClients.set(prisma, client);
+    }
+    return client as T;
   }
-}
 
-function createTenantIdProxy(prisma: PrismaClient, tenantId: string): PrismaClient {
-  return new Proxy(prisma, {
-    get(target, prop) {
-      const model = (target as any)[prop];
-      if (typeof model !== 'object' || model === null) return model;
+  if (strategy !== 'schema' && strategy !== 'database') {
+    throw new Error(`[tenant-prisma] Unknown strategy "${String(strategy)}".`);
+  }
+  if (!options.getClient) {
+    throw new Error(
+      `[tenant-prisma] The "${strategy}" strategy needs options.getClient(key) that returns a PrismaClient ` +
+        'for one tenant. Refusing to return the shared client (every tenant would use the same data).',
+    );
+  }
 
-      return new Proxy(model, {
-        get(modelTarget, method) {
-          const fn = modelTarget[method];
-          if (typeof fn !== 'function') return fn;
+  const key =
+    strategy === 'schema'
+      ? assertSafeKey(options.schemaPrefix ? `${options.schemaPrefix}_${ctx.slug}` : ctx.slug, 'schema name')
+      : assertSafeKey(ctx.slug, 'tenant slug');
 
-          if (['findMany', 'findFirst', 'count', 'aggregate', 'groupBy'].includes(method as string)) {
-            return (...args: any[]) => {
-              const [opts = {}] = args;
-              return fn.call(modelTarget, {
-                ...opts,
-                where: { tenantId, ...opts.where },
-              });
-            };
-          }
-
-          if (['create'].includes(method as string)) {
-            return (...args: any[]) => {
-              const [opts = {}] = args;
-              return fn.call(modelTarget, {
-                ...opts,
-                data: { tenantId, ...opts.data },
-              });
-            };
-          }
-
-          if (['createMany'].includes(method as string)) {
-            return (...args: any[]) => {
-              const [opts = {}] = args;
-              const data = Array.isArray(opts.data)
-                ? opts.data.map((d: any) => ({ tenantId, ...d }))
-                : { tenantId, ...opts.data };
-              return fn.call(modelTarget, { ...opts, data });
-            };
-          }
-
-          return fn.bind(modelTarget);
-        },
-      });
-    },
-  }) as PrismaClient;
-}
-
-function createSchemaProxy(
-  prisma: PrismaClient,
-  slug: string,
-  prefix?: string,
-): PrismaClient {
-  const schema = prefix ? `${prefix}_${slug}` : slug;
-
-  return new Proxy(prisma, {
-    get(target, prop) {
-      if (prop === '$queryRaw' || prop === '$executeRaw') {
-        return async (...args: any[]) => {
-          await (target as any).$executeRawUnsafe(`SET search_path TO "${schema}"`);
-          return (target as any)[prop](...args);
-        };
-      }
-
-      const model = (target as any)[prop];
-      if (typeof model !== 'object' || model === null) return model;
-
-      return new Proxy(model, {
-        get(modelTarget, method) {
-          const fn = modelTarget[method];
-          if (typeof fn !== 'function') return fn;
-
-          return async (...args: any[]) => {
-            await (target as any).$executeRawUnsafe(`SET search_path TO "${schema}"`);
-            return fn.apply(modelTarget, args);
-          };
-        },
-      });
-    },
-  }) as PrismaClient;
+  let cache = routedClients.get(prisma);
+  if (!cache) {
+    cache = new Map();
+    routedClients.set(prisma, cache);
+  }
+  const cacheKey = `${strategy}:${key}`;
+  let client = cache.get(cacheKey);
+  if (!client) {
+    client = options.getClient(key, ctx);
+    if (!client) throw new Error(`[tenant-prisma] getClient(${JSON.stringify(key)}) returned nothing.`);
+    cache.set(cacheKey, client);
+  }
+  return client as T;
 }
 
 export { TenantContextManager };

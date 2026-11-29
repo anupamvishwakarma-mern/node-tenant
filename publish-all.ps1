@@ -6,28 +6,17 @@
 $ErrorActionPreference = "Continue"
 $Root = $PSScriptRoot
 
+# Only the REQUIRED packages are published (see process.md §2).
+# OPTIONAL / DELAYED packages are scaffolds — do NOT add them here until they
+# have tests + verified docs. Order matters: tenant-core first.
+# Uses `pnpm publish`, which rewrites "workspace:^" dependencies to real versions.
+# (Plain `npm publish` would NOT — never use it in this repo.)
 $packages = @(
     "tenant-core",
     "tenant-express",
-    "tenant-fastify",
-    "tenant-nestjs",
-    "tenant-next",
-    "tenant-mongodb",
     "tenant-mongoose",
-    "tenant-mysql",
-    "tenant-postgres",
-    "tenant-prisma",
-    "tenant-sequelize",
-    "tenant-typeorm",
-    "tenant-sqlserver",
-    "tenant-relations",
-    "tenant-organizations",
-    "tenant-ai",
-    "tenant-cli",
-    "tenant-storage-mongodb",
-    "tenant-storage-prisma",
-    "tenant-storage-sequelize",
-    "tenant-storage-typeorm"
+    "tenant-mongodb",
+    "tenant-storage-mongodb"
 )
 
 $success = @()

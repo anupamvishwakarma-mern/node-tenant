@@ -12,10 +12,29 @@ import type {
   TenantEventListener,
   Permission,
   RelationshipType,
+  TenantContext,
 } from './types.js';
 import { TenantEventEmitter } from './events.js';
 import { TenantContextManager } from './context.js';
 import { PermissionEngine } from './permissions.js';
+import { assertValidTenantSlug } from './slug.js';
+import { getTenantDataCleaners } from './cleanup.js';
+
+export interface DeleteTenantOptions {
+  /**
+   * Also delete the tenant's data (default `false`).
+   * Runs every registered data cleaner (e.g. all Mongoose models using tenantIdPlugin)
+   * inside the tenant's context BEFORE the tenant record is removed. If a cleaner
+   * fails, the tenant record is kept, so you can fix the problem and retry.
+   */
+  deleteData?: boolean;
+}
+
+export interface DeleteTenantResult {
+  tenantId: string;
+  /** Documents/rows removed by data cleaners (0 when `deleteData` is false). */
+  deletedDocuments: number;
+}
 
 export interface TenantManagerOptions {
   storage: StorageAdapter;
@@ -59,6 +78,14 @@ export class TenantManager implements TenantManagerInterface {
   // ─── Tenant CRUD ────────────────────────────────────────────────────────────
 
   async createTenant(data: Omit<Tenant, 'id' | 'createdAt' | 'updatedAt'>): Promise<Tenant> {
+    // Validate BEFORE the slug touches storage or any database/SQL name.
+    assertValidTenantSlug(data.slug);
+
+    const existing = await this.storage.getTenantBySlug(data.slug);
+    if (existing) {
+      throw new Error(`[tenant-core] Tenant slug "${data.slug}" already exists`);
+    }
+
     const tenant = await this.storage.createTenant(data);
 
     if (this.database && tenant.strategy === 'database') {
@@ -83,6 +110,7 @@ export class TenantManager implements TenantManagerInterface {
   }
 
   async updateTenant(id: string, data: Partial<Tenant>): Promise<Tenant> {
+    if (data.slug !== undefined) assertValidTenantSlug(data.slug);
     const tenant = await this.storage.updateTenant(id, data);
 
     for (const plugin of this.plugins) {
@@ -93,9 +121,24 @@ export class TenantManager implements TenantManagerInterface {
     return tenant;
   }
 
-  async deleteTenant(id: string): Promise<void> {
+  async deleteTenant(id: string, options: DeleteTenantOptions = {}): Promise<DeleteTenantResult> {
     const tenant = await this.storage.getTenant(id);
     if (!tenant) throw new Error(`Tenant ${id} not found`);
+
+    let deletedDocuments = 0;
+    if (options.deleteData) {
+      const ctx = {
+        id: tenant.id,
+        slug: tenant.slug,
+        strategy: tenant.strategy,
+        organizationId: tenant.organizationId,
+        config: tenant.config,
+      };
+      for (const cleaner of getTenantDataCleaners()) {
+        const n = await TenantContextManager.run(ctx, async () => await cleaner(tenant));
+        if (typeof n === 'number') deletedDocuments += n;
+      }
+    }
 
     await this.storage.deleteTenant(id);
 
@@ -108,6 +151,7 @@ export class TenantManager implements TenantManagerInterface {
     }
 
     this.emitter.emit('tenant.deleted', { tenantId: id });
+    return { tenantId: id, deletedDocuments };
   }
 
   async getTenant(id: string): Promise<Tenant | null> {
@@ -154,7 +198,20 @@ export class TenantManager implements TenantManagerInterface {
 
     this.emitter.emit('tenant.switched', { from: prevCtx, to: ctx });
 
-    return TenantContextManager.run(ctx, fn);
+    // `async () => await fn()` so lazy thenables (e.g. a Mongoose Query returned
+    // without `await`) are executed INSIDE the tenant context, not after it exits.
+    return TenantContextManager.run(ctx, async () => await fn());
+  }
+
+  /**
+   * Run `onTenantResolved` plugin hooks and emit `tenant.resolved`.
+   * Called by framework middleware after a request's tenant is found.
+   */
+  async notifyResolved(ctx: TenantContext): Promise<void> {
+    for (const plugin of this.plugins) {
+      await plugin.onTenantResolved?.(ctx);
+    }
+    this.emitter.emit('tenant.resolved', ctx);
   }
 
   // ─── Organizations ──────────────────────────────────────────────────────────

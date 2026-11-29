@@ -1,138 +1,57 @@
 # @node-tenant/tenant-express
 
-> **Express.js middleware** for the `@node-tenant` ecosystem — effortlessly resolves tenant context from HTTP requests.
->
-> 🌐 **Website:** [node-tenant.com](https://node-tenant.com)
+> Extra Express helpers for `@node-tenant/tenant`.
 
 [![npm version](https://img.shields.io/npm/v/@node-tenant/tenant-express)](https://www.npmjs.com/package/@node-tenant/tenant-express)
-[![license](https://img.shields.io/npm/l/@node-tenant/tenant-express)](./LICENSE)
 
----
+**Most apps don't need this package.** `app.use(tenant.middleware())` from `@node-tenant/tenant-core` already works with Express 4 and 5.
+See the [5-Minute Quick Start](../../README.md#5-minute-quick-start).
 
-## Overview
-
-`@node-tenant/tenant-express` provides middleware and resolvers to automatically identify which tenant is making an HTTP request in your Express application. It integrates perfectly with `@node-tenant/tenant-core` to establish the tenant context using Node.js `AsyncLocalStorage`.
-
----
-
-## Table of Contents
-
-- [Installation](#installation)
-- [Quick Start](#quick-start)
-- [Resolvers](#resolvers)
-  - [Header Resolver](#header-resolver)
-  - [Subdomain Resolver](#subdomain-resolver)
-  - [Custom Resolver](#custom-resolver)
-- [API Reference](#api-reference)
-- [License](#license)
-
----
-
-## Installation
+Use this package when you want `getCurrentTenant()`, or when you build the `TenantManager` yourself.
 
 ```bash
-npm install @node-tenant/tenant-core @node-tenant/tenant-express
+npm install @node-tenant/tenant-core @node-tenant/tenant-express express
 ```
 
-> **Peer dependency**: `express >= 4.0.0` must be installed in your project.
+## Usage
 
----
-
-## Quick Start
-
-```ts
+```js
 import express from 'express';
-import { TenantManager, TenantContextManager } from '@node-tenant/tenant-core';
-import { tenantMiddleware, headerResolver } from '@node-tenant/tenant-express';
+import { tenantMiddleware, getCurrentTenant } from '@node-tenant/tenant-express';
+import { tenant } from './tenant.js';
 
-const manager = new TenantManager({ /* storage, etc */ });
 const app = express();
+app.use(tenantMiddleware({ manager: tenant.manager, resolver: tenant.resolver, required: false }));
 
-// Use the middleware globally (or on specific routes)
-// This will look for a tenant slug in the 'x-tenant-id' header
-app.use(tenantMiddleware({
-  manager,
-  resolver: headerResolver('x-tenant-id')
-}));
-
-app.get('/api/me', (req, res) => {
-  // Access the resolved tenant context safely!
-  const tenant = TenantContextManager.currentOrThrow();
-  
-  res.json({
-    message: `Hello from tenant: ${tenant.name}`,
-    tenantId: tenant.id
-  });
-});
-
-app.listen(3000);
+app.get('/me', (req, res) => res.json({ slug: getCurrentTenant().slug }));
+// curl http://acme.localhost:3000/me
+// Output: {"slug":"acme"}
 ```
 
----
+**Yahan kya hua?** `tenantMiddleware()` found the tenant. `getCurrentTenant()` read it inside the route.
 
-## Resolvers
+## What the middleware does
 
-Resolvers are strategies for extracting the tenant identifier (slug or ID) from an incoming Express request.
+1. It finds the tenant with the resolver (for example, from the subdomain).
+2. No tenant → **401** `{"error":"Tenant not found"}`.
+3. Tenant `suspended` or `inactive` → **403**.
+4. Otherwise, the rest of the request runs as that tenant.
 
-### Header Resolver
+## Options
 
-Extracts the tenant identifier from an HTTP header. Common in API-first applications.
+| Option | Default | Meaning |
+|---|---|---|
+| `manager` | — | Required. Use `tenant.manager`. |
+| `resolver` | — | Required. Use `tenant.resolver`. |
+| `required` | `true` | `false` = requests without a tenant continue (no 401). |
+| `onNotFound` | 401 JSON | Your own response when no tenant is found. |
 
-```ts
-import { headerResolver } from '@node-tenant/tenant-express';
+## Exports
 
-// Looks for 'x-tenant-id' in headers
-const resolver = headerResolver('x-tenant-id');
-```
-
-### Subdomain Resolver
-
-Extracts the tenant identifier from the subdomain (e.g., `acme` in `acme.myapp.com`). You **must** provide the `storage` adapter so the resolver can lookup the tenant by its slug.
-
-```ts
-import { subdomainResolver } from '@node-tenant/tenant-express';
-
-// Extracts subdomain and looks up tenant via storage.getTenantBySlug(subdomain)
-const resolver = subdomainResolver(manager.storage);
-```
-
-### Custom Resolver
-
-You can easily write your own resolver by implementing the `TenantResolver` signature: `(req: Request) => Promise<string | undefined>`
-
-```ts
-const jwtResolver = async (req) => {
-  // Extract tenant ID from a decoded JWT token
-  return req.user?.tenantId;
-};
-
-app.use(tenantMiddleware({ manager, resolver: jwtResolver }));
-```
-
----
-
-## API Reference
-
-### `tenantMiddleware(options)`
-
-Creates the Express middleware.
-
-```ts
-const middleware = tenantMiddleware({
-  manager: managerInstance,
-  resolver: myResolver,
-  requireTenant: true // default: false
-});
-```
-
-| Option | Type | Required | Description |
-|---|---|---|---|
-| `manager` | `TenantManager` | ✅ | Instance of `TenantManager` |
-| `resolver` | `TenantResolver` | ✅ | Function to extract tenant ID/slug from request |
-| `requireTenant` | `boolean` | ❌ | If true, returns 401 if no tenant is found. Default: `false`. |
-
----
+- `tenantMiddleware(options)`
+- `getCurrentTenant()` — current tenant; throws outside a tenant request.
+- Re-exported from core: `headerResolver`, `subdomainResolver`, `domainResolver`, `pathResolver`, `chainResolvers`.
 
 ## License
 
-MIT © Anupam Vishwakarma
+MIT

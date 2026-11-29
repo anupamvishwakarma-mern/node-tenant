@@ -1,0 +1,23 @@
+#!/usr/bin/env node
+// Builds README.md from scripts/README.template.md.
+// - {{db.js}} {{models.js}} {{tenant.js}} {{server.js}} → the real quick start files
+//   from examples/express-mongodb-mongoose (e2e-tested).
+// - {{TRY}} → quickStartTry from docs/src/content/snippets.ts (same text as the docs site).
+// Edit the TEMPLATE, then run: node scripts/build-readme.mjs
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8').split('\r\n').join('\n');
+
+let out = read('scripts/README.template.md');
+for (const file of ['db.js', 'models.js', 'tenant.js', 'server.js']) {
+  out = out.replace(`{{${file}}}`, read(`examples/express-mongodb-mongoose/${file}`).replace(/\n*$/, '\n'));
+}
+const m = /export const quickStartTry = `([^`]*)`/.exec(read('docs/src/content/snippets.ts'));
+if (!m) throw new Error('quickStartTry not found in snippets.ts');
+out = out.replace('{{TRY}}', m[1]);
+if (/\{\{[^}]+\}\}/.test(out)) throw new Error('unreplaced placeholder in README template');
+fs.writeFileSync(path.join(root, 'README.md'), out);
+console.log('wrote README.md');

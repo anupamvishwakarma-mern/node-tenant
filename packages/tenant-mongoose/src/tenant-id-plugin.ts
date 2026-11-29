@@ -1,0 +1,268 @@
+import type { Schema } from 'mongoose';
+import { TenantContextManager, registerTenantDataCleaner } from '@node-tenant/tenant-core';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Strategy: 'tenantId' — one shared database, every document has a tenantId
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface TenantIdPluginOptions {
+  /** Field that stores the tenant id. Default: `'tenantId'`. */
+  field?: string;
+  /**
+   * When `true` (default) any query/save outside a tenant context throws,
+   * so you can never accidentally read or write without a tenant.
+   * Set to `false` for models that admin scripts must query across all tenants.
+   */
+  strict?: boolean;
+  /** Add an index on the tenant field. Default: `true`. */
+  index?: boolean;
+  /**
+   * Delete this model's documents when `tenant.deleteTenant(id, { deleteData: true })` runs.
+   * Default: `true`. Set `false` for data you must keep (e.g. invoices for accounting).
+   */
+  deleteWithTenant?: boolean;
+}
+
+// ─── deleteTenant({ deleteData: true }) support ──────────────────────────────
+
+type CleanupModel = { deleteMany(filter: object): PromiseLike<{ deletedCount?: number }> };
+const cleanupModels = new Set<CleanupModel>();
+let cleanerRegistered = false;
+
+/** Models whose data is deleted with their tenant (for debugging / tests). */
+export function getTenantIdPluginModels(): ReadonlyArray<CleanupModel> {
+  return [...cleanupModels];
+}
+
+function trackForCleanup(schema: Schema): void {
+  // Mongoose emits 'init' on the schema for every model compiled from it (v8 and v9).
+  schema.on('init', (model: CleanupModel) => {
+    cleanupModels.add(model);
+  });
+  if (!cleanerRegistered) {
+    cleanerRegistered = true;
+    // Runs inside the deleted tenant's context, so deleteMany({}) is scoped by this plugin.
+    registerTenantDataCleaner(async () => {
+      let total = 0;
+      for (const model of cleanupModels) {
+        const res = await model.deleteMany({});
+        total += res?.deletedCount ?? 0;
+      }
+      return total;
+    });
+  }
+}
+
+const QUERY_OPS = [
+  'countDocuments',
+  'deleteMany',
+  'deleteOne',
+  'distinct',
+  'find',
+  'findOne',
+  'findOneAndDelete',
+  'findOneAndReplace',
+  'findOneAndUpdate',
+  'replaceOne',
+  'updateMany',
+  'updateOne',
+] as const;
+
+const REPLACE_OPS = new Set(['replaceOne', 'findOneAndReplace']);
+
+type AnyRecord = Record<string, unknown>;
+
+function tenantIdOrThrow(strict: boolean, action: string): string | undefined {
+  const ctx = TenantContextManager.current();
+  if (ctx) return ctx.id;
+  if (strict) {
+    throw new Error(
+      `[tenant-mongoose] ${action} ran without a tenant context. ` +
+        'Run it inside tenantMiddleware() or tenancy.runAsTenant(), ' +
+        'or use tenantIdPlugin with { strict: false } for admin-only models.',
+    );
+  }
+  return undefined;
+}
+
+function crossTenantError(field: string, value: unknown, tenantId: string): Error {
+  return new Error(
+    `[tenant-mongoose] Refusing to write ${field}=${String(value)} while the current tenant is ${tenantId}.`,
+  );
+}
+
+/**
+ * Throw if an update document would move a record to another tenant or remove its tenant field.
+ * Handles classic updates (`{ $set: … }`), plain replacement-style objects and update pipelines (arrays).
+ */
+function guardUpdate(update: unknown, field: string, tenantId: string): void {
+  if (!update || typeof update !== 'object') return;
+  if (Array.isArray(update)) {
+    // Aggregation-pipeline update: refuse any stage that mentions the tenant field (fail closed).
+    if (JSON.stringify(update).includes(JSON.stringify(field))) {
+      throw new Error(`[tenant-mongoose] Refusing an update pipeline that touches ${field}.`);
+    }
+    return;
+  }
+  const u = update as AnyRecord;
+  const $set = u['$set'] as AnyRecord | undefined;
+  const $setOnInsert = u['$setOnInsert'] as AnyRecord | undefined;
+  const $unset = u['$unset'] as AnyRecord | undefined;
+  for (const v of [u[field], $set?.[field], $setOnInsert?.[field]]) {
+    if (v !== undefined && String(v) !== tenantId) throw crossTenantError(field, v, tenantId);
+  }
+  if ($unset && field in $unset) {
+    throw new Error(`[tenant-mongoose] Refusing to $unset ${field}.`);
+  }
+  for (const op of ['$rename', '$inc', '$push', '$pull', '$addToSet', '$currentDate', '$mul', '$min', '$max']) {
+    const part = u[op] as AnyRecord | undefined;
+    if (part && field in part) throw new Error(`[tenant-mongoose] Refusing to ${op} ${field}.`);
+  }
+}
+
+/** Stamp the tenant field on a new document, or throw if it belongs to another tenant. */
+function stampDocument(doc: AnyRecord, field: string, tenantId: string): void {
+  const current = doc[field];
+  if (current === undefined || current === null || current === '') doc[field] = tenantId;
+  else if (String(current) !== tenantId) throw crossTenantError(field, current, tenantId);
+}
+
+/**
+ * Mongoose schema plugin for the `tenantId` strategy (shared database).
+ *
+ * - Adds a `tenantId` field to the schema.
+ * - New documents get `tenantId` from the current tenant automatically.
+ * - Every find / count / update / delete / aggregate is filtered by `tenantId`.
+ * - Writing a different tenant's id throws.
+ *
+ * Usage:
+ *   const NoteSchema = new mongoose.Schema({ text: String });
+ *   NoteSchema.plugin(tenantIdPlugin);
+ *   const Note = mongoose.model('Note', NoteSchema);
+ *   await Note.find(); // only the current tenant's notes
+ */
+export function tenantIdPlugin(schema: Schema, options: TenantIdPluginOptions = {}): void {
+  const field = options.field ?? 'tenantId';
+  const strict = options.strict ?? true;
+
+  if (!schema.path(field)) {
+    schema.add({ [field]: { type: String, required: true, index: options.index ?? true } });
+  }
+
+  if (options.deleteWithTenant ?? true) trackForCleanup(schema);
+
+  // New documents: fill tenantId before validation (so `required` passes).
+  schema.pre('validate', function (this: AnyRecord & { isNew: boolean; isModified(p: string): boolean }) {
+    const tenantId = tenantIdOrThrow(strict, 'Saving a document');
+    if (!tenantId) return;
+    const current = this[field];
+    if (current === undefined || current === null || current === '') {
+      if (this.isNew) this[field] = tenantId;
+      return;
+    }
+    if (String(current) !== tenantId) throw crossTenantError(field, current, tenantId);
+  });
+
+  // Queries: always add { tenantId } to the filter.
+  for (const op of QUERY_OPS) {
+    schema.pre(op as 'find', function (this: any) {
+      const tenantId = tenantIdOrThrow(strict, `${op}()`);
+      if (!tenantId) return;
+
+      const update = typeof this.getUpdate === 'function' ? (this.getUpdate() as AnyRecord | null) : null;
+      if (update) {
+        guardUpdate(update, field, tenantId);
+        if (REPLACE_OPS.has(op)) this.setUpdate({ ...update, [field]: tenantId });
+      }
+
+      this.where({ [field]: tenantId });
+    });
+  }
+
+  // estimatedDocumentCount() cannot be filtered — it would leak the total of all tenants.
+  schema.pre('estimatedDocumentCount' as 'find', function () {
+    if (TenantContextManager.current() || strict) {
+      throw new Error(
+        '[tenant-mongoose] estimatedDocumentCount() is not tenant-scoped. Use countDocuments() instead.',
+      );
+    }
+  });
+
+  // Aggregations: prepend { $match: { tenantId } }.
+  schema.pre('aggregate', function (this: any) {
+    const tenantId = tenantIdOrThrow(strict, 'aggregate()');
+    if (!tenantId) return;
+    this.pipeline().unshift({ $match: { [field]: tenantId } });
+  });
+
+  // insertMany: stamp every document.
+  // Mongoose 8 calls this hook as (next, docs, options); Mongoose 9 as (docs, options).
+  // IMPORTANT: keep 3 declared parameters. Mongoose 8 (Kareem) looks at fn.length —
+  // a `(...args)` function has length 0 and would receive NO arguments at all.
+  schema.pre('insertMany', function (this: unknown, a0: unknown, a1: unknown, _a2: unknown) {
+    const next = typeof a0 === 'function' ? (a0 as (err?: Error) => void) : undefined;
+    const docs = next ? a1 : a0;
+    try {
+      const tenantId = tenantIdOrThrow(strict, 'insertMany()');
+      if (tenantId) {
+        const list = (Array.isArray(docs) ? docs : [docs]) as AnyRecord[];
+        for (const doc of list) {
+          if (doc && typeof doc === 'object') stampDocument(doc, field, tenantId);
+        }
+      }
+    } catch (err) {
+      if (next) return next(err as Error);
+      throw err;
+    }
+    next?.();
+  } as any);
+
+  // bulkWrite: scope every operation (filters, inserts, replacements, upserts).
+  // Mongoose 8 calls this hook as (next, ops, options); Mongoose 9 as (ops, options).
+  // Keep 3 declared parameters (see insertMany above).
+  schema.pre('bulkWrite', function (this: unknown, a0: unknown, a1: unknown, _a2: unknown) {
+    const next = typeof a0 === 'function' ? (a0 as (err?: Error) => void) : undefined;
+    const ops = (next ? a1 : a0) as AnyRecord[] | undefined;
+    try {
+      const tenantId = tenantIdOrThrow(strict, 'bulkWrite()');
+      if (tenantId && Array.isArray(ops)) {
+        for (const entry of ops) {
+          for (const [kind, body] of Object.entries(entry ?? {})) {
+            const b = body as AnyRecord;
+            switch (kind) {
+              case 'insertOne':
+                if (b['document'] && typeof b['document'] === 'object') {
+                  stampDocument(b['document'] as AnyRecord, field, tenantId);
+                }
+                break;
+              case 'updateOne':
+              case 'updateMany':
+                guardUpdate(b['update'], field, tenantId);
+                b['filter'] = { ...((b['filter'] as AnyRecord) ?? {}), [field]: tenantId };
+                break;
+              case 'replaceOne': {
+                const replacement = (b['replacement'] as AnyRecord) ?? {};
+                stampDocument(replacement, field, tenantId);
+                b['replacement'] = replacement;
+                b['filter'] = { ...((b['filter'] as AnyRecord) ?? {}), [field]: tenantId };
+                break;
+              }
+              case 'deleteOne':
+              case 'deleteMany':
+                b['filter'] = { ...((b['filter'] as AnyRecord) ?? {}), [field]: tenantId };
+                break;
+              default:
+                throw new Error(`[tenant-mongoose] bulkWrite operation "${kind}" is not supported by tenantIdPlugin.`);
+            }
+          }
+        }
+      }
+    } catch (err) {
+      if (next) return next(err as Error);
+      throw err;
+    }
+    next?.();
+  } as any);
+
+  // Not scoped: raw Model.collection.* calls and $lookup into other collections — see README.
+}

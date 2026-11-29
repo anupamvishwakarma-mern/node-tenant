@@ -1,6 +1,6 @@
 {
   "name": "@node-tenant/tenant-express",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Express.js middleware for @node-tenant/tenant",
   "license": "MIT",
   "type": "module",
@@ -26,7 +26,7 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@node-tenant/tenant-core": "^0.1.2"
+    "@node-tenant/tenant-core": "workspace:^"
   },
   "peerDependencies": {
     "express": ">=4.0.0"

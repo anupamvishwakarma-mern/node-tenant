@@ -1,5 +1,4 @@
-// Prisma schema for @node-tenant/tenant public control layer.
-// Copy this into your app's schema.prisma or use prisma merge.
+// schema.prisma — tenant tables (from @node-tenant/tenant-storage-prisma) + aapka app data (User)
 
 generator client {
   provider = "prisma-client-js"
@@ -100,4 +99,15 @@ model AuditLog {
 
   @@index([tenantId, createdAt])
   @@map("audit_logs")
+}
+
+// ── App data ─────────────────────────────────────────────────────────────────
+// Har tenant-table me ek tenantId column — tenant-prisma usse apne aap bharta aur filter karta hai.
+model User {
+  id       String @id @default(cuid())
+  tenantId String
+  name     String
+  email    String
+
+  @@index([tenantId])
 }

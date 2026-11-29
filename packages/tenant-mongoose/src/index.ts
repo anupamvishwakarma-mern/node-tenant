@@ -1,7 +1,14 @@
-import type { Connection, Schema, Model } from 'mongoose';
-import { TenantContextManager } from '@node-tenant/tenant-core';
+import mongoose from 'mongoose';
+import type { Connection, ConnectOptions, Schema, Model } from 'mongoose';
+import { TenantContextManager, assertValidTenantSlug } from '@node-tenant/tenant-core';
 
-type ConnectionFactory = (slug: string) => Connection;
+export { tenantIdPlugin, getTenantIdPluginModels, type TenantIdPluginOptions } from './tenant-id-plugin.js';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Strategy: 'database' — one MongoDB database per tenant (tenant_<slug>)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type ConnectionFactory = (slug: string) => Connection;
 
 /**
  * Returns the Mongoose connection for the current tenant.
@@ -16,7 +23,7 @@ export function useTenantConnection(factory: ConnectionFactory): Connection {
 }
 
 /**
- * Returns a Mongoose Model scoped to the current tenant's connection.
+ * Returns a Mongoose Model bound to the current tenant's own database.
  *
  * Usage:
  *   const User = useTenantModel('User', UserSchema, getConnection);
@@ -28,28 +35,32 @@ export function useTenantModel<T>(
   factory: ConnectionFactory,
 ): Model<T> {
   const conn = useTenantConnection(factory);
-  try {
-    return conn.model<T>(name);
-  } catch {
-    return conn.model<T>(name, schema);
-  }
+  const existing = conn.models[name] as Model<T> | undefined;
+  return existing ?? conn.model<T>(name, schema);
 }
 
 /**
- * Create a connection factory backed by a simple in-process cache.
+ * Create a cached connection factory: one connection per tenant database,
+ * named `<dbPrefix><slug>` (default `tenant_<slug>`).
+ *
+ * The slug is validated (`^[a-z0-9_]+$`, max 50 chars) before it is used in a database name.
  *
  * Usage:
  *   const getConnection = createConnectionPool('mongodb://localhost:27017');
  *   const User = useTenantModel('User', UserSchema, getConnection);
  */
-export function createConnectionPool(baseUri: string, dbPrefix = 'tenant_'): ConnectionFactory {
+export function createConnectionPool(
+  baseUri: string,
+  dbPrefix = 'tenant_',
+  connectOptions: ConnectOptions = {},
+): ConnectionFactory {
   const cache = new Map<string, Connection>();
 
   return (slug: string) => {
+    assertValidTenantSlug(slug);
     let conn = cache.get(slug);
     if (!conn) {
-      const mongoose = require('mongoose') as typeof import('mongoose');
-      conn = mongoose.createConnection(`${baseUri}/${dbPrefix}${slug}`);
+      conn = mongoose.createConnection(baseUri, { ...connectOptions, dbName: `${dbPrefix}${slug}` });
       cache.set(slug, conn);
     }
     return conn;

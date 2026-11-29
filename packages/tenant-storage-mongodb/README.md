@@ -1,106 +1,87 @@
 # @node-tenant/tenant-storage-mongodb
 
-> MongoDB storage adapter (Control Plane) for `@node-tenant/tenant`
->
-> 🌐 **Website:** [node-tenant.com](https://node-tenant.com)
+> Saves your **list of tenants** in MongoDB.
 
-[![npm version](https://img.shields.io/npm/v/@node-tenant/tenant-storage-mongodb)](https://npmjs.com/package/@node-tenant/tenant-storage-mongodb)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-
-This package provides a **MongoDB** storage adapter for the multi-tenant control layer. It stores and manages the metadata (tenants, domains, organizations, relationships) inside a master MongoDB database.
-
-It fully replaces Prisma, TypeORM, or Sequelize for storing the core tenant metadata.
-
-## Installation
+[![npm version](https://img.shields.io/npm/v/@node-tenant/tenant-storage-mongodb)](https://www.npmjs.com/package/@node-tenant/tenant-storage-mongodb)
 
 ```bash
-npm install @node-tenant/tenant-storage-mongodb mongodb
+npm install @node-tenant/tenant-core @node-tenant/tenant-storage-mongodb
 ```
 
-> **Note:** Requires `mongodb` as a peer dependency.
+Every app must remember which tenants exist. This package is that memory.
+Your app data (users, orders) is **not** stored here. `@node-tenant/tenant-mongoose` handles that.
 
-## Usage
+## `mongooseStorage()` — with Mongoose
 
-```typescript
+```js
+// tenant.js — yahi aapka poora multi-tenant setup hai
+import { createTenant } from '@node-tenant/tenant-core';
+import { mongooseStorage } from '@node-tenant/tenant-storage-mongodb';
+
+export const tenant = createTenant({
+  strategy: 'tenantId',       // 'tenantId' | 'schema' | 'database'
+  resolver: 'subdomain',      // 'subdomain' | 'domain' | 'path' | 'header'
+  storage: mongooseStorage(), // where tenant records are saved
+});
+```
+
+**Yahan kya hua?** `mongooseStorage()` uses the connection from `mongoose.connect()`. Tenants go into the `tenants` collection.
+
+It works even if `mongoose.connect()` has not finished yet. It waits for the connection on first use.
+Pass a connection to use another one: `mongooseStorage(myConnection)`.
+
+## `createMongoStorage(db)` — with the native driver
+
+```js
 import { MongoClient } from 'mongodb';
-import { TenantManager } from '@node-tenant/tenant-core';
+import { createTenant } from '@node-tenant/tenant-core';
 import { createMongoStorage } from '@node-tenant/tenant-storage-mongodb';
 
-// 1. Connect to MongoDB
-const mongoClient = new MongoClient("mongodb://localhost:27017/");
-await mongoClient.connect();
+const client = await new MongoClient('mongodb://127.0.0.1:27017').connect();
+const tenant = createTenant({ resolver: 'subdomain', storage: createMongoStorage(client.db('tenant_control')) });
 
-// 2. Select the "master" database for control layer data
-const masterDb = mongoClient.db('master_tenants_db');
-
-// 3. Create the storage adapter
-const storage = createMongoStorage(masterDb);
-
-// 4. Initialize the Tenant Manager
-const manager = new TenantManager({ storage });
-
-// Example: Create a new tenant
-await manager.createTenant({
-  name: 'Acme Corp',
-  slug: 'acme',
-  status: 'active',
-  strategy: 'database', // or 'tenantId'
-});
+await tenant.addTenant({ name: 'Acme Corp', slug: 'acme' });
+console.log(await client.db('tenant_control').collection('tenants').countDocuments());
+// Output: 1
 ```
 
-## Collections Created
+**Yahan kya hua?** Acme was saved in the `tenants` collection of `tenant_control`.
 
-This adapter will automatically create and manage documents in the following collections within your chosen database:
+## Collections
 
-- `tenants`
-- `tenant_organizations`
-- `tenant_domains`
-- `tenant_relationships`
-- `resource_shares`
-- `audit_logs`
+| Collection | Contents |
+|---|---|
+| `tenants` | Tenants (`id`, `name`, `slug`, `strategy`, `status`, …) |
+| `tenant_domains` | Custom domains, for `resolver: 'domain'` |
+| `resource_shares` | Shared resources (permissions) |
+| `audit_logs` | Audit log (`tenant.created`, …) |
+| `tenant_organizations`, `tenant_relationships` | Used by future packages |
 
-## Integrating with the Data Plane
+## Duplicate protection (automatic)
 
-You can use MongoDB for **both** the Control Plane (metadata) and the Data Plane (tenant-specific data). How you integrate depends on your multi-tenancy strategy.
+On first use, the adapter creates its indexes. A unique index on `tenants.slug` and on `tenant_domains.domain` stops two requests or servers from creating the same tenant at once.
 
-### Strategy 1: Database-per-Tenant
+```js
+import './db.js';
+import { tenant } from './tenant.js';
 
-Combine this package with `@node-tenant/tenant-mongodb`. The Control Plane uses `masterDb`, while the Data Plane creates a new database (`tenant_<slug>`) for each tenant.
-
-```typescript
-import { createMongoDBDatabaseAdapter } from '@node-tenant/tenant-mongodb';
-
-const dbAdapter = createMongoDBDatabaseAdapter({
-  client: mongoClient,
-  dbPrefix: 'tenant_', // Isolated databases: tenant_acme, tenant_xyz
-});
-
-const manager = new TenantManager({
-  storage: createMongoStorage(masterDb),
-  databaseAdapter: dbAdapter,
-});
+// Do requests ek saath same slug bhejein — sirf ek tenant banega
+const results = await Promise.allSettled([
+  tenant.addTenant({ name: 'Wayne One', slug: 'wayne' }),
+  tenant.addTenant({ name: 'Wayne Two', slug: 'wayne' }),
+]);
+console.log(results.filter((r) => r.status === 'fulfilled').length);
+console.log(results.find((r) => r.status === 'rejected').reason.message);
+// Output:
+// 1
+// [tenant-storage-mongodb] Tenant slug "wayne" already exists
 ```
 
-### Strategy 2: Shared Database (`tenantId`)
+**Yahan kya hua?** Both requests arrived together. MongoDB saved only one Wayne and rejected the other.
 
-If you want all tenants to share the same master database (separating data logically by a `tenantId` field), you do **not** need a Database Adapter. You can simply use `masterDb` in your routes and append the `tenantId`.
-
-```typescript
-const manager = new TenantManager({
-  storage: createMongoStorage(masterDb),
-  // Omit databaseAdapter entirely
-});
-
-// In your route handler:
-app.get('/api/orders', async (req, res) => {
-  const tenant = (req as any).tenant;
-  
-  // Use the masterDb directly and filter by tenantId
-  const orders = await masterDb.collection('orders').find({ tenantId: tenant.id }).toArray();
-  res.json(orders);
-});
-```
+If the indexes can't be built, the app keeps working and Node prints a warning. This happens when old data already has duplicate slugs. Fix the data, then run `await storage.ensureIndexes()` to see the exact error.
+To manage indexes yourself, pass `{ autoIndex: false }`: `createMongoStorage(db, { autoIndex: false })` or `mongooseStorage(undefined, { autoIndex: false })`.
 
 ## License
 
-MIT © Anupam Vishwakarma
+MIT

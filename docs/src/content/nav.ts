@@ -1,0 +1,37 @@
+import { comingSoon } from "./roadmap";
+
+export type NavItem = { href: string; label: string; badge?: string };
+export type NavGroup = { title: string; items: NavItem[] };
+
+export const docsNav: NavGroup[] = [
+  {
+    title: "Getting started",
+    items: [
+      { href: "/docs", label: "1. What is this?" },
+      { href: "/docs/quick-start", label: "2. 5-Minute Quick Start" },
+      { href: "/docs/strategy", label: "3. Which strategy?" },
+      { href: "/docs/common-tasks", label: "4. Common Tasks" },
+    ],
+  },
+  {
+    title: "Packages",
+    items: [
+      { href: "/docs/tenant-core", label: "tenant-core" },
+      { href: "/docs/tenant-express", label: "tenant-express" },
+      { href: "/docs/tenant-mongoose", label: "tenant-mongoose" },
+      { href: "/docs/tenant-mongodb", label: "tenant-mongodb" },
+      { href: "/docs/tenant-storage-mongodb", label: "tenant-storage-mongodb" },
+    ],
+  },
+  {
+    title: "Roadmap",
+    items: [
+      { href: "/docs/roadmap", label: "Coming soon" },
+      { href: "/docs/tenant-ai", label: "tenant-ai ✨", badge: "soon" },
+      { href: "/docs/tenant-prisma", label: "tenant-prisma", badge: "preview" },
+      ...comingSoon
+        .filter((i) => !i.preview)
+        .map((i) => ({ href: `/docs/roadmap/${i.name}`, label: i.name, badge: "soon" })),
+    ],
+  },
+];
