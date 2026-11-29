@@ -11,7 +11,10 @@
  * Do not use backticks or template placeholders inside these strings.
  */
 
-export { dbJs, modelsJs, tenantJs, serverJs, prismaDbJs, prismaTenantJs } from "./quickstart.generated";
+export {
+  dbJs, modelsJs, tenantJs, serverJs, prismaDbJs, prismaTenantJs,
+  anyAppJs, anyTenantMongo, anyTenantPostgres, anyTenantDiff, anyMigration,
+} from "./quickstart.generated";
 
 export const prismaUserModel = `model User {
   id       String @id @default(cuid())
@@ -414,3 +417,113 @@ import { tenant } from './tenant.js';
 const result = await tenant.deleteTenant('acme', { deleteData: true });
 console.log(result.deletedDocuments);
 // Output: 1`;
+
+// ─── Database support + switching (adapters) ─────────────────────────────────
+// `@snippet js adapter-run` = executed by scripts/verify-doc-outputs.mjs inside
+// examples/express-any-database, with the connection strings swapped for test databases.
+
+export const installMongo = `npm install @node-tenant/tenant-core @node-tenant/tenant-mongodb mongodb`;
+export const installPostgres = `npm install @node-tenant/tenant-core @node-tenant/tenant-postgres pg`;
+export const installMysql = `npm install @node-tenant/tenant-core @node-tenant/tenant-mysql mysql2`;
+export const installSqlServer = `npm install @node-tenant/tenant-core @node-tenant/tenant-sqlserver mssql`;
+
+/** @snippet js adapter-run */
+export const capsMongo = `import { createMongoAdapter } from '@node-tenant/tenant-mongodb';
+
+const adapter = createMongoAdapter({ connection: 'mongodb://localhost:27017/myapp' });
+console.log(adapter.displayName, adapter.capabilities);
+await adapter.close();
+// Output:
+// MongoDB {
+//   tenantId: true,
+//   schema: false,
+//   database: true,
+//   migrations: 'external'
+// }`;
+
+/** @snippet js adapter-run */
+export const capsPostgres = `import { createPostgresAdapter } from '@node-tenant/tenant-postgres';
+
+const adapter = createPostgresAdapter({ connection: 'postgres://user:pass@localhost:5432/myapp' });
+console.log(adapter.displayName, adapter.capabilities);
+await adapter.close();
+// Output: PostgreSQL { tenantId: true, schema: true, database: true, migrations: true }`;
+
+/** @snippet js adapter-run */
+export const capsMysql = `import { createMysqlAdapter } from '@node-tenant/tenant-mysql';
+
+const adapter = createMysqlAdapter({ connection: 'mysql://user:pass@localhost:3306/myapp' });
+console.log(adapter.displayName, adapter.capabilities);
+await adapter.close();
+// Output: MySQL { tenantId: true, schema: false, database: true, migrations: true }`;
+
+/** @snippet js adapter-run */
+export const capsSqlServer = `import { createSqlServerAdapter } from '@node-tenant/tenant-sqlserver';
+
+const adapter = createSqlServerAdapter({ connection: 'mssql://user:pass@localhost:1433/myapp?encrypt=false' });
+console.log(adapter.displayName, adapter.capabilities);
+await adapter.close();
+// Output: SQL Server { tenantId: true, schema: true, database: true, migrations: true }`;
+
+/** @snippet js adapter-run */
+export const unsupportedStrategy = `import { createTenant } from '@node-tenant/tenant-core';
+import { createMysqlAdapter } from '@node-tenant/tenant-mysql';
+
+try {
+  createTenant({
+    strategy: 'schema', // MySQL me schema = database, isliye ye nahi chalega
+    resolver: 'subdomain',
+    adapter: createMysqlAdapter({ connection: 'mysql://user:pass@localhost:3306/myapp' }),
+  });
+} catch (err) {
+  console.log(err.message);
+}
+// Output: MySQL does not support the 'schema' strategy (MySQL schemas are databases). Use strategy: 'tenantId' or 'database'. See: docs/database-support`;
+
+/** @snippet js adapter-run */
+export const dataApi = `import { createTenant } from '@node-tenant/tenant-core';
+import { createPostgresAdapter } from '@node-tenant/tenant-postgres';
+
+const tenant = createTenant({
+  strategy: 'tenantId',
+  resolver: 'subdomain',
+  adapter: createPostgresAdapter({ connection: 'postgres://user:pass@localhost:5432/myapp' }),
+});
+
+await tenant.ensureTenant({ name: 'Acme Corp', slug: 'acme' });
+await tenant.runAsTenant('acme', async () => {
+  await tenant.db('notes').insert({ text: 'Hello', done: false });
+  console.log(await tenant.db('notes').count({ done: false }));
+  await tenant.db('notes').delete({}); // demo saaf karo
+});
+await tenant.close();
+// Output: 1`;
+
+/** @snippet js adapter-run */
+export const migrateSchema = `import { createTenant } from '@node-tenant/tenant-core';
+import { createPostgresAdapter } from '@node-tenant/tenant-postgres';
+
+const tenant = createTenant({
+  strategy: 'schema', // har tenant ka apna schema: tenant_acme, tenant_globex, ...
+  resolver: 'subdomain',
+  adapter: createPostgresAdapter({
+    connection: 'postgres://user:pass@localhost:5432/myapp',
+    migrationsFolder: './migrations',
+  }),
+});
+
+const globex = await tenant.ensureTenant({ name: 'Globex Inc', slug: 'globex' });
+await tenant.migrate('globex'); // dobara chalane par sirf nayi files chalengi
+console.log('migrated', globex.slug, globex.strategy);
+await tenant.close();
+// Output: migrated globex schema`;
+
+export const switchingTry = `# Same curl commands, same answers — MongoDB ho ya PostgreSQL
+curl -X POST http://localhost:3000/tenants -H "content-type: application/json" -d '{"name":"Acme Corp","slug":"acme"}'
+# Output: {"name":"Acme Corp","slug":"acme"}
+
+curl -X POST http://acme.localhost:3000/users -H "content-type: application/json" -d '{"name":"Rahul","email":"rahul@acme.com"}'
+# Output: {"name":"Rahul","email":"rahul@acme.com"}
+
+curl http://acme.localhost:3000/users
+# Output: [{"name":"Rahul","email":"rahul@acme.com"}]`;

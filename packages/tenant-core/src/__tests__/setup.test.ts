@@ -5,9 +5,20 @@ import { InvalidTenantSlugError } from '../slug.js';
 import { createInMemoryStorage } from './in-memory-storage.js';
 
 describe('createTenant() convenience wrapper', () => {
-  it('requires storage', () => {
-    // @ts-expect-error testing runtime guard
-    expect(() => createTenant({})).toThrow(/storage/);
+  it('without adapter or storage: a helpful error listing every database package', () => {
+    let message = '';
+    try {
+      createTenant({});
+    } catch (err) {
+      message = (err as Error).message;
+    }
+    expect(message).toMatch(/needs an `adapter` \(recommended\) or a `storage`/);
+    for (const pkg of ['tenant-mongodb mongodb', 'tenant-postgres pg', 'tenant-mysql mysql2', 'tenant-sqlserver mssql']) {
+      expect(message).toContain(`npm install @node-tenant/${pkg}`);
+    }
+    for (const f of ['createMongoAdapter', 'createPostgresAdapter', 'createMysqlAdapter', 'createSqlServerAdapter']) {
+      expect(message).toContain(f);
+    }
   });
 
   it('wires a TenantManager with sensible defaults', () => {

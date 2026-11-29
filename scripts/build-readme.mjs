@@ -15,6 +15,10 @@ let out = read('scripts/README.template.md');
 for (const file of ['db.js', 'models.js', 'tenant.js', 'server.js']) {
   out = out.replace(`{{${file}}}`, read(`examples/express-mongodb-mongoose/${file}`).replace(/\n*$/, '\n'));
 }
+// {{any:tenant.js}} → a file from examples/express-any-database (switching example, tested)
+out = out.replace(/\{\{any:([\w.]+)\}\}/g, (_, file) =>
+  read(`examples/express-any-database/${file}`).replace(/\n*$/, '\n'),
+);
 const m = /export const quickStartTry = `([^`]*)`/.exec(read('docs/src/content/snippets.ts'));
 if (!m) throw new Error('quickStartTry not found in snippets.ts');
 out = out.replace('{{TRY}}', m[1]);

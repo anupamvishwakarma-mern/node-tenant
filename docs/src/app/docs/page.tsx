@@ -15,7 +15,7 @@ export default function WhatIsThisPage() {
     <>
       <h1>What is this?</h1>
       <p>
-        <strong>Multi-tenancy</strong>: Serving multiple customers (tenants) from a single app, with each customer's data kept separate. This library finds the tenant of every request. Then it filters every database query to that tenant.
+        <strong>Multi-tenancy</strong>: Serving multiple customers (tenants) from a single app, with each customer&apos;s data kept separate. This library finds the tenant of every request. Then it filters every database query to that tenant.
       </p>
       <FlowDiagram />
 

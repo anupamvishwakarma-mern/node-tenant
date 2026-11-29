@@ -1,17 +1,48 @@
 # @node-tenant/tenant-mongodb
 
-> One MongoDB database per tenant, with the official `mongodb` driver.
+> MongoDB adapter for `@node-tenant/tenant`: `createMongoAdapter()` — tenantId and database strategies.
 
 [![npm version](https://img.shields.io/npm/v/@node-tenant/tenant-mongodb)](https://www.npmjs.com/package/@node-tenant/tenant-mongodb)
 
 ```bash
-npm install @node-tenant/tenant-core @node-tenant/tenant-storage-mongodb @node-tenant/tenant-mongodb mongodb
+npm install @node-tenant/tenant-core @node-tenant/tenant-mongodb mongodb
 ```
 
-**Starting out? You don't need this package.** The [5-Minute Quick Start](../../README.md#5-minute-quick-start) uses one shared database.
-Use this package when every tenant needs its **own** database (`tenant_acme`, `tenant_globex`, …).
+## Setup (recommended)
 
-## Usage
+```js
+// tenant.js — yahi aapka poora multi-tenant setup hai
+import { createTenant } from '@node-tenant/tenant-core';
+import { createMongoAdapter } from '@node-tenant/tenant-mongodb';
+
+export const tenant = createTenant({
+  strategy: 'tenantId',
+  resolver: 'subdomain',
+  adapter: createMongoAdapter({ connection: process.env.DATABASE_URL ?? 'mongodb://localhost:27017/myapp' }),
+});
+```
+
+**Yahan kya hua?** One adapter gives you the tenant list, `tenant.db('users')`, and one database per tenant if you want it. See [Database support](../../README.md#database-support).
+
+```js
+import { createMongoAdapter } from '@node-tenant/tenant-mongodb';
+
+const adapter = createMongoAdapter({ connection: 'mongodb://localhost:27017/myapp' });
+console.log(adapter.displayName, adapter.capabilities);
+await adapter.close();
+// Output:
+// MongoDB {
+//   tenantId: true,
+//   schema: false,
+//   database: true,
+//   migrations: 'external'
+// }
+```
+
+**Yahan kya hua?** MongoDB has no schemas. Migrations use an external tool such as `migrate-mongo` (`tenant.migrate()` only prints a reminder).
+
+## Advanced: manual wiring
+
 
 ```js
 import { MongoClient } from 'mongodb';

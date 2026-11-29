@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
-import type { DatabaseAdapter, Tenant } from '@node-tenant/tenant-core';
+import { assertValidTenantSlug, type DatabaseAdapter, type Tenant } from '@node-tenant/tenant-core';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -13,6 +13,8 @@ export interface PostgresDatabaseAdapterOptions {
 }
 
 /**
+ * ADVANCED / manual wiring. Most apps should use `createPostgresAdapter({ connection })`.
+ *
  * PostgreSQL DatabaseAdapter supporting schema and database strategies.
  *
  * - schema strategy: CREATE SCHEMA IF NOT EXISTS "<slug>"; SET search_path = "<slug>"
@@ -25,6 +27,7 @@ export function createPostgresDatabaseAdapter(
 
   return {
     async createTenantDatabase(tenant: Tenant): Promise<void> {
+      assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
       if (tenant.strategy === 'schema') {
         await adminPool.query(`CREATE SCHEMA IF NOT EXISTS "${tenant.slug}"`);
       } else if (tenant.strategy === 'database') {
@@ -39,6 +42,7 @@ export function createPostgresDatabaseAdapter(
     },
 
     async deleteTenantDatabase(tenant: Tenant): Promise<void> {
+      assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
       if (tenant.strategy === 'schema') {
         await adminPool.query(`DROP SCHEMA IF EXISTS "${tenant.slug}" CASCADE`);
       } else if (tenant.strategy === 'database') {
@@ -57,6 +61,7 @@ export function createPostgresDatabaseAdapter(
     },
 
     async switchTenant(tenant: Tenant): Promise<PoolClient> {
+      assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
       const pool = getTenantPool?.(tenant.slug) ?? adminPool;
       const client = await pool.connect();
 
@@ -68,6 +73,7 @@ export function createPostgresDatabaseAdapter(
     },
 
     async migrateTenant(tenant: Tenant, migrationPath?: string): Promise<void> {
+      assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
       if (!migrationPath) throw new Error('migrationPath is required for PostgreSQL migrations');
 
       const pool = getTenantPool?.(tenant.slug) ?? adminPool;
@@ -86,7 +92,6 @@ export function createPostgresDatabaseAdapter(
           const { readFile } = await import('node:fs/promises');
           const sql = await readFile(join(migrationPath, file), 'utf-8');
           await client.query(sql);
-          console.log(`[tenant-postgres] Migrated: ${file} for tenant ${tenant.slug}`);
         }
       } finally {
         client.release();
@@ -100,6 +105,7 @@ export function createPostgresDatabaseAdapter(
     },
 
     async seedTenant(tenant: Tenant, seedFn?: (connection: unknown) => Promise<void>): Promise<void> {
+      assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
       if (!seedFn) throw new Error('seedFn is required');
       const pool = getTenantPool?.(tenant.slug) ?? adminPool;
       const client = await pool.connect();
@@ -114,3 +120,5 @@ export function createPostgresDatabaseAdapter(
     },
   };
 }
+
+export { createPostgresAdapter, createPostgresDialect, type PostgresAdapterOptions } from './adapter.js';

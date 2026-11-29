@@ -1,0 +1,51 @@
+# Test databases for the shared TenantDBAdapter contract suite.
+# Ports are NOT the defaults, so they don't clash with databases already on your machine.
+#
+#   docker compose -f docker-compose.test.yml up -d --wait
+#   pnpm test:adapters          # runs every adapter's contract suite against these
+#   docker compose -f docker-compose.test.yml down -v
+#
+# Test-only passwords — never use them anywhere else.
+services:
+  mongodb:
+    image: mongo:7
+    ports: ['57017:27017']
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', 'db.runCommand({ ping: 1 })']
+      interval: 3s
+      retries: 30
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tenant
+      POSTGRES_PASSWORD: tenant_test_pw
+      POSTGRES_DB: tenant_test
+    ports: ['55432:5432']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U tenant -d tenant_test']
+      interval: 3s
+      retries: 30
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: tenant_test_pw
+      MYSQL_DATABASE: tenant_test
+    ports: ['53306:3306']
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1', '-ptenant_test_pw']
+      interval: 3s
+      retries: 40
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: 'Y'
+      MSSQL_SA_PASSWORD: 'Tenant_test_pw1!'
+      MSSQL_PID: Developer
+    ports: ['51433:1433']
+    healthcheck:
+      test: ['CMD-SHELL', "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Tenant_test_pw1!' -Q 'SELECT 1' || exit 1"]
+      interval: 5s
+      retries: 40

@@ -18,7 +18,7 @@ import { TenantEventEmitter } from './events.js';
 import { TenantContextManager } from './context.js';
 import { PermissionEngine } from './permissions.js';
 import { assertValidTenantSlug } from './slug.js';
-import { getTenantDataCleaners } from './cleanup.js';
+import { getTenantDataCleaners, type TenantDataCleaner } from './cleanup.js';
 
 export interface DeleteTenantOptions {
   /**
@@ -38,6 +38,8 @@ export interface DeleteTenantResult {
 
 export interface TenantManagerOptions {
   storage: StorageAdapter;
+  /** Data cleaners for this manager only (used with deleteTenant({ deleteData: true })), run after the global ones. */
+  dataCleaners?: TenantDataCleaner[];
   database?: DatabaseAdapter;
   auditEnabled?: boolean;
 }
@@ -45,6 +47,7 @@ export interface TenantManagerOptions {
 export class TenantManager implements TenantManagerInterface {
   readonly storage: StorageAdapter;
   readonly database: DatabaseAdapter | undefined;
+  private readonly dataCleaners: TenantDataCleaner[];
   private readonly emitter = new TenantEventEmitter();
   private readonly plugins: TenantPlugin[] = [];
   private readonly auditEnabled: boolean;
@@ -52,6 +55,7 @@ export class TenantManager implements TenantManagerInterface {
   constructor(options: TenantManagerOptions) {
     this.storage = options.storage;
     this.database = options.database;
+    this.dataCleaners = options.dataCleaners ?? [];
     this.auditEnabled = options.auditEnabled ?? true;
   }
 
@@ -88,7 +92,7 @@ export class TenantManager implements TenantManagerInterface {
 
     const tenant = await this.storage.createTenant(data);
 
-    if (this.database && tenant.strategy === 'database') {
+    if (this.database && (tenant.strategy === 'database' || tenant.strategy === 'schema')) {
       await this.database.createTenantDatabase(tenant);
     }
 
@@ -134,7 +138,7 @@ export class TenantManager implements TenantManagerInterface {
         organizationId: tenant.organizationId,
         config: tenant.config,
       };
-      for (const cleaner of getTenantDataCleaners()) {
+      for (const cleaner of [...getTenantDataCleaners(), ...this.dataCleaners]) {
         const n = await TenantContextManager.run(ctx, async () => await cleaner(tenant));
         if (typeof n === 'number') deletedDocuments += n;
       }
@@ -142,7 +146,7 @@ export class TenantManager implements TenantManagerInterface {
 
     await this.storage.deleteTenant(id);
 
-    if (this.database && tenant.strategy === 'database') {
+    if (this.database && (tenant.strategy === 'database' || tenant.strategy === 'schema')) {
       await this.database.deleteTenantDatabase(tenant);
     }
 

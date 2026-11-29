@@ -20,14 +20,6 @@ export const comingSoon: RoadmapItem[] = [
     ],
   },
   {
-    name: "tenant-postgres",
-    summary: "Gives each tenant its own PostgreSQL schema or database.",
-    details: [
-      "Creates a schema (or a database) when a tenant is created and drops it when the tenant is deleted.",
-      "Switches the search_path per request so the same SQL runs on the right tenant.",
-    ],
-  },
-  {
     name: "tenant-nestjs",
     summary: "Adds tenants to NestJS apps with a module and a decorator.",
     details: [

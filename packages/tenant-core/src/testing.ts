@@ -1,0 +1,466 @@
+/**
+ * @node-tenant/tenant-core/testing
+ *
+ * - createMemoryAdapter(): a complete in-memory TenantDBAdapter (reference implementation;
+ *   also handy for your own unit tests).
+ * - defineAdapterContractTests(): the SHARED contract suite every database adapter must pass.
+ *   Pass your test functions (vitest / jest) in — tenant-core has no test-runner dependency.
+ */
+import { randomUUID } from 'node:crypto';
+import type { AuditLog, Organization, ResourceShare, StorageAdapter, Tenant, TenantContext, TenantDomain, TenantRelationship } from './types.js';
+import type {
+  AdapterCapabilities,
+  TenantCollection,
+  TenantDataFilter,
+  TenantDBAdapter,
+  TenantDocument,
+  TenantFindOptions,
+} from './adapter.js';
+// Runtime values come through the package's OWN name, so dist/testing.js reuses dist/index.js
+// (one copy of every class → `instanceof InvalidTenantSlugError` works across entry points).
+import {
+  UnsupportedStrategyError,
+  assertValidTenantSlug,
+  InvalidTenantSlugError,
+  createTenant,
+  assertCollectionName,
+  assertFieldName,
+  matchesFilter,
+  compareValues,
+} from '@node-tenant/tenant-core';
+
+// Shared data-API helpers live in ./data.ts (main entry); re-exported here for convenience.
+export { assertCollectionName, assertFieldName, matchesFilter, compareValues };
+
+// ─── in-memory reference adapter ────────────────────────────────────────────
+
+export interface MemoryAdapterOptions {
+  /** Override capabilities (e.g. to simulate MySQL in tests). Default: everything supported. */
+  capabilities?: Partial<AdapterCapabilities>;
+  displayName?: string;
+  unsupportedReason?: TenantDBAdapter['unsupportedReason'];
+}
+
+type Stored = { id: string; seq: number; tenantId: string; data: Record<string, unknown> };
+
+function memoryStorage(): StorageAdapter {
+  const tenants = new Map<string, Tenant>();
+  const orgs = new Map<string, Organization>();
+  const domains = new Map<string, TenantDomain>();
+  const rels = new Map<string, TenantRelationship>();
+  const shares = new Map<string, ResourceShare>();
+  const logs: AuditLog[] = [];
+  const now = () => new Date();
+  return {
+    async createTenant(data) {
+      if ([...tenants.values()].some((t) => t.slug === data.slug)) {
+        throw new Error(`[tenant-memory] Tenant slug "${data.slug}" already exists`);
+      }
+      const t: Tenant = { id: randomUUID(), ...data, createdAt: now(), updatedAt: now() };
+      tenants.set(t.id, t);
+      return { ...t };
+    },
+    async getTenant(id) { const t = tenants.get(id); return t ? { ...t } : null; },
+    async getTenantBySlug(slug) { const t = [...tenants.values()].find((x) => x.slug === slug); return t ? { ...t } : null; },
+    async updateTenant(id, data) {
+      const t = tenants.get(id);
+      if (!t) throw new Error(`Tenant ${id} not found`);
+      const u = { ...t, ...data, updatedAt: now() };
+      tenants.set(id, u);
+      return { ...u };
+    },
+    async deleteTenant(id) { tenants.delete(id); },
+    async listTenants(filter) {
+      return [...tenants.values()]
+        .filter((t) => Object.entries(filter ?? {}).every(([k, v]) => (t as unknown as Record<string, unknown>)[k] === v))
+        .map((t) => ({ ...t }));
+    },
+    async createOrganization(data) { const o = { id: randomUUID(), ...data, createdAt: now(), updatedAt: now() }; orgs.set(o.id, o); return o; },
+    async getOrganization(id) { return orgs.get(id) ?? null; },
+    async updateOrganization(id, data) { const o = { ...orgs.get(id)!, ...data }; orgs.set(id, o); return o; },
+    async deleteOrganization(id) { orgs.delete(id); },
+    async listOrganizations() { return [...orgs.values()]; },
+    async createDomain(data) {
+      if ([...domains.values()].some((d) => d.domain === data.domain)) throw new Error(`[tenant-memory] Domain "${data.domain}" already exists`);
+      const d = { id: randomUUID(), ...data, createdAt: now() }; domains.set(d.id, d); return d;
+    },
+    async getDomainByHost(host) { return [...domains.values()].find((d) => d.domain === host) ?? null; },
+    async deleteDomain(id) { domains.delete(id); },
+    async createRelationship(data) { const r = { id: randomUUID(), ...data, createdAt: now() }; rels.set(r.id, r); return r; },
+    async getRelationships(tenantId) { return [...rels.values()].filter((r) => r.sourceTenantId === tenantId || r.targetTenantId === tenantId); },
+    async deleteRelationship(id) { rels.delete(id); },
+    async createResourceShare(data) { const s = { id: randomUUID(), ...data, createdAt: now() }; shares.set(s.id, s); return s; },
+    async getResourceShares(f) {
+      return [...shares.values()].filter(
+        (s) =>
+          (!f.resourceType || s.resourceType === f.resourceType) &&
+          (!f.resourceId || s.resourceId === f.resourceId) &&
+          (!f.ownerTenantId || s.ownerTenantId === f.ownerTenantId) &&
+          (!f.targetTenantId || s.targetTenantId === f.targetTenantId),
+      );
+    },
+    async deleteResourceShare(id) { shares.delete(id); },
+    async createAuditLog(data) { const l = { id: randomUUID(), ...data, createdAt: now() }; logs.push(l); return l; },
+    async listAuditLogs(tenantId, limit = 100) { return logs.filter((l) => l.tenantId === tenantId).reverse().slice(0, limit); },
+  };
+}
+
+/**
+ * Complete in-memory TenantDBAdapter. Data lives in this process only.
+ * Namespaces: tenantId strategy = shared space; schema / database = one space per tenant.
+ */
+export function createMemoryAdapter(options: MemoryAdapterOptions = {}): TenantDBAdapter<Record<string, unknown>, { namespace: string }> {
+  const capabilities: AdapterCapabilities = {
+    tenantId: true, schema: true, database: true, migrations: true, ...options.capabilities,
+  };
+  const spaces = new Map<string, Map<string, Stored[]>>(); // namespace -> collection -> docs
+  spaces.set('shared', new Map());
+  const applied = new Map<string, Set<string>>(); // namespace -> migration file names
+  const storage = memoryStorage();
+  let seq = 0;
+
+  const nsOf = (ctx: Pick<TenantContext, 'strategy' | 'slug'>) =>
+    ctx.strategy === 'tenantId' ? 'shared' : `${ctx.strategy}:${assertValidTenantSlug(ctx.slug)}`;
+  const space = (ns: string) => {
+    const s = spaces.get(ns);
+    if (!s) throw new Error(`[tenant-memory] ${ns} is not provisioned`);
+    return s;
+  };
+  const docsOf = (ns: string, coll: string) => {
+    const s = space(ns);
+    if (!s.has(coll)) s.set(coll, []);
+    return s.get(coll)!;
+  };
+  const out = <T extends object>(d: Stored) => ({ ...(d.data as T), id: d.id }) as TenantDocument<T>;
+
+  const adapter: TenantDBAdapter<Record<string, unknown>, { namespace: string }> = {
+    name: 'memory',
+    displayName: options.displayName ?? 'Memory',
+    packageName: '@node-tenant/tenant-core/testing',
+    capabilities,
+    unsupportedReason: options.unsupportedReason,
+    storage,
+    scope: (query, tenantId) => ({ ...query, tenantId }),
+    async switchTo(tenant) {
+      const ns = nsOf(tenant);
+      space(ns);
+      return { namespace: ns };
+    },
+    async provision(tenant) {
+      const ns = nsOf(tenant);
+      if (ns !== 'shared' && !spaces.has(ns)) spaces.set(ns, new Map());
+    },
+    async deprovision(tenant) {
+      const ns = nsOf(tenant);
+      if (ns !== 'shared') spaces.delete(ns);
+    },
+    collection<T extends object>(name: string, getContext: () => TenantContext): TenantCollection<T> {
+      assertCollectionName(name);
+      const scoped = () => {
+        const ctx = getContext();
+        const ns = nsOf(ctx);
+        return { ctx, all: docsOf(ns, name), mine: (d: Stored) => d.tenantId === ctx.id };
+      };
+      const select = (filter: TenantDataFilter | undefined) => {
+        for (const k of Object.keys(filter ?? {})) assertFieldName(k); // validate even if nothing is stored
+        const { all, mine } = scoped();
+        return all.filter((d) => mine(d) && matchesFilter(d.data, filter));
+      };
+      return {
+        async insert(doc) {
+          const { ctx, all } = scoped();
+          const { id: _ignored, ...data } = doc as Record<string, unknown>;
+          void _ignored;
+          for (const k of Object.keys(data)) assertFieldName(k);
+          const stored: Stored = { id: randomUUID(), seq: ++seq, tenantId: ctx.id, data: structuredClone(data) };
+          all.push(stored);
+          return out<T>(stored);
+        },
+        async find(filter, opts: TenantFindOptions = {}) {
+          let rows = select(filter).sort((a, b) => a.seq - b.seq);
+          const sort = Object.entries(opts.sort ?? {})[0];
+          if (sort) {
+            const [field, dir] = sort;
+            assertFieldName(field);
+            rows = rows.sort((a, b) => dir * compareValues(a.data[field], b.data[field]) || a.seq - b.seq);
+          }
+          if (opts.limit !== undefined) rows = rows.slice(0, opts.limit);
+          return rows.map((d) => out<T>(d));
+        },
+        async findOne(filter) {
+          const { id, ...rest } = filter;
+          const rows = select(rest).filter((d) => id === undefined || d.id === id).sort((a, b) => a.seq - b.seq);
+          return rows[0] ? out<T>(rows[0]) : null;
+        },
+        async update(filter, patch) {
+          const { id, ...rest } = filter;
+          const rows = select(rest).filter((d) => id === undefined || d.id === id);
+          const { id: _x, ...p } = patch as Record<string, unknown>;
+          void _x;
+          for (const k of Object.keys(p)) assertFieldName(k);
+          for (const d of rows) Object.assign(d.data, structuredClone(p));
+          return rows.length;
+        },
+        async delete(filter) {
+          const { id, ...rest } = filter;
+          const { all } = scoped();
+          const rows = new Set(select(rest).filter((d) => id === undefined || d.id === id));
+          for (let i = all.length - 1; i >= 0; i--) if (rows.has(all[i]!)) all.splice(i, 1);
+          return rows.size;
+        },
+        async count(filter) {
+          const { id, ...rest } = filter ?? {};
+          return select(rest).filter((d) => id === undefined || d.id === id).length;
+        },
+      };
+    },
+    async deleteTenantData(tenant) {
+      let n = 0;
+      for (const [, coll] of spaces.get('shared') ?? new Map<string, Stored[]>()) {
+        for (let i = coll.length - 1; i >= 0; i--) if (coll[i]!.tenantId === tenant.id) { coll.splice(i, 1); n++; }
+      }
+      return n;
+    },
+    async migrate(tenant, folder) {
+      if (capabilities.migrations === 'external') return;
+      if (!capabilities.migrations) throw new Error('[tenant-memory] migrations are not supported');
+      const ns = nsOf(tenant);
+      const done = applied.get(ns) ?? new Set<string>();
+      applied.set(ns, done);
+      done.add(folder ?? 'default');
+    },
+    async migrateAll(folder) {
+      for (const t of await storage.listTenants()) await adapter.migrate(t, folder);
+    },
+    async close() {},
+  };
+  return adapter;
+}
+
+/** For tests: which migration folders were applied to a tenant (memory adapter only). */
+export type ContractMigrationCheck = (adapter: TenantDBAdapter, tenant: Tenant, ctx: { dbPrefix: string }) => Promise<boolean>;
+
+// ─── the shared contract suite ──────────────────────────────────────────────
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export interface ContractTestApi {
+  describe: ((name: string, fn: () => void) => void) & { skip?: (name: string, fn: () => void) => void };
+  it: (name: string, fn: () => Promise<void> | void, timeout?: number) => void;
+  expect: any;
+  beforeAll: (fn: () => Promise<void> | void, timeout?: number) => void;
+  afterAll: (fn: () => Promise<void> | void, timeout?: number) => void;
+}
+
+export interface AdapterContractOptions {
+  /** Shown in test names, e.g. 'postgres'. */
+  name: string;
+  /** Build a fresh adapter. Use `dbPrefix` so parallel runs don't collide. */
+  createAdapter: (ctx: { dbPrefix: string }) => TenantDBAdapter;
+  /** Skip the whole suite (e.g. no database available). */
+  skip?: boolean;
+  /** Folder with ONE portable migration that creates a table named `contract_notes`. */
+  migrationsFolder?: string;
+  /**
+   * Return true if the `contract_notes` table exists WHERE this tenant's data lives:
+   * the shared database (tenantId), the tenant's schema, or the tenant's database.
+   */
+  verifyMigration?: ContractMigrationCheck;
+  /** Per-test timeout in ms (real databases). Default 30 000. */
+  timeout?: number;
+}
+
+/**
+ * The guarantee: every adapter must pass this suite against a real database.
+ * create tenant → get → list → scope → data API → strategies → migrate → delete.
+ */
+export function defineAdapterContractTests(t: ContractTestApi, o: AdapterContractOptions): void {
+  const { it, expect, beforeAll, afterAll } = t;
+  const describe = o.skip && t.describe.skip ? t.describe.skip : t.describe;
+  const run = Math.random().toString(36).slice(2, 8);
+  const slug = (s: string) => `${s}_${run}`;
+  const timeout = o.timeout ?? 30_000;
+
+  describe(`TenantDBAdapter contract: ${o.name}`, () => {
+    let adapter: TenantDBAdapter;
+    let tenant: ReturnType<typeof createTenant>;
+    const created: string[] = [];
+    const add = async (s: string, strategy?: 'tenantId' | 'schema' | 'database') => {
+      const t = await tenant.addTenant({ name: s, slug: slug(s), strategy });
+      created.push(t.id);
+      return t;
+    };
+
+    const dbPrefix = `ct${run}_`;
+    beforeAll(() => {
+      adapter = o.createAdapter({ dbPrefix });
+      tenant = createTenant({ strategy: 'tenantId', resolver: 'header', adapter });
+    }, timeout);
+
+    afterAll(async () => {
+      for (const id of created) {
+        try { await tenant.deleteTenant(id, { deleteData: true }); } catch { /* already deleted */ }
+      }
+      await tenant.close();
+    }, timeout);
+
+    // ── declaration ──
+    it('declares its name, capabilities and package', () => {
+      expect(typeof adapter.name).toBe('string');
+      expect(typeof adapter.displayName).toBe('string');
+      expect(adapter.packageName).toMatch(/^@node-tenant\//);
+      expect(adapter.capabilities.tenantId).toBe(true);
+      expect(adapter.capabilities.database).toBe(true);
+      expect([true, false, 'external']).toContain(adapter.capabilities.migrations);
+    });
+
+    // ── storage ──
+    it('create tenant → get (id + slug) → list', async () => {
+      const acme = await add('acme');
+      expect(acme).toMatchObject({ slug: slug('acme'), status: 'active', strategy: 'tenantId' });
+      expect((await tenant.getTenant(acme.id))?.slug).toBe(slug('acme'));
+      expect((await tenant.getTenant(slug('acme')))?.id).toBe(acme.id);
+      expect((await tenant.listTenants()).map((x) => x.id)).toContain(acme.id);
+    }, timeout);
+
+    it('rejects a duplicate slug, also under concurrency (exactly one wins)', async () => {
+      const results = await Promise.allSettled([0, 1, 2].map(() => tenant.addTenant({ name: 'dup', slug: slug('dup') })));
+      const ok = results.filter((r) => r.status === 'fulfilled') as PromiseFulfilledResult<Tenant>[];
+      expect(ok).toHaveLength(1);
+      created.push(ok[0]!.value.id);
+      expect((await tenant.listTenants()).filter((x) => x.slug === slug('dup'))).toHaveLength(1);
+    }, timeout);
+
+    it('rejects an unsafe slug before any database statement', async () => {
+      await expect(tenant.addTenant({ name: 'x', slug: 'x"; DROP TABLE tenants; --' })).rejects.toThrow(InvalidTenantSlugError);
+      await expect(
+        adapter.provision({ id: 'x', name: 'x', slug: "x'; DROP DATABASE y; --", strategy: 'database', status: 'active', config: {} }),
+      ).rejects.toThrow(InvalidTenantSlugError);
+    }, timeout);
+
+    // ── data layer: tenantId strategy ──
+    it('scope(query, tenantId) adds the tenant to a native query', () => {
+      const scoped = adapter.scope({} as never, 'tenant-123');
+      expect(JSON.stringify(scoped)).toContain('tenant-123');
+    });
+
+    it('data API: each tenant sees only its own documents', async () => {
+      await add('iso_a');
+      await add('iso_b');
+      const users = () => tenant.db<{ name: string }>('contract_users');
+      const rahul = await tenant.runAsTenant(slug('iso_a'), () => users().insert({ name: 'Rahul' }));
+      await tenant.runAsTenant(slug('iso_b'), () => users().insert({ name: 'Priya' }));
+      expect(rahul).toMatchObject({ name: 'Rahul' });
+      expect(typeof rahul.id).toBe('string');
+      expect(await tenant.runAsTenant(slug('iso_a'), () => users().find())).toEqual([{ id: rahul.id, name: 'Rahul' }]);
+      expect(await tenant.runAsTenant(slug('iso_b'), () => users().findOne({ id: rahul.id }))).toBeNull();
+      expect(await tenant.runAsTenant(slug('iso_b'), () => users().update({}, { name: 'hacked' }))).toBe(1);
+      expect(await tenant.runAsTenant(slug('iso_b'), () => users().delete({ name: 'Rahul' }))).toBe(0);
+      expect((await tenant.runAsTenant(slug('iso_a'), () => users().findOne({ id: rahul.id })))?.name).toBe('Rahul');
+      expect(await tenant.runAsTenant(slug('iso_b'), () => users().count())).toBe(1);
+    }, timeout);
+
+    it('data API: filters are type-strict, null matches missing, sort + limit work', async () => {
+      await add('filters');
+      const items = () => tenant.db('contract_items');
+      await tenant.runAsTenant(slug('filters'), async () => {
+        await items().insert({ name: 'b', n: 10, ok: true, tag: null });
+        await items().insert({ name: 'a', n: 9, ok: false });
+        await items().insert({ name: 'c', n: 100, ok: true, tag: 'x' });
+        await items().insert({ name: 'd', n: '10', ok: 'true' });
+        expect((await items().find({ n: 10 })).map((d) => d['name'])).toEqual(['b']);
+        expect((await items().find({ n: '10' })).map((d) => d['name'])).toEqual(['d']);
+        expect((await items().find({ ok: true })).map((d) => d['name'])).toEqual(['b', 'c']);
+        expect((await items().find({ tag: null })).map((d) => d['name'])).toEqual(['b', 'a', 'd']);
+        expect((await items().find({}, { sort: { name: 1 } })).map((d) => d['name'])).toEqual(['a', 'b', 'c', 'd']);
+        expect((await items().find({ ok: true }, { sort: { n: -1 } })).map((d) => d['name'])).toEqual(['c', 'b']);
+        expect((await items().find({}, { limit: 2 })).map((d) => d['name'])).toEqual(['b', 'a']);
+        expect(await items().update({ ok: true }, { done: true })).toBe(2);
+        expect(await items().count({ done: true })).toBe(2);
+        expect(await items().delete({ n: 9 })).toBe(1);
+        expect(await items().count()).toBe(3);
+      });
+    }, timeout);
+
+    it('data API: refuses to run without a tenant context', async () => {
+      await expect(tenant.db('contract_users').find()).rejects.toThrow(/No tenant context/);
+    }, timeout);
+
+    it('data API: rejects unsafe collection and field names', async () => {
+      await add('names');
+      await tenant.runAsTenant(slug('names'), async () => {
+        expect(() => tenant.db('users; DROP TABLE tenants')).toThrow(/Invalid collection name/);
+        await expect(tenant.db('contract_users').find({ "x') OR 1=1 --": 1 })).rejects.toThrow(/Invalid field name/);
+        await expect(tenant.db('contract_users').insert({ tenantId: 'someone-else' })).rejects.toThrow(/reserved/);
+        await expect(tenant.db('contract_users').find({ tenantId: 'someone-else' })).rejects.toThrow(/reserved/);
+      });
+    }, timeout);
+
+    it('deleteTenant({ deleteData: true }) removes only that tenant’s documents', async () => {
+      const gone = await add('gone');
+      await add('stays');
+      await tenant.runAsTenant(slug('gone'), () => tenant.db('contract_users').insert({ name: 'x' }));
+      await tenant.runAsTenant(slug('stays'), () => tenant.db('contract_users').insert({ name: 'y' }));
+      const result = await tenant.deleteTenant(gone.id, { deleteData: true });
+      expect(result.deletedDocuments).toBeGreaterThanOrEqual(1);
+      expect(await tenant.getTenant(gone.id)).toBeNull();
+      expect(await tenant.runAsTenant(slug('stays'), () => tenant.db('contract_users').count())).toBe(1);
+    }, timeout);
+
+    // ── capabilities ──
+    for (const strategy of ['schema', 'database'] as const) {
+      it(`'${strategy}' strategy: ${strategy === 'schema' ? 'per-schema' : 'per-database'} isolation, or a startup error if unsupported`, async () => {
+        if (!adapter.capabilities[strategy]) {
+          expect(() => createTenant({ strategy, adapter })).toThrow(UnsupportedStrategyError);
+          await expect(tenant.addTenant({ name: 'x', slug: slug(`no_${strategy}`), strategy })).rejects.toThrow(UnsupportedStrategyError);
+          return;
+        }
+        const s1 = await add(`${strategy}_1`, strategy);
+        const s2 = await add(`${strategy}_2`, strategy);
+        const notes = () => tenant.db<{ text: string }>('contract_notes_data');
+        await tenant.runAsTenant(s1.slug, () => notes().insert({ text: 'one' }));
+        await tenant.runAsTenant(s2.slug, () => notes().insert({ text: 'two' }));
+        expect((await tenant.runAsTenant(s1.slug, () => notes().find())).map((d) => d.text)).toEqual(['one']);
+        expect((await tenant.runAsTenant(s2.slug, () => notes().find())).map((d) => d.text)).toEqual(['two']);
+        expect(await adapter.switchTo(s1)).toBeTruthy();
+        await tenant.deleteTenant(s1.id);
+        // re-created with the same slug → a fresh, empty schema / database
+        const again = await add(`${strategy}_1`, strategy);
+        expect(await tenant.runAsTenant(again.slug, () => notes().count())).toBe(0);
+      }, timeout * 2);
+    }
+
+    // ── migrations ──
+    it('migrations follow capabilities.migrations', async () => {
+      const m = await add('migr');
+      if (adapter.capabilities.migrations === false) {
+        await expect(tenant.migrate(m.id, o.migrationsFolder)).rejects.toThrow();
+        return;
+      }
+      if (adapter.capabilities.migrations === 'external') {
+        await expect(tenant.migrate(m.id, o.migrationsFolder)).resolves.toBeUndefined();
+        return;
+      }
+      await tenant.migrate(m.id, o.migrationsFolder);
+      await tenant.migrate(m.id, o.migrationsFolder); // idempotent: already-applied files are skipped
+      if (o.verifyMigration) expect(await o.verifyMigration(adapter, m, { dbPrefix })).toBe(true);
+      // schema / database tenants: the table must land in THEIR schema / database
+      for (const strategy of ['schema', 'database'] as const) {
+        if (!adapter.capabilities[strategy]) continue;
+        const t = await add(`migr_${strategy}`, strategy);
+        if (o.verifyMigration) expect(await o.verifyMigration(adapter, t, { dbPrefix })).toBe(false);
+        await tenant.migrate(t.id, o.migrationsFolder);
+        await tenant.migrate(t.id, o.migrationsFolder);
+        if (o.verifyMigration) expect(await o.verifyMigration(adapter, t, { dbPrefix })).toBe(true);
+      }
+      await expect(tenant.migrateAll(o.migrationsFolder)).resolves.toBeUndefined();
+    }, timeout * 2);
+
+    // ── delete ──
+    it('delete tenant → get returns null', async () => {
+      const bye = await add('bye');
+      await tenant.deleteTenant(bye.id);
+      expect(await tenant.getTenant(bye.id)).toBeNull();
+      expect(await tenant.getTenant(slug('bye'))).toBeNull();
+    }, timeout);
+  });
+}

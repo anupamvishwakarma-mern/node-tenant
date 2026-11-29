@@ -102,6 +102,80 @@ try {
       if (r.stderr) console.log('      stderr: ' + r.stderr.split('\n').slice(0, 5).join('\n      '));
     }
   }
+
+  // ── adapter-run: Database Support / Switching pages, run in examples/express-any-database ──
+  const anyDir = path.join(root, 'examples/express-any-database');
+  const SQL_URLS = {
+    "'postgres://user:pass@localhost:5432/myapp'": process.env.TENANT_TEST_PG_URL,
+    "'mysql://user:pass@localhost:3306/myapp'": process.env.TENANT_TEST_MYSQL_URL,
+    "'mssql://user:pass@localhost:1433/myapp?encrypt=false'": process.env.TENANT_TEST_MSSQL_URL,
+  };
+  const adapterRe = /@snippet js adapter-run \*\/\s*export const (\w+) = `([^`]*)`/g;
+  const adapterSnips = [];
+  while ((m = adapterRe.exec(src))) adapterSnips.push({ name: m[1], code: m[2] });
+  const anySnippet = path.join(anyDir, '.verify-snippet.mjs');
+  const anyRunner = path.join(anyDir, '.verify-runner.mjs');
+  fs.writeFileSync(anyRunner, "await import('./.verify-snippet.mjs');\nprocess.exit(0);\n");
+  tempDbs.add(`${stamp}_adapters`);
+  try {
+    for (const s of adapterSnips) {
+      let code = s.code.replaceAll("'mongodb://localhost:27017/myapp'", JSON.stringify(uriFor(`${stamp}_adapters`)));
+      // Snippets that really query a SQL database need its test URL; capability/startup snippets don't connect.
+      const needsDb = /tenant\.(db|migrate|ensureTenant|addTenant)\(/.test(s.code);
+      let missing = false;
+      for (const [literal, url] of Object.entries(SQL_URLS)) {
+        if (!code.includes(literal)) continue;
+        if (url) code = code.replaceAll(literal, JSON.stringify(url));
+        else if (needsDb) missing = true;
+      }
+      if (missing) {
+        failures++;
+        console.log(`SKIP  adapter   ${s.name} — set the TENANT_TEST_*_URL it needs (counted as a failure: not verified)`);
+        continue;
+      }
+      fs.writeFileSync(anySnippet, code);
+      const r = spawnSync(process.execPath, [anyRunner], { cwd: anyDir, env: process.env, encoding: 'utf8', timeout: 120_000 });
+      const got = (r.stdout ?? '').trim().split('\n').map((l) => l.trim()).join('\n');
+      const want = expected(s.code);
+      const ok = r.status === 0 && want !== null && got === want;
+      console.log(`${ok ? 'PASS' : 'FAIL'}  adapter   ${s.name}`);
+      if (!ok) {
+        failures++;
+        console.log(`      expected: ${JSON.stringify(want)}\n      got:      ${JSON.stringify(got)}`);
+        if (r.stderr) console.log('      stderr: ' + r.stderr.split('\n').slice(0, 5).join('\n      '));
+      }
+    }
+    snippets.push(...adapterSnips);
+
+    // ── adapter READMEs stay in sync with verified code ──
+    // Blocks with "// Output:" must equal a verified snippet; every other js block must at least RUN
+    // (constructing an adapter does not connect, so this proves every import and factory exists).
+    const verified = new Set([...snippets.map((x) => x.code)]);
+    for (const pkg of ['tenant-mongodb', 'tenant-postgres', 'tenant-mysql', 'tenant-sqlserver']) {
+      const md = fs.readFileSync(path.join(root, 'packages', pkg, 'README.md'), 'utf8').split('\r\n').join('\n');
+      const blocks = [...md.matchAll(/```js\n([\s\S]*?)```/g)].map((b) => b[1].replace(/\n$/, ''));
+      blocks.forEach((code, i) => {
+        if (code.includes('// Output:')) {
+          const ok = verified.has(code);
+          console.log(`${ok ? 'PASS' : 'FAIL'}  readme    ${pkg} block ${i + 1} (identical to a verified snippet)`);
+          if (!ok) failures++;
+          return;
+        }
+        if (/MongoClient\(|\.connect\(\)/.test(code)) return; // manual-wiring examples that connect: covered by run-alone snippets
+        fs.writeFileSync(anySnippet, code);
+        const r = spawnSync(process.execPath, [anyRunner], { cwd: anyDir, env: process.env, encoding: 'utf8', timeout: 60_000 });
+        const ok = r.status === 0;
+        console.log(`${ok ? 'PASS' : 'FAIL'}  readme    ${pkg} block ${i + 1} (runs)`);
+        if (!ok) {
+          failures++;
+          console.log('      stderr: ' + (r.stderr ?? '').split('\n').slice(0, 5).join('\n      '));
+        }
+      });
+    }
+  } finally {
+    fs.rmSync(anySnippet, { force: true });
+    fs.rmSync(anyRunner, { force: true });
+  }
 } finally {
   fs.rmSync(snippetFile, { force: true });
   fs.writeFileSync(

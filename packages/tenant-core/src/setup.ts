@@ -21,13 +21,45 @@ import {
   type ConnectMiddleware,
   type TenantHttpMiddlewareOptions,
 } from './middleware.js';
+import {
+  assertAdapterSupports,
+  isTenantDBAdapter,
+  type TenantCollection,
+  type TenantDBAdapter,
+} from './adapter.js';
+
+/** Database packages that provide a ready-made adapter (shown in the "no adapter" error). */
+export const ADAPTER_PACKAGES: ReadonlyArray<{ db: string; pkg: string; factory: string; example: string }> = [
+  { db: 'MongoDB', pkg: '@node-tenant/tenant-mongodb mongodb', factory: "createMongoAdapter from '@node-tenant/tenant-mongodb'", example: "'mongodb://localhost:27017/myapp'" },
+  { db: 'PostgreSQL', pkg: '@node-tenant/tenant-postgres pg', factory: "createPostgresAdapter from '@node-tenant/tenant-postgres'", example: "'postgres://user:pass@localhost:5432/myapp'" },
+  { db: 'MySQL', pkg: '@node-tenant/tenant-mysql mysql2', factory: "createMysqlAdapter from '@node-tenant/tenant-mysql'", example: "'mysql://user:pass@localhost:3306/myapp'" },
+  { db: 'SQL Server', pkg: '@node-tenant/tenant-sqlserver mssql', factory: "createSqlServerAdapter from '@node-tenant/tenant-sqlserver'", example: "'mssql://user:pass@localhost:1433/myapp'" },
+];
+
+function noAdapterError(): Error {
+  const lines = ADAPTER_PACKAGES.map(
+    (a) => `  ${a.db.padEnd(11)} npm install ${a.pkg}\n${' '.repeat(14)}→ adapter: ${a.factory.split(' from ')[0]}({ connection: ${a.example} })`,
+  );
+  return new Error(
+    '[tenant-core] createTenant() needs an `adapter` (recommended) or a `storage`.\n' +
+      'Pick your database:\n' +
+      lines.join('\n') +
+      '\nSee: docs/database-support',
+  );
+}
 
 /** Built-in resolver shortcuts accepted by `createTenant({ resolver })`. */
 export type BuiltInResolverName = 'header' | 'subdomain' | 'domain' | 'path';
 
 export interface CreateTenantOptions<TRequest = HttpLikeRequest> {
-  /** Where tenant records live (e.g. `createMongoStorage(db)`). Required. */
-  storage: StorageAdapter;
+  /**
+   * Your database (recommended), e.g. `createMongoAdapter({ connection })` or
+   * `createPostgresAdapter({ connection })`. Gives you storage, `tenant.db()`,
+   * provisioning and migrations, and checks the strategy at startup.
+   */
+  adapter?: TenantDBAdapter;
+  /** Advanced / manual wiring: where tenant records live (e.g. `createMongoStorage(db)`). */
+  storage?: StorageAdapter;
   /**
    * Default isolation strategy for tenants created with `addTenant()`.
    * Default: `'tenantId'` (one shared database, every row has a tenantId).
@@ -43,7 +75,7 @@ export interface CreateTenantOptions<TRequest = HttpLikeRequest> {
   headerName?: string;
   /** URL segment used by the `'path'` shortcut (1 = first segment). Default: `1`. */
   pathPosition?: number;
-  /** Optional database adapter (needed only for the `'database'` strategy). */
+  /** Advanced / manual wiring: database adapter for the `'schema'` / `'database'` strategies. */
   database?: DatabaseAdapter;
   /** Write audit logs for lifecycle actions. Default: `true`. */
   auditEnabled?: boolean;
@@ -91,6 +123,19 @@ export interface TenantSetup<TRequest = HttpLikeRequest> {
    * and runs the rest of the request inside the tenant context.
    */
   middleware(options?: TenantHttpMiddlewareOptions<TRequest>): ConnectMiddleware<TRequest>;
+  /** The database adapter, if you passed one. */
+  adapter: TenantDBAdapter | undefined;
+  /**
+   * The common data API — the SAME code on every database:
+   * `await tenant.db('users').find({ active: true })`. Always uses the current tenant.
+   * Needs `adapter` in createTenant().
+   */
+  db<T extends object = Record<string, unknown>>(collection: string): TenantCollection<T>;
+  /** Run the adapter's migrations for one tenant (or all with `migrateAll`). */
+  migrate(tenantIdOrSlug: string, folder?: string): Promise<void>;
+  migrateAll(folder?: string): Promise<void>;
+  /** Close the adapter's connections (scripts, tests). */
+  close(): Promise<void>;
 }
 
 function buildResolver<TRequest>(
@@ -134,21 +179,45 @@ function buildResolver<TRequest>(
 export function createTenant<TRequest = HttpLikeRequest>(
   options: CreateTenantOptions<TRequest>,
 ): TenantSetup<TRequest> {
-  if (!options || !options.storage) {
-    throw new Error('[tenant-core] createTenant() needs a `storage` adapter, e.g. createMongoStorage(db)');
+  if (!options || (!options.storage && !options.adapter)) throw noAdapterError();
+  if (options.adapter && !isTenantDBAdapter(options.adapter)) {
+    throw new Error(
+      '[tenant-core] `adapter` is not a TenantDBAdapter. Did you pass a storage adapter? Use `storage:` for that, ' +
+        'or a factory like createMongoAdapter({ connection }).',
+    );
   }
 
-  const { storage } = options;
+  const adapter = options.adapter;
   const strategy: TenantStrategy = options.strategy ?? 'tenantId';
+  // Fail at STARTUP (never at query time) if the database can't run this strategy.
+  if (adapter) assertAdapterSupports(adapter, strategy);
+
+  const storage = options.storage ?? adapter!.storage;
+  const database: DatabaseAdapter | undefined =
+    options.database ??
+    (adapter
+      ? {
+          createTenantDatabase: (t) => adapter.provision(t),
+          deleteTenantDatabase: (t) => adapter.deprovision(t),
+          switchTenant: (t) => adapter.switchTo(t),
+          migrateTenant: (t, folder) => adapter.migrate(t, folder),
+          migrateAll: (folder) => adapter.migrateAll(folder),
+          seedTenant: async () => {
+            throw new Error('[tenant-core] seedTenant is not part of TenantDBAdapter. Use tenant.runAsTenant() + tenant.db().');
+          },
+        }
+      : undefined);
   const manager = new TenantManager({
     storage,
-    database: options.database,
+    database,
     auditEnabled: options.auditEnabled,
+    dataCleaners: adapter ? [(t) => adapter.deleteTenantData(t)] : [],
   });
   const resolver = buildResolver(storage, options);
 
-  const addTenant = (input: AddTenantInput): Promise<Tenant> =>
-    manager.createTenant({
+  const addTenant = async (input: AddTenantInput): Promise<Tenant> => {
+    if (adapter && input.strategy) assertAdapterSupports(adapter, input.strategy);
+    return manager.createTenant({
       name: input.name,
       slug: input.slug,
       strategy: input.strategy ?? strategy,
@@ -157,6 +226,7 @@ export function createTenant<TRequest = HttpLikeRequest>(
       organizationId: input.organizationId,
       metadata: input.metadata,
     });
+  };
 
   const getTenant = async (idOrSlug: string): Promise<Tenant | null> =>
     (await manager.getTenant(idOrSlug)) ?? (await manager.getTenantBySlug(idOrSlug));
@@ -182,5 +252,25 @@ export function createTenant<TRequest = HttpLikeRequest>(
       return manager.deleteTenant(t.id, deleteOptions);
     },
     middleware: (mwOptions) => createHttpTenantMiddleware(manager, resolver, mwOptions),
+    adapter,
+    db<T extends object = Record<string, unknown>>(collection: string): TenantCollection<T> {
+      if (!adapter) {
+        throw new Error('[tenant-core] tenant.db() needs `adapter` in createTenant(), e.g. createMongoAdapter({ connection }).');
+      }
+      return adapter.collection<T>(collection, () => TenantContextManager.currentOrThrow());
+    },
+    async migrate(idOrSlug, folder) {
+      const t = await getTenant(idOrSlug);
+      if (!t) throw new Error(`[tenant-core] Tenant "${idOrSlug}" not found`);
+      if (!database) throw new Error('[tenant-core] migrate() needs `adapter` in createTenant().');
+      await database.migrateTenant(t, folder);
+    },
+    async migrateAll(folder) {
+      if (!database) throw new Error('[tenant-core] migrateAll() needs `adapter` in createTenant().');
+      await database.migrateAll(folder);
+    },
+    async close() {
+      await adapter?.close();
+    },
   };
 }

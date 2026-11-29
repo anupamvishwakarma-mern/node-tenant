@@ -14,6 +14,13 @@ export const docsNav: NavGroup[] = [
     ],
   },
   {
+    title: "Databases",
+    items: [
+      { href: "/docs/database-support", label: "Database Support" },
+      { href: "/docs/switching-databases", label: "Switching Databases" },
+    ],
+  },
+  {
     title: "Packages",
     items: [
       { href: "/docs/tenant-core", label: "tenant-core" },

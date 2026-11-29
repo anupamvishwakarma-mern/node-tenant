@@ -8,3 +8,5 @@ export * from './slug.js';
 export * from './setup.js';
 export * from './middleware.js';
 export * from './cleanup.js';
+export * from './adapter.js';
+export * from './data.js';

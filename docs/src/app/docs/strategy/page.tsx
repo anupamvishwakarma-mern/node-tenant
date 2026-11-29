@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Which strategy should I choose? — 
 
 const rows: Array<[string, string, string]> = [
   ["tenantId", "One database. Every record has a tenantId field.", "Most apps. Small and medium SaaS."],
-  ["schema", "One schema per tenant, inside one SQL database.", "PostgreSQL apps (coming soon, not MongoDB)."],
+  ["schema", "One schema per tenant, inside one SQL database.", "PostgreSQL and SQL Server apps (not MySQL or MongoDB)."],
   ["database", "Every tenant gets its own database, like tenant_acme.", "Big customers who need full separation."],
 ];
 
@@ -35,6 +35,11 @@ export default function StrategyPage() {
       <Explain>Acme (from the quick start) was created with the strategy from <code>tenant.js</code>.</Explain>
       <p>
         For one database per tenant, see <Link href="/docs/tenant-mongoose#database-per-tenant">tenant-mongoose</Link>.
+      </p>
+
+      <p>
+        Which strategies you can use depends on your database. MySQL and MongoDB have no <code>schema</code> strategy.
+        See the <Link href="/docs/database-support">Database Support</Link> table.
       </p>
 
       <p className="!text-lg"><strong>Not sure? Use tenantId. You can change later.</strong></p>

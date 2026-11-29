@@ -1,0 +1,51 @@
+# Shared TenantDBAdapter contract suite against real databases (one job, 4 service containers).
+name: adapters
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7
+        ports: ['57017:27017']
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: tenant
+          POSTGRES_PASSWORD: tenant_test_pw
+          POSTGRES_DB: tenant_test
+        ports: ['55432:5432']
+        options: >-
+          --health-cmd "pg_isready -U tenant -d tenant_test" --health-interval 3s --health-retries 30
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: tenant_test_pw
+          MYSQL_DATABASE: tenant_test
+        ports: ['53306:3306']
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -ptenant_test_pw" --health-interval 3s --health-retries 40
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_SA_PASSWORD: 'Tenant_test_pw1!'
+          MSSQL_PID: Developer
+        ports: ['51433:1433']
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Tenant_test_pw1!' -Q 'SELECT 1' || exit 1"
+          --health-interval 5s --health-retries 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:adapters

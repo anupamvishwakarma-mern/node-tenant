@@ -1,68 +1,79 @@
 # @node-tenant/tenant-postgres
 
-A powerful PostgreSQL database adapter for the `@node-tenant` ecosystem. This package natively supports **both** Schema-per-tenant and Database-per-tenant isolation strategies, providing full connection pooling, context switching, and raw SQL migration execution capabilities.
-
-## Features
-
-- **Schema Strategy Support:** Creates PostgreSQL schemas per tenant and dynamically switches contexts using `SET search_path TO "slug"`. Extremely efficient for sharing a single connection pool.
-- **Database Strategy Support:** Creates physical standalone PostgreSQL databases for complete data isolation. Switches context using a dedicated connection pool per tenant.
-- **Native SQL Migrations:** Built-in lightweight migration runner that executes raw `.sql` files within the tenant's isolated context.
-- **Connection Switching Lifecycle:** Clean abstractions over `pg.Pool` that seamlessly hook into your HTTP middleware and `@node-tenant/tenant-core`.
-
-## Prerequisites
-
-- Node.js >= 16.x
-- PostgreSQL >= 11 (requires `CREATEDB` role for 'database' strategy, or `CREATE` for 'schema' strategy).
-- `pg` >= 8.0.0 (Peer Dependency)
-
-## Installation
+> PostgreSQL adapter for `@node-tenant/tenant`: tenantId, schema and database strategies, plus migrations.
 
 ```bash
-npm install @node-tenant/tenant-postgres pg
-npm install @node-tenant/tenant-core
+npm install @node-tenant/tenant-core @node-tenant/tenant-postgres pg
 ```
 
-## Quick Start
+## Setup
 
-```typescript
-import { Pool } from 'pg';
-import { createPostgresDatabaseAdapter } from '@node-tenant/tenant-postgres';
+```js
+// tenant.js — yahi aapka poora multi-tenant setup hai
+import { createTenant } from '@node-tenant/tenant-core';
+import { createPostgresAdapter } from '@node-tenant/tenant-postgres';
 
-// 1. Initialize pools
-const adminPool = new Pool({ connectionString: 'postgres://user:pass@localhost:5432/my_admin_db' });
-const adapter = createPostgresDatabaseAdapter({
-  adminPool,
-  // Required if using 'database' strategy
-  getTenantPool: (slug) => new Pool({ connectionString: `postgres://user:pass@localhost:5432/tenant_${slug}` }),
+export const tenant = createTenant({
+  strategy: 'tenantId',
+  resolver: 'subdomain',
+  adapter: createPostgresAdapter({ connection: process.env.DATABASE_URL ?? 'postgres://localhost:5432/myapp' }),
+});
+```
+
+**Yahan kya hua?** Only the import line and the adapter line are specific to PostgreSQL. The rest of your app uses `tenant.db('users')` and never changes. See [Switching Databases](../../README.md#database-support).
+
+## What PostgreSQL supports
+
+```js
+import { createPostgresAdapter } from '@node-tenant/tenant-postgres';
+
+const adapter = createPostgresAdapter({ connection: 'postgres://user:pass@localhost:5432/myapp' });
+console.log(adapter.displayName, adapter.capabilities);
+await adapter.close();
+// Output: PostgreSQL { tenantId: true, schema: true, database: true, migrations: true }
+```
+
+**Yahan kya hua?** PostgreSQL supports all three strategies. Schema tenants get their own schema (`tenant_acme`); database tenants get their own database.
+
+## Migrations
+
+Put `.sql` files in a folder. They run in name order, once per tenant (tracked in `_tenant_migrations`).
+
+```js
+import { createTenant } from '@node-tenant/tenant-core';
+import { createPostgresAdapter } from '@node-tenant/tenant-postgres';
+
+const tenant = createTenant({
+  strategy: 'schema', // har tenant ka apna schema: tenant_acme, tenant_globex, ...
+  resolver: 'subdomain',
+  adapter: createPostgresAdapter({
+    connection: 'postgres://user:pass@localhost:5432/myapp',
+    migrationsFolder: './migrations',
+  }),
 });
 
-// 2. Provision and Migrate a Tenant
-const tenant = { id: 1, slug: 'test_tenant', strategy: 'schema' }; // or 'database'
-
-async function run() {
-  // Creates the schema or database
-  await adapter.createTenantDatabase(tenant);
-  
-  // Reads and runs .sql files in the folder against the tenant schema/db
-  await adapter.migrateTenant(tenant, './migrations');
-  
-  // 3. Query the Tenant
-  const client = await adapter.switchTenant(tenant);
-  try {
-    await client.query("INSERT INTO users (name) VALUES ('Alice')");
-    const res = await client.query("SELECT * FROM users");
-    console.log("Tenant Users:", res.rows);
-  } finally {
-    // ALWAYS release the client
-    client.release();
-  }
-}
-run();
+const globex = await tenant.ensureTenant({ name: 'Globex Inc', slug: 'globex' });
+await tenant.migrate('globex'); // dobara chalane par sirf nayi files chalengi
+console.log('migrated', globex.slug, globex.strategy);
+await tenant.close();
+// Output: migrated globex schema
 ```
 
-## Documentation
+**Yahan kya hua?** Globex got its own schema, and the migration created its tables inside it.
 
-For full setup guides, lifecycle documentation, best practices, and production deployment checklists, please see the [Official Node Tenant Documentation](https://your-docs-site.com/docs/tenant-postgres).
+
+## Options
+
+| Option | Default | Meaning |
+|---|---|---|
+| `connection` | — | Connection string. Required. |
+| `dbPrefix` | `'tenant_'` | Prefix for per-tenant schemas / databases: `tenant_acme`. |
+| `migrationsFolder` | — | Folder with `.sql` migration files. |
+
+## Advanced: manual wiring
+
+The older `createPostgresDatabaseAdapter` still works. Every method validates the tenant slug (`^[a-z0-9_]+$`) before any SQL.
 
 ## License
+
 MIT

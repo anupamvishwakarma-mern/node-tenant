@@ -1,7 +1,7 @@
 {
   "name": "@node-tenant/tenant-postgres",
   "version": "0.1.0",
-  "description": "PostgreSQL database adapter for @node-tenant/tenant (schema & database strategies)",
+  "description": "PostgreSQL adapter for @node-tenant/tenant: createPostgresAdapter() — tenantId, schema and database strategies + migrations",
   "author": "Anupam Vishwakarma",
   "license": "MIT",
   "type": "module",
@@ -21,10 +21,12 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@node-tenant/tenant-core": "^0.1.2"
+    "@node-tenant/tenant-core": "workspace:^"
   },
   "peerDependencies": {
     "pg": ">=8.0.0"
@@ -34,7 +36,8 @@
     "pg": "^8.11.0",
     "rimraf": "^5.0.5",
     "tsup": "^8.0.0",
-    "typescript": "^5.4.0"
+    "typescript": "^5.4.0",
+    "vitest": "^1.4.0"
   },
   "keywords": [
     "multi-tenant",

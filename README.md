@@ -198,10 +198,40 @@ curl http://localhost:3000/users
 | Strategy | What it means | When to use |
 |---|---|---|
 | **`tenantId`** | One database. Every record has a `tenantId` field. | Most apps. Small and medium SaaS. |
-| `schema` | One schema per tenant, inside one SQL database. | PostgreSQL apps (coming soon, not MongoDB). |
+| `schema` | One schema per tenant, inside one SQL database. | PostgreSQL and SQL Server apps (not MySQL or MongoDB). |
 | `database` | Every tenant gets its own database (`tenant_acme`). | Big customers who need full separation. |
 
+Which strategies you can use depends on your database — see [Database support](#database-support).
+
 **Not sure? Use `tenantId`. You can change later.**
+
+---
+
+## Database support
+
+node-tenant works with MongoDB, PostgreSQL, MySQL and SQL Server. Each database has an **adapter** — one line in `tenant.js`.
+
+| Database | tenantId | schema | database | Migrations | Install |
+|---|---|---|---|---|---|
+| MongoDB | ✅ | — | ✅ | external tool | `npm install @node-tenant/tenant-core @node-tenant/tenant-mongodb mongodb` |
+| PostgreSQL | ✅ | ✅ | ✅ | ✅ | `npm install @node-tenant/tenant-core @node-tenant/tenant-postgres pg` |
+| MySQL | ✅ | — (schema = database) | ✅ | ✅ | `npm install @node-tenant/tenant-core @node-tenant/tenant-mysql mysql2` |
+| SQL Server | ✅ | ✅ | ✅ | ✅ | `npm install @node-tenant/tenant-core @node-tenant/tenant-sqlserver mssql` |
+
+```js
+// tenant.js — yahi aapka poora multi-tenant setup hai
+import { createTenant } from '@node-tenant/tenant-core';
+import { createMongoAdapter } from '@node-tenant/tenant-mongodb';
+
+export const tenant = createTenant({
+  strategy: 'tenantId',
+  resolver: 'subdomain',
+  adapter: createMongoAdapter({ connection: process.env.DATABASE_URL ?? 'mongodb://localhost:27017/myapp' }),
+});
+```
+
+**Yahan kya hua?** This `tenant.js` uses MongoDB. For PostgreSQL, change only the import line and the adapter line.
+Use `tenant.db('users')` for your data, and the rest of your app stays the same. See [`examples/express-any-database`](examples/express-any-database).
 
 ---
 
@@ -214,7 +244,7 @@ Every example there is tested and shows its expected output.
 
 ## Packages
 
-These 5 packages are stable and actively developed:
+These packages are actively developed:
 
 | Package | What it does |
 |---|---|
@@ -222,7 +252,10 @@ These 5 packages are stable and actively developed:
 | [`@node-tenant/tenant-mongoose`](packages/tenant-mongoose) | Mongoose: `tenantIdPlugin` (shared DB) and `useTenantModel` (DB per tenant) |
 | [`@node-tenant/tenant-storage-mongodb`](packages/tenant-storage-mongodb) | Saves the list of tenants in MongoDB: `mongooseStorage()` |
 | [`@node-tenant/tenant-express`](packages/tenant-express) | Extra Express helpers: `tenantMiddleware()`, `getCurrentTenant()` |
-| [`@node-tenant/tenant-mongodb`](packages/tenant-mongodb) | Native MongoDB driver: one database per tenant |
+| [`@node-tenant/tenant-mongodb`](packages/tenant-mongodb) | MongoDB adapter: `createMongoAdapter()` |
+| [`@node-tenant/tenant-postgres`](packages/tenant-postgres) | PostgreSQL adapter: `createPostgresAdapter()` (new, not released yet) |
+| [`@node-tenant/tenant-mysql`](packages/tenant-mysql) | MySQL adapter: `createMysqlAdapter()` (new, not released yet) |
+| [`@node-tenant/tenant-sqlserver`](packages/tenant-sqlserver) | SQL Server adapter: `createSqlServerAdapter()` (new, not released yet) |
 
 ---
 
@@ -242,7 +275,6 @@ These packages are being built. They are **not ready yet**. Please don't use the
 |---|---|
 | `@node-tenant/tenant-prisma` | Filters your Prisma queries by tenant, automatically. Preview: [README](packages/tenant-prisma) · [example](examples/express-prisma-postgres) |
 | `@node-tenant/tenant-storage-prisma` | Saves the list of tenants in your SQL database, using Prisma. |
-| `@node-tenant/tenant-postgres` | Gives each tenant its own PostgreSQL schema or database. |
 | `@node-tenant/tenant-nestjs` | Adds tenants to NestJS apps with a module and a decorator. |
 | `@node-tenant/tenant-next` | Finds the tenant in Next.js middleware and pages. |
 | `@node-tenant/tenant-cli` | Creates, lists and deletes tenants from your terminal. |

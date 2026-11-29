@@ -1,5 +1,5 @@
 import type { Pool } from 'mysql2/promise';
-import type { DatabaseAdapter, Tenant } from '@node-tenant/tenant-core';
+import { assertValidTenantSlug, type DatabaseAdapter, type Tenant } from '@node-tenant/tenant-core';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -9,6 +9,8 @@ export interface MySQLDatabaseAdapterOptions {
 }
 
 /**
+ * ADVANCED / manual wiring. Most apps should use `createMysqlAdapter({ connection })`.
+ *
  * MySQL / MariaDB DatabaseAdapter.
  *
  * Supports tenantId and database strategies.
@@ -20,14 +22,17 @@ export function createMySQLDatabaseAdapter(options: MySQLDatabaseAdapterOptions)
 
   return {
     async createTenantDatabase(tenant: Tenant): Promise<void> {
+      assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
       await adminPool.execute(`CREATE DATABASE IF NOT EXISTS \`tenant_${tenant.slug}\``);
     },
 
     async deleteTenantDatabase(tenant: Tenant): Promise<void> {
+      assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
       await adminPool.execute(`DROP DATABASE IF EXISTS \`tenant_${tenant.slug}\``);
     },
 
     async switchTenant(tenant: Tenant) {
+      assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
       const pool = getTenantPool?.(tenant.slug) ?? adminPool;
       const conn = await pool.getConnection();
       await conn.execute(`USE \`tenant_${tenant.slug}\``);
@@ -35,6 +40,7 @@ export function createMySQLDatabaseAdapter(options: MySQLDatabaseAdapterOptions)
     },
 
     async migrateTenant(tenant: Tenant, migrationPath?: string): Promise<void> {
+      assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
       if (!migrationPath) throw new Error('migrationPath required');
       const pool = getTenantPool?.(tenant.slug) ?? adminPool;
       const conn = await pool.getConnection();
@@ -57,6 +63,7 @@ export function createMySQLDatabaseAdapter(options: MySQLDatabaseAdapterOptions)
     },
 
     async seedTenant(tenant: Tenant, seedFn?: (conn: unknown) => Promise<void>): Promise<void> {
+      assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
       if (!seedFn) throw new Error('seedFn required');
       const pool = getTenantPool?.(tenant.slug) ?? adminPool;
       const conn = await pool.getConnection();
@@ -69,3 +76,5 @@ export function createMySQLDatabaseAdapter(options: MySQLDatabaseAdapterOptions)
     },
   };
 }
+
+export { createMysqlAdapter, createMysqlDialect, type MysqlAdapterOptions } from './adapter.js';

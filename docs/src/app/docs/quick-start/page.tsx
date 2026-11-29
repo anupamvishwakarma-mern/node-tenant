@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Explain } from "@/components/Explain";
@@ -65,6 +66,15 @@ export default function QuickStartPage() {
         <li><code>tenantIdPlugin</code> saved Acme&apos;s id on Rahul and filtered every <code>User.find()</code>.</li>
         <li>Globex asked for users and got <code>[]</code>. It can never see Acme&apos;s data.</li>
       </ul>
+
+      <div className="not-prose mt-8 rounded-lg border border-[#087ea4]/40 bg-[#e6f6fc] p-4 text-sm text-gray-800">
+        <strong>Using PostgreSQL, MySQL or SQL Server?</strong> Same steps. Use <code>tenant.db()</code> instead of a
+        Mongoose model, and change only <code>tenant.js</code>. See{" "}
+        <Link href="/docs/switching-databases" className="font-semibold text-[#087ea4] hover:underline">
+          Switching Databases
+        </Link>
+        .
+      </div>
     </>
   );
 }

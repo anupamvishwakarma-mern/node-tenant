@@ -56,3 +56,4 @@ export function createMongoDBDatabaseAdapter(
     },
   };
 }
+export { createMongoAdapter, type MongoAdapterOptions } from './adapter.js';

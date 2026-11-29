@@ -64,7 +64,7 @@ const sre = /@snippet (js|ts)(?: ([\w-]+))? \*\/\s*export const (\w+) = `([^`]*)
 let s;
 while ((s = sre.exec(snippetsTs))) {
   // prisma-run snippets are verified by RUNNING them (packages/tenant-prisma docs-snippets test), not here.
-  if (s[2] === 'prisma-run') continue;
+  if (s[2] === 'prisma-run' || s[2] === 'adapter-run') continue;
   blocks.push({ src: `${SNIPPETS_TS}#${s[3]}`, lang: s[1], code: s[4] });
 }
 

@@ -1,0 +1,26 @@
+{
+  "name": "example-express-any-database",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Same app on MongoDB or PostgreSQL — only tenant.js changes",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@node-tenant/tenant-core": "workspace:^",
+    "@node-tenant/tenant-mongodb": "workspace:^",
+    "@node-tenant/tenant-mysql": "workspace:^",
+    "@node-tenant/tenant-postgres": "workspace:^",
+    "@node-tenant/tenant-sqlserver": "workspace:^",
+    "express": "^5.1.0",
+    "mongodb": "^6.5.0",
+    "mssql": "^10.0.0",
+    "mysql2": "^3.9.0",
+    "pg": "^8.11.0"
+  },
+  "devDependencies": {
+    "vitest": "^1.4.0"
+  }
+}
