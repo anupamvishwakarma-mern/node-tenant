@@ -1,6 +1,6 @@
 {
   "name": "@node-tenant/tenant-sqlserver",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "SQL Server adapter for @node-tenant/tenant: createSqlServerAdapter() — tenantId, schema and database strategies + migrations",
   "license": "MIT",
   "type": "module",

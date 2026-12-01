@@ -1,6 +1,6 @@
 {
   "name": "@node-tenant/tenant-mongoose",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "description": "Mongoose multi-tenancy for @node-tenant/tenant: tenantId plugin (shared database) and database-per-tenant connections",
   "license": "MIT",
   "type": "module",

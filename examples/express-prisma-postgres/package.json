@@ -1,6 +1,6 @@
 {
   "name": "example-express-prisma-postgres",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "description": "Preview: Express + Prisma + PostgreSQL + tenantId strategy (tenant-prisma is coming soon)",
   "type": "module",

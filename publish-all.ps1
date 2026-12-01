@@ -1,7 +1,8 @@
 #!/usr/bin/env pwsh
 # publish-all.ps1
 # Run from the project root: .\publish-all.ps1
-# Make sure you are logged in first: npm login
+# Before: npm login, then `pnpm changeset version`, `pnpm install`, `pnpm build`.
+# With 2FA on npm, the script asks for a fresh authenticator code before each package.
 
 $ErrorActionPreference = "Continue"
 $Root = $PSScriptRoot
@@ -35,10 +36,29 @@ foreach ($pkg in $packages) {
         continue
     }
 
-    Write-Host "Publishing $pkg ..." -ForegroundColor Cyan
+    # Skip a version that is already on npm (npm never allows re-publishing it).
+    $manifest = Get-Content (Join-Path $pkgPath "package.json") -Raw | ConvertFrom-Json
+    $name = $manifest.name
+    $version = $manifest.version
+    $existing = npm view "$name@$version" version 2>$null
+    if ($existing -eq $version) {
+        Write-Host "Skipping $name@$version -- this version is already on npm." -ForegroundColor Yellow
+        Write-Host "   Run 'pnpm changeset version' first to bump the versions.`n" -ForegroundColor Yellow
+        $failed += "$pkg (version $version already published)"
+        continue
+    }
+
+    Write-Host "Publishing $name@$version ..." -ForegroundColor Cyan
+
+    # npm accounts with 2FA need a fresh one-time password (6 digits, ~30 s) for EACH publish.
+    $otp = Read-Host "   Enter the 6-digit code from your authenticator app (Enter = no 2FA)"
 
     Push-Location $pkgPath
-    $result = pnpm publish --access public --no-git-checks 2>&1
+    if ($otp) {
+        $result = pnpm publish --access public --no-git-checks --otp $otp 2>&1
+    } else {
+        $result = pnpm publish --access public --no-git-checks 2>&1
+    }
     $exitCode = $LASTEXITCODE
     Pop-Location
 
@@ -63,3 +83,11 @@ if ($failed.Count -gt 0) {
 }
 
 Write-Host "`nDone!`n" -ForegroundColor Magenta
+
+
+
+
+
+# npm login
+# cd /packages/tenant-core
+# npm publish --access public

@@ -1,6 +1,6 @@
 {
   "name": "example-express-any-database",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "description": "Same app on MongoDB or PostgreSQL — only tenant.js changes",
   "type": "module",

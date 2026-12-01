@@ -1,6 +1,6 @@
 {
   "name": "@node-tenant/tenant-typeorm",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "TypeORM ORM multi-tenant query adapter for @node-tenant/tenant",
   "license": "MIT",
   "type": "module",
@@ -23,7 +23,7 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@node-tenant/tenant-core": "^0.1.2"
+    "@node-tenant/tenant-core": "^0.2.0"
   },
   "peerDependencies": {
     "typeorm": ">=0.3.0"

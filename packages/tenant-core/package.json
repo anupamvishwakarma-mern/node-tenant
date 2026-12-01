@@ -1,6 +1,6 @@
 {
   "name": "@node-tenant/tenant-core",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Core multi-tenant engine â€” context, lifecycle, events, permissions, plugins",
   "author": "Anupam Vishwakarma",
   "license": "MIT",

@@ -2,7 +2,13 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "dist",
-    "rootDir": "src"
+    "rootDir": "src",
+    // sql.ts / testing.ts import the main entry by package name (kept external at runtime).
+    // Resolve it to source for type-checking so the DTS build doesn't depend on a
+    // previously built dist/index.d.ts (tsup's `clean` removes it on fresh CI runs).
+    "paths": {
+      "@node-tenant/tenant-core": ["./src/index.ts"]
+    }
   },
   "include": ["src"]
 }
