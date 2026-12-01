@@ -1,7 +1,7 @@
 #!/usr/bin/env pwsh
 # publish-all.ps1
 # Run from the project root: .\publish-all.ps1
-# Before: npm login, then `pnpm changeset version`, `pnpm install`, `pnpm build`.
+# Before: npm login, then `pnpm changeset version`, `pnpm install`, `pnpm build`
 # With 2FA on npm, the script asks for a fresh authenticator code before each package.
 
 $ErrorActionPreference = "Continue"
@@ -84,10 +84,3 @@ if ($failed.Count -gt 0) {
 
 Write-Host "`nDone!`n" -ForegroundColor Magenta
 
-
-
-
-
-# npm login
-# cd /packages/tenant-core
-# npm publish --access public
