@@ -61,3 +61,7 @@ npm deprecate "@node-tenant/tenant-postgres@<=0.1.0" "Experimental scaffold - no
 
 `npm deprecate` shows a warning on install and can be undone (`npm deprecate <pkg>@<range> ""`).
 For future pre-releases, publish with a tag so `latest` is untouched: `pnpm publish --tag experimental`.
+
+# npm login
+# cd /packages/tenant-core
+# npm publish --access public
