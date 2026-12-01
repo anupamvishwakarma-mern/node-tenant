@@ -527,3 +527,112 @@ curl -X POST http://acme.localhost:3000/users -H "content-type: application/json
 
 curl http://acme.localhost:3000/users
 # Output: [{"name":"Rahul","email":"rahul@acme.com"}]`;
+
+// ── SQL adapter package pages (tenant-postgres / tenant-mysql / tenant-sqlserver) ──
+// Not tagged @snippet: they need a live database (and pg / mysql2 / mssql), so they are
+// kept close to the verified adapter-run snippets above instead.
+
+export const setupPostgres = `// tenant.js — yahi aapka poora multi-tenant setup hai
+import { createTenant } from '@node-tenant/tenant-core';
+import { createPostgresAdapter } from '@node-tenant/tenant-postgres';
+
+export const tenant = createTenant({
+  strategy: 'tenantId', // ya 'schema' ya 'database'
+  resolver: 'subdomain',
+  adapter: createPostgresAdapter({
+    connection: process.env.DATABASE_URL ?? 'postgres://localhost:5432/myapp',
+    migrationsFolder: './migrations',
+  }),
+});`;
+
+export const setupMysql = `// tenant.js — yahi aapka poora multi-tenant setup hai
+import { createTenant } from '@node-tenant/tenant-core';
+import { createMysqlAdapter } from '@node-tenant/tenant-mysql';
+
+export const tenant = createTenant({
+  strategy: 'tenantId', // ya 'database' (MySQL me 'schema' nahi hai)
+  resolver: 'subdomain',
+  adapter: createMysqlAdapter({
+    connection: process.env.DATABASE_URL ?? 'mysql://localhost:3306/myapp',
+    migrationsFolder: './migrations',
+  }),
+});`;
+
+export const setupSqlServer = `// tenant.js — yahi aapka poora multi-tenant setup hai
+import { createTenant } from '@node-tenant/tenant-core';
+import { createSqlServerAdapter } from '@node-tenant/tenant-sqlserver';
+
+export const tenant = createTenant({
+  strategy: 'tenantId', // ya 'schema' ya 'database'
+  resolver: 'subdomain',
+  adapter: createSqlServerAdapter({
+    connection: process.env.DATABASE_URL ?? 'mssql://localhost:1433/myapp?encrypt=false',
+    migrationsFolder: './migrations',
+  }),
+});`;
+
+export const migrateMysqlDatabase = `import { createTenant } from '@node-tenant/tenant-core';
+import { createMysqlAdapter } from '@node-tenant/tenant-mysql';
+
+const tenant = createTenant({
+  strategy: 'database', // har tenant ka apna database: tenant_acme, tenant_globex, ...
+  resolver: 'subdomain',
+  adapter: createMysqlAdapter({
+    connection: 'mysql://user:pass@localhost:3306/myapp',
+    migrationsFolder: './migrations',
+  }),
+});
+
+await tenant.ensureTenant({ name: 'Globex Inc', slug: 'globex' }); // CREATE DATABASE tenant_globex
+await tenant.migrate('globex'); // migrations/*.sql, sirf naye files
+await tenant.migrateAll(); // har tenant ke liye
+await tenant.close();`;
+
+export const migrateSqlServerSchema = `import { createTenant } from '@node-tenant/tenant-core';
+import { createSqlServerAdapter } from '@node-tenant/tenant-sqlserver';
+
+const tenant = createTenant({
+  strategy: 'schema', // har tenant ka apna schema: [tenant_acme], [tenant_globex], ...
+  resolver: 'subdomain',
+  adapter: createSqlServerAdapter({
+    connection: 'mssql://user:pass@localhost:1433/myapp?encrypt=false',
+    migrationsFolder: './migrations',
+  }),
+});
+
+await tenant.ensureTenant({ name: 'Globex Inc', slug: 'globex' }); // CREATE SCHEMA [tenant_globex]
+await tenant.migrate('globex'); // CREATE TABLE invoices ... lands in [tenant_globex]
+await tenant.close();`;
+
+export const rawPostgres = `import { createTenant } from '@node-tenant/tenant-core';
+import { createPostgresAdapter } from '@node-tenant/tenant-postgres';
+
+const adapter = createPostgresAdapter({ connection: 'postgres://user:pass@localhost:5432/myapp' });
+const tenant = createTenant({ strategy: 'schema', resolver: 'subdomain', adapter });
+
+const acme = await tenant.ensureTenant({ name: 'Acme Corp', slug: 'acme' });
+const pool = await adapter.switchTo(acme); // pg Pool, search_path = tenant_acme
+const { rows } = await pool.query('SELECT * FROM invoices WHERE amount > $1', [100]);`;
+
+export const rawMysql = `import { createTenant } from '@node-tenant/tenant-core';
+import { createMysqlAdapter } from '@node-tenant/tenant-mysql';
+
+const adapter = createMysqlAdapter({ connection: 'mysql://user:pass@localhost:3306/myapp' });
+const tenant = createTenant({ strategy: 'database', resolver: 'subdomain', adapter });
+
+const acme = await tenant.ensureTenant({ name: 'Acme Corp', slug: 'acme' });
+const pool = await adapter.switchTo(acme); // mysql2/promise Pool on database tenant_acme
+const [rows] = await pool.query('SELECT * FROM invoices WHERE amount > ?', [100]);`;
+
+export const rawSqlServer = `import { createTenant } from '@node-tenant/tenant-core';
+import { createSqlServerAdapter } from '@node-tenant/tenant-sqlserver';
+
+const adapter = createSqlServerAdapter({ connection: 'mssql://user:pass@localhost:1433/myapp?encrypt=false' });
+const tenant = createTenant({ strategy: 'schema', resolver: 'subdomain', adapter });
+
+const acme = await tenant.ensureTenant({ name: 'Acme Corp', slug: 'acme' });
+const pool = await adapter.switchTo(acme); // mssql ConnectionPool on the main database
+const result = await pool.request()
+  .input('min', 100)
+  .query('SELECT * FROM [tenant_acme].[invoices] WHERE amount > @min'); // schema naam khud likho
+console.log(result.recordset);`;

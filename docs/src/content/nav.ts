@@ -28,6 +28,9 @@ export const docsNav: NavGroup[] = [
       { href: "/docs/tenant-mongoose", label: "tenant-mongoose" },
       { href: "/docs/tenant-mongodb", label: "tenant-mongodb" },
       { href: "/docs/tenant-storage-mongodb", label: "tenant-storage-mongodb" },
+      { href: "/docs/tenant-postgres", label: "tenant-postgres" },
+      { href: "/docs/tenant-mysql", label: "tenant-mysql" },
+      { href: "/docs/tenant-sqlserver", label: "tenant-sqlserver" },
     ],
   },
   {
