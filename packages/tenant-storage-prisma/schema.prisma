@@ -40,7 +40,6 @@ model Tenant {
   targetRelationships  TenantRelationship[] @relation("TargetTenant")
   ownedShares          ResourceShare[]      @relation("OwnerTenant")
   receivedShares       ResourceShare[]      @relation("TargetTenant")
-  auditLogs            AuditLog[]
 
   @@map("tenants")
 }
@@ -60,8 +59,8 @@ model TenantRelationship {
   id             String   @id @default(cuid())
   sourceTenantId String
   targetTenantId String
-  sourceTenant   Tenant   @relation("SourceTenant", fields: [sourceTenantId], references: [id])
-  targetTenant   Tenant   @relation("TargetTenant", fields: [targetTenantId], references: [id])
+  sourceTenant   Tenant   @relation("SourceTenant", fields: [sourceTenantId], references: [id], onDelete: Cascade)
+  targetTenant   Tenant   @relation("TargetTenant", fields: [targetTenantId], references: [id], onDelete: Cascade)
   type           String
   metadata       Json?
   createdAt      DateTime @default(now())
@@ -76,8 +75,8 @@ model ResourceShare {
   resourceId     String
   ownerTenantId  String
   targetTenantId String
-  ownerTenant    Tenant   @relation("OwnerTenant", fields: [ownerTenantId], references: [id])
-  targetTenant   Tenant   @relation("TargetTenant", fields: [targetTenantId], references: [id])
+  ownerTenant    Tenant   @relation("OwnerTenant", fields: [ownerTenantId], references: [id], onDelete: Cascade)
+  targetTenant   Tenant   @relation("TargetTenant", fields: [targetTenantId], references: [id], onDelete: Cascade)
   permission     String   @default("read")
   expiresAt      DateTime?
   metadata       Json?
@@ -87,10 +86,10 @@ model ResourceShare {
   @@map("resource_shares")
 }
 
+// Audit history: kept when its tenant is deleted, so tenantId is a plain column (no foreign key).
 model AuditLog {
   id           String   @id @default(cuid())
   tenantId     String
-  tenant       Tenant   @relation(fields: [tenantId], references: [id])
   action       String
   actorId      String?
   resourceType String?

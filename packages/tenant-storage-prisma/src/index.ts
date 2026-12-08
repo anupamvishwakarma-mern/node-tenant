@@ -24,6 +24,16 @@ function toTenant(raw: any): Tenant {
   };
 }
 
+/** A unique-constraint error (Prisma P2002) becomes a clear message; anything else is rethrown as is. */
+function rethrowUnique(message: string) {
+  return (err: unknown): never => {
+    if ((err as { code?: string } | null)?.code === 'P2002') {
+      throw new Error(`[tenant-storage-prisma] ${message}`, { cause: err });
+    }
+    throw err;
+  };
+}
+
 function toOrg(raw: any): Organization {
   return {
     id: raw.id,
@@ -46,17 +56,19 @@ export function createPrismaStorage(prisma: PrismaClient): StorageAdapter {
   return {
     // ── Tenants ──────────────────────────────────────────────────────────────
     async createTenant(data) {
-      const raw = await (prisma as any).tenant.create({
-        data: {
-          name: data.name,
-          slug: data.slug,
-          organizationId: data.organizationId,
-          strategy: data.strategy,
-          status: data.status,
-          config: data.config ?? {},
-          metadata: data.metadata ?? undefined,
-        },
-      });
+      const raw = await (prisma as any).tenant
+        .create({
+          data: {
+            name: data.name,
+            slug: data.slug,
+            organizationId: data.organizationId,
+            strategy: data.strategy,
+            status: data.status,
+            config: data.config ?? {},
+            metadata: data.metadata ?? undefined,
+          },
+        })
+        .catch(rethrowUnique(`Tenant slug "${data.slug}" already exists`));
       return toTenant(raw);
     },
 
@@ -111,7 +123,9 @@ export function createPrismaStorage(prisma: PrismaClient): StorageAdapter {
 
     // ── Domains ───────────────────────────────────────────────────────────────
     async createDomain(data) {
-      return (prisma as any).tenantDomain.create({ data }) as Promise<TenantDomain>;
+      return (prisma as any).tenantDomain
+        .create({ data })
+        .catch(rethrowUnique(`Domain "${data.domain}" already exists`)) as Promise<TenantDomain>;
     },
 
     async getDomainByHost(host) {

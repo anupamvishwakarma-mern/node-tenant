@@ -23,10 +23,12 @@
     "build": "tsup",
     "dev": "tsup --watch",
     "test": "vitest run",
-    "clean": "rimraf dist"
+    "clean": "rimraf dist",
+    "pretest": "prisma generate --schema test/schema.prisma",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@node-tenant/tenant-core": "^0.2.0"
+    "@node-tenant/tenant-core": "workspace:^"
   },
   "peerDependencies": {
     "@prisma/client": ">=5.0.0"

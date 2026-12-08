@@ -24,5 +24,6 @@ curl http://globex.localhost:3000/users   # → 401 (globex not created) — cre
 ```
 
 **Verification status:** every import in these files is checked to exist (`packages/tenant-prisma` test `example-imports`).
-The tenant-prisma scoping is tested on a real Prisma client (SQLite). Running this example end-to-end on PostgreSQL is
-**pending** a test database.
+The tenant-prisma scoping is tested on a real Prisma client (SQLite and PostgreSQL 16). This example was run end-to-end on
+PostgreSQL 16: every `curl` answer above is the real response, and `tenant.deleteTenant('acme', { deleteData: true })`
+removed Acme's users and the tenant while keeping Globex and the audit logs.

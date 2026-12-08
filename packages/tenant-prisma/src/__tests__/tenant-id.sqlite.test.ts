@@ -22,6 +22,8 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  await base.badge.deleteMany();
+  await base.comment.deleteMany();
   await base.post.deleteMany();
   await base.user.deleteMany();
   await base.country.deleteMany();
@@ -31,6 +33,9 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
+  // leave the shared test.db as other files expect it (no rows pointing to users)
+  await base.badge.deleteMany();
+  await base.comment.deleteMany();
   await base.$disconnect();
 });
 
@@ -192,5 +197,82 @@ describe('deleteTenant({ deleteData: true })', () => {
     expect(await base.country.count()).toBe(1); // global table untouched
     expect(await base.auditLog.count({ where: { tenantId: 'B' } })).toBe(1); // control table untouched
     void scoped;
+  });
+
+});
+
+// Prisma 7's runtime data model drops `relationFromFields`, so the FK direction is unknown.
+// `prisma7Like()` is the same client with that metadata removed. Every case runs both ways.
+function prisma7Like(): PrismaClient {
+  const real = (base as any)._runtimeDataModel;
+  const trimmed = {
+    ...real,
+    models: Object.fromEntries(
+      Object.entries(real.models as Record<string, { fields: any[] }>).map(([name, m]) => [
+        name,
+        { ...m, fields: m.fields.map(({ relationFromFields: _f, relationToFields: _t, ...f }) => f) },
+      ]),
+    ),
+  };
+  return new Proxy(base, {
+    get(target, prop) {
+      if (prop === '_runtimeDataModel') return trimmed;
+      const value = Reflect.get(target, prop, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+}
+
+const tenantB = { id: 'B', slug: 'b', name: 'B', strategy: 'tenantId' as const, status: 'active' as const, config: {} };
+
+describe.each([
+  { mode: 'with foreign-key info (Prisma 5/6)', client: () => base },
+  { mode: 'without foreign-key info (Prisma 7)', client: prisma7Like },
+])('deleteData $mode', ({ client }) => {
+  const cleanerFor = () => {
+    createTenantIdClient(client()); // registers a data cleaner
+    return getTenantDataCleaners().at(-1)!;
+  };
+
+  it('deletes user + post (child first)', async () => {
+    const deleted = await as('B', async () => cleanerFor()(tenantB));
+    expect(deleted).toBe(2);
+    expect(await names('B')).toEqual([]);
+    expect(await names('A')).toEqual(['Rahul']);
+  });
+
+  it('deletes 3 levels (comment → post → user) and a self-relation (manager)', async () => {
+    const boss = await base.user.create({ data: { tenantId: 'B', name: 'Boss' } });
+    await base.user.update({ where: { id: bUser.id }, data: { managerId: boss.id } });
+    await base.comment.create({ data: { tenantId: 'B', text: 'c1', postId: bPost.id } });
+    await base.comment.create({ data: { tenantId: 'B', text: 'c2', postId: bPost.id } });
+    // tenant A has the same shape — it must stay
+    const aUser = await base.user.findFirstOrThrow({ where: { tenantId: 'A' } });
+    const aPost = await base.post.create({ data: { tenantId: 'A', title: 'A post', authorId: aUser.id } });
+    await base.comment.create({ data: { tenantId: 'A', text: 'a1', postId: aPost.id } });
+
+    const deleted = await as('B', async () => cleanerFor()(tenantB));
+    expect(deleted).toBe(5); // 2 users + 1 post + 2 comments
+    expect(await base.user.count({ where: { tenantId: 'B' } })).toBe(0);
+    expect(await base.post.count({ where: { tenantId: 'B' } })).toBe(0);
+    expect(await base.comment.count({ where: { tenantId: 'B' } })).toBe(0);
+    expect(await base.user.count({ where: { tenantId: 'A' } })).toBe(1);
+    expect(await base.post.count({ where: { tenantId: 'A' } })).toBe(1);
+    expect(await base.comment.count({ where: { tenantId: 'A' } })).toBe(1);
+  });
+
+  it('returns 0 when the tenant has no rows', async () => {
+    const empty = { ...tenantB, id: 'EMPTY', slug: 'empty' };
+    const deleted = await as('EMPTY', async () => cleanerFor()(empty));
+    expect(deleted).toBe(0);
+    expect(await base.user.count()).toBe(2);
+  });
+
+  it('throws the foreign-key error (no endless loop) when a global table still points to a tenant row', async () => {
+    await base.badge.create({ data: { label: 'gold', userId: bUser.id } });
+    const err = await as('B', async () => cleanerFor()(tenantB)).then(() => null, (e: any) => e);
+    expect(err?.code).toBe('P2003');
+    expect(await base.user.count({ where: { tenantId: 'B' } })).toBe(1); // Priya stays: the badge points to her
+    expect(await names('A')).toEqual(['Rahul']);
   });
 });

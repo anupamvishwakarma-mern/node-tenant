@@ -21,6 +21,8 @@ const targets = [
   '@node-tenant/tenant-postgres',
   '@node-tenant/tenant-mysql',
   '@node-tenant/tenant-sqlserver',
+  '@node-tenant/tenant-prisma',
+  '@node-tenant/tenant-storage-prisma',
   'example-express-any-database',
 ];
 

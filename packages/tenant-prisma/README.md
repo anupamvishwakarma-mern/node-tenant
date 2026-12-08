@@ -182,7 +182,26 @@ app.get('/users', async (req, res) => {
 
 **Yahan kya hua?** Each tenant gets its own client and connections. Without `getClient`, it throws.
 
-The schema and database strategies are not yet tested on PostgreSQL.
+**Prisma 7:** `datasourceUrl` is gone; a client gets a driver adapter. For the schema strategy, also set `search_path` on the connection. Without it, Prisma's own queries use the tenant's schema, but raw SQL (`$queryRaw`) runs in `public`.
+
+```js
+import { PrismaClient } from './generated/prisma/client.js';
+import { PrismaPg } from '@prisma/adapter-pg';
+
+const options = {
+  getClient: (key) =>
+    new PrismaClient({
+      adapter: new PrismaPg(
+        { connectionString: process.env.DATABASE_URL, options: `-c search_path=${key}` }, // raw SQL → tenant schema
+        { schema: key },                                                                // Prisma queries → tenant schema
+      ),
+    }),
+};
+```
+
+**Yahan kya hua?** Both settings point to the tenant's schema, so every query stays inside it.
+
+Tested on PostgreSQL 16 with Prisma 5, 6 and 7: a tenant never sees another tenant's rows, also with 50 requests at the same time, inside `$transaction` and in raw SQL.
 
 ## License
 
