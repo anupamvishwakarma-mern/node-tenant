@@ -20,7 +20,7 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
-    "pretest": "prisma generate --schema test/schema.prisma && prisma db push --schema test/schema.prisma --force-reset --skip-generate",
+    "pretest": "prisma generate --schema test/schema.prisma && prisma generate --schema test/schema-pg.prisma && prisma db push --schema test/schema.prisma --force-reset --skip-generate",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "clean": "rimraf dist"
@@ -29,7 +29,7 @@
     "@node-tenant/tenant-core": "workspace:^"
   },
   "peerDependencies": {
-    "@prisma/client": ">=5.0.0"
+    "@prisma/client": ">=5.0.0 <8"
   },
   "devDependencies": {
     "@prisma/client": "^5.22.0",

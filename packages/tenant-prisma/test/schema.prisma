@@ -10,23 +10,47 @@ datasource db {
 }
 
 model User {
-  id       String  @id @default(uuid())
-  tenantId String
-  name     String
-  email    String?
-  posts    Post[]
+  id        String  @id @default(uuid())
+  tenantId  String
+  name      String
+  email     String?
+  posts     Post[]
+  managerId String?
+  manager   User?   @relation("Manager", fields: [managerId], references: [id])
+  reports   User[]  @relation("Manager")
+  badges    Badge[]
 
   @@index([tenantId])
 }
 
 model Post {
-  id       String @id @default(uuid())
+  id       String    @id @default(uuid())
   tenantId String
   title    String
   authorId String
-  author   User   @relation(fields: [authorId], references: [id])
+  author   User      @relation(fields: [authorId], references: [id])
+  comments Comment[]
 
   @@index([tenantId])
+}
+
+// Grandchild: Comment -> Post -> User (3 levels for the deleteData order).
+model Comment {
+  id       String @id @default(uuid())
+  tenantId String
+  text     String
+  postId   String
+  post     Post   @relation(fields: [postId], references: [id])
+
+  @@index([tenantId])
+}
+
+// Global table (no tenantId) that points to a tenant row: deleteData cannot delete that user.
+model Badge {
+  id     Int    @id @default(autoincrement())
+  label  String
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
 }
 
 // Global table: NOT tenant data (no tenantId column).

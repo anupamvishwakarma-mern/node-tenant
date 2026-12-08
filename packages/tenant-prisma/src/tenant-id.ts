@@ -211,10 +211,26 @@ export function createTenantIdClient<T>(prisma: T, options: TenantIdClientOption
   if (options.deleteWithTenant ?? true) {
     const order = deleteOrder(models, scoped);
     registerTenantDataCleaner(async () => {
+      // `order` is right when the data model has foreign-key info (Prisma 5/6). Prisma 7 drops it,
+      // so a parent can come before its child: that deleteMany fails with a foreign-key error and
+      // deletes nothing (one statement). Retry it after the others, until a pass makes no progress.
       let total = 0;
-      for (const model of order) {
-        const res = await extended[lowerFirst(model)].deleteMany({});
-        total += res?.count ?? 0;
+      let pending = order;
+      while (pending.length) {
+        const failed: string[] = [];
+        let lastError: unknown;
+        for (const model of pending) {
+          try {
+            const res = await extended[lowerFirst(model)].deleteMany({});
+            total += res?.count ?? 0;
+          } catch (err) {
+            if (!isForeignKeyError(err)) throw err;
+            failed.push(model);
+            lastError = err;
+          }
+        }
+        if (failed.length === pending.length) throw lastError;
+        pending = failed;
       }
       return total;
     });
@@ -223,7 +239,16 @@ export function createTenantIdClient<T>(prisma: T, options: TenantIdClientOption
   return extended as T;
 }
 
-/** Child tables (holding the foreign key) before their parents, so deletes don't hit FK errors. */
+/** Prisma's "foreign key constraint failed" error (code P2003). */
+function isForeignKeyError(err: unknown): boolean {
+  return (err as AnyRecord | null)?.['code'] === 'P2003';
+}
+
+/**
+ * Child tables (holding the foreign key) before their parents, so deletes don't hit FK errors.
+ * Needs `relationFromFields` (Prisma 5/6). Without it (Prisma 7) the order is a guess and the
+ * cleaner's retry loop fixes it.
+ */
 function deleteOrder(models: Record<string, ModelMeta>, scoped: Set<string>): string[] {
   const refs = new Map<string, Set<string>>(); // child -> parents it points to
   for (const name of scoped) {

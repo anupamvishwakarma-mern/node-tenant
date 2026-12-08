@@ -655,8 +655,8 @@ importers:
   packages/tenant-storage-prisma:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: workspace:^
+        version: link:../tenant-core
     devDependencies:
       '@prisma/client':
         specifier: ^5.10.0

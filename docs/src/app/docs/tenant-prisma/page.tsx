@@ -86,7 +86,11 @@ export default function TenantPrismaPage() {
       <h2 id="status">Status</h2>
       <ul>
         <li>The examples on this page run on a real Prisma client in the test suite.</li>
-        <li>The schema and database strategies are not tested on PostgreSQL yet.</li>
+        <li>
+          The schema and database strategies are tested on PostgreSQL 16 (Prisma 5, 6 and 7). On Prisma 7 with the
+          schema strategy, set <code>search_path</code> on the connection so raw SQL uses the tenant&apos;s schema (see the
+          package README).
+        </li>
         <li>The full app is in <code>examples/express-prisma-postgres</code>.</li>
       </ul>
     </>
