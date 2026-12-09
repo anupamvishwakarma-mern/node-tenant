@@ -1,6 +1,6 @@
 {
   "name": "@node-tenant/tenant-storage-prisma",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "description": "Prisma storage adapter for @node-tenant/tenant",
   "license": "MIT",
   "type": "module",
@@ -31,7 +31,7 @@
     "@node-tenant/tenant-core": "workspace:^"
   },
   "peerDependencies": {
-    "@prisma/client": ">=5.0.0"
+    "@prisma/client": ">=5.0.0 <8"
   },
   "devDependencies": {
     "@prisma/client": "^5.10.0",

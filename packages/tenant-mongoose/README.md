@@ -20,7 +20,7 @@ Tested with Mongoose 8 and 9. There are two ways to keep tenants apart:
 ## `tenantIdPlugin` — one shared database
 
 ```js
-// models.js — User model; tenantIdPlugin har user ko uske tenant se jod deta hai
+// models.js — User model; tenantIdPlugin links every user to its tenant
 import mongoose from 'mongoose';
 import { tenantIdPlugin } from '@node-tenant/tenant-mongoose';
 
@@ -28,7 +28,7 @@ const userSchema = new mongoose.Schema({
   name: { type: String, required: true },
   email: { type: String, required: true },
 });
-userSchema.plugin(tenantIdPlugin); // har query apne aap sirf current tenant ka data dekhegi
+userSchema.plugin(tenantIdPlugin); // every query sees only the current tenant's data
 
 export const User = mongoose.model('User', userSchema);
 ```
@@ -42,12 +42,12 @@ import { User } from './models.js';
 
 await tenant.runAsTenant('globex', async () => {
   await User.create({ name: 'Priya', email: 'priya@globex.com' });
-  console.log(await User.find({}, { _id: 0, name: 1 }).lean()); // Acme ka Rahul nahi dikhega
+  console.log(await User.find({}, { _id: 0, name: 1 }).lean()); // Acme's Rahul is not shown
 });
 // Output: [ { name: 'Priya' } ]
 ```
 
-**Yahan kya hua?** The plugin saved Globex's id on Priya. Then `find()` returned only Globex's users, not Rahul.
+**What happened here?** The plugin saved Globex's id on Priya. Then `find()` returned only Globex's users, not Rahul.
 
 What the plugin does:
 
@@ -68,14 +68,14 @@ Outside a request there is no tenant, so queries fail on purpose:
 import { User } from './models.js';
 
 try {
-  await User.find(); // request ke bahar — koi tenant nahi
+  await User.find(); // outside a request — no tenant
 } catch (err) {
   console.log(err.message.slice(0, 50));
 }
 // Output: [tenant-mongoose] find() ran without a tenant cont
 ```
 
-**Yahan kya hua?** The plugin refused to return everyone's data. In scripts, use `tenant.runAsTenant()`.
+**What happened here?** The plugin refused to return everyone's data. In scripts, use `tenant.runAsTenant()`.
 
 Options:
 
@@ -85,16 +85,16 @@ import { tenantIdPlugin } from '@node-tenant/tenant-mongoose';
 
 const auditSchema = new mongoose.Schema({ action: String });
 auditSchema.plugin(tenantIdPlugin, {
-  field: 'tenantId', // field ka naam (default 'tenantId')
-  strict: true,      // false = tenant ke bina bhi query chalegi (sirf admin models ke liye)
-  index: true,       // tenantId par index (default true)
-  deleteWithTenant: true, // deleteTenant(..., { deleteData: true }) par is model ka data bhi hatega
+  field: 'tenantId', // field name (default 'tenantId')
+  strict: true,      // false = queries also run without a tenant (only for admin models)
+  index: true,       // adds an index on tenantId (default true)
+  deleteWithTenant: true, // deleteTenant(..., { deleteData: true }) also deletes this model's data
 });
 console.log(Object.keys(auditSchema.paths));
 // Output: [ 'action', '_id', 'tenantId' ]
 ```
 
-**Yahan kya hua?** The plugin added a `tenantId` field to the schema.
+**What happened here?** The plugin added a `tenantId` field to the schema.
 
 `deleteWithTenant: false` keeps a model's data when its tenant is deleted with `{ deleteData: true }` (useful for invoices).
 
@@ -105,7 +105,7 @@ import './db.js';
 import { tenant } from './tenant.js';
 import { User } from './models.js';
 
-// Globex sabhi users ka email badalta hai — bulkWrite bhi sirf Globex tak simit hai
+// Globex changes every user's email — bulkWrite also stays inside Globex
 await tenant.runAsTenant('globex', async () => {
   await User.bulkWrite([{ updateMany: { filter: {}, update: { $set: { email: 'team@globex.com' } } } }]);
 });
@@ -115,7 +115,7 @@ console.log(rahul.email);
 // Output: rahul@acme.com
 ```
 
-**Yahan kya hua?** Globex updated "all" users. Only Globex's users changed. Rahul in Acme kept his email.
+**What happened here?** Globex updated "all" users. Only Globex's users changed. Rahul in Acme kept his email.
 
 **Not filtered:** raw `Model.collection.*` calls (they skip Mongoose) and `$lookup` into other collections.
 
@@ -125,19 +125,19 @@ console.log(rahul.email);
 import mongoose from 'mongoose';
 import { createConnectionPool, useTenantModel } from '@node-tenant/tenant-mongoose';
 
-// Har tenant ka alag database: tenant_acme, tenant_globex, ...
+// A separate database per tenant: tenant_acme, tenant_globex, ...
 const getConnection = createConnectionPool('mongodb://127.0.0.1:27017');
 const userSchema = new mongoose.Schema({ name: String });
 
 app.get('/users', async (req, res) => {
-  const User = useTenantModel('User', userSchema, getConnection); // isi tenant ka DB
+  const User = useTenantModel('User', userSchema, getConnection); // this tenant's own database
   res.json(await User.find({}, { _id: 0, name: 1 }));
 });
 // curl http://acme.localhost:3000/users
 // Output: [{"name":"Rahul"}]   (read from database tenant_acme)
 ```
 
-**Yahan kya hua?** Each request used its own tenant's database. The slug is checked before it becomes a database name.
+**What happened here?** Each request used its own tenant's database. The slug is checked before it becomes a database name.
 
 | Export | What it does |
 |---|---|

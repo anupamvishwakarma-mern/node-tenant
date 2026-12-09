@@ -9,7 +9,7 @@ npm install @node-tenant/tenant-core @node-tenant/tenant-postgres pg
 ## Setup
 
 ```js
-// tenant.js — yahi aapka poora multi-tenant setup hai
+// tenant.js — your whole multi-tenant setup
 import { createTenant } from '@node-tenant/tenant-core';
 import { createPostgresAdapter } from '@node-tenant/tenant-postgres';
 
@@ -20,7 +20,7 @@ export const tenant = createTenant({
 });
 ```
 
-**Yahan kya hua?** Only the import line and the adapter line are specific to PostgreSQL. The rest of your app uses `tenant.db('users')` and never changes. See [Switching Databases](../../README.md#database-support).
+**What happened here?** Only the import line and the adapter line are specific to PostgreSQL. The rest of your app uses `tenant.db('users')` and never changes. See [Switching Databases](../../README.md#database-support).
 
 ## What PostgreSQL supports
 
@@ -33,7 +33,7 @@ await adapter.close();
 // Output: PostgreSQL { tenantId: true, schema: true, database: true, migrations: true }
 ```
 
-**Yahan kya hua?** PostgreSQL supports all three strategies. Schema tenants get their own schema (`tenant_acme`); database tenants get their own database.
+**What happened here?** PostgreSQL supports all three strategies. Schema tenants get their own schema (`tenant_acme`); database tenants get their own database.
 
 ## Migrations
 
@@ -44,7 +44,7 @@ import { createTenant } from '@node-tenant/tenant-core';
 import { createPostgresAdapter } from '@node-tenant/tenant-postgres';
 
 const tenant = createTenant({
-  strategy: 'schema', // har tenant ka apna schema: tenant_acme, tenant_globex, ...
+  strategy: 'schema', // each tenant gets its own schema: tenant_acme, tenant_globex, ...
   resolver: 'subdomain',
   adapter: createPostgresAdapter({
     connection: 'postgres://user:pass@localhost:5432/myapp',
@@ -53,13 +53,13 @@ const tenant = createTenant({
 });
 
 const globex = await tenant.ensureTenant({ name: 'Globex Inc', slug: 'globex' });
-await tenant.migrate('globex'); // dobara chalane par sirf nayi files chalengi
+await tenant.migrate('globex'); // running it again runs only new files
 console.log('migrated', globex.slug, globex.strategy);
 await tenant.close();
 // Output: migrated globex schema
 ```
 
-**Yahan kya hua?** Globex got its own schema, and the migration created its tables inside it.
+**What happened here?** Globex got its own schema, and the migration created its tables inside it.
 
 
 ## Options

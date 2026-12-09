@@ -7,7 +7,7 @@
 $ErrorActionPreference = "Continue"
 $Root = $PSScriptRoot
 
-# Only the REQUIRED packages are published (see process.md §2).
+# Only the REQUIRED packages (5) and the PRISMA packages (2) are published (see process.md §2).
 # OPTIONAL / DELAYED packages are scaffolds — do NOT add them here until they
 # have tests + verified docs. Order matters: tenant-core first.
 # Uses `pnpm publish`, which rewrites "workspace:^" dependencies to real versions.
@@ -17,7 +17,9 @@ $packages = @(
     "tenant-express",
     "tenant-mongoose",
     "tenant-mongodb",
-    "tenant-storage-mongodb"
+    "tenant-storage-mongodb",
+    "tenant-storage-prisma",
+    "tenant-prisma"
 )
 
 $success = @()

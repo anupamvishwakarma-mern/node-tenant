@@ -4,7 +4,7 @@ export const tenantAi = {
   tagline: "A tenant-aware AI chatbot layer.",
   /** Card copy from the maintainer's brief. */
   pitch:
-    "Ek chatbot jo seedha tenant ke database se baat karta hai — aur automatically SIRF usi tenant ka data dekhta hai. Har SaaS ko aane wale mahino me aisa chatbot chahiye hoga, aur ye library usse plug-and-play banayegi. Coming soon.",
+    "A chatbot that talks straight to a tenant's database — and sees ONLY that tenant's data, by default. Most SaaS apps will want a chatbot like this soon, and this library will make it plug-and-play. Coming soon.",
   /** The vision in 3-4 simple sentences. */
   vision: [
     "tenant-ai runs inside the tenant context.",

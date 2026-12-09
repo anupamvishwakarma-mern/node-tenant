@@ -1,4 +1,4 @@
-// server.js — app chalao (database tenant.js decide karta hai)
+// server.js — starts the app (tenant.js picks the database)
 import { createApp } from './app.js';
 import { tenant } from './tenant.js';
 

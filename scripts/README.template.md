@@ -10,7 +10,7 @@
 
 ## What is this?
 
-**Multi-tenancy** = ek hi app se kai customers (tenants) ko serve karna, har customer ka data alag.
+**Multi-tenancy** = one app serves many customers (tenants), and each customer's data stays separate.
 This library finds the tenant of every request. Then it filters every database query to that tenant.
 
 ```
@@ -58,35 +58,35 @@ npm pkg set type=module
 npm install express mongoose @node-tenant/tenant-core @node-tenant/tenant-mongoose @node-tenant/tenant-storage-mongodb
 ```
 
-**Yahan kya hua?** You created a project and installed Express, Mongoose and 3 node-tenant packages.
+**What happened here?** You created a project and installed Express, Mongoose and 3 node-tenant packages.
 
 ### 2. `db.js`
 
 ```js
 {{db.js}}```
 
-**Yahan kya hua?** The app connects to one MongoDB database. All tenants share it.
+**What happened here?** The app connects to one MongoDB database. All tenants share it.
 
 ### 3. `models.js`
 
 ```js
 {{models.js}}```
 
-**Yahan kya hua?** Every user gets a `tenantId`. Every `User` query is filtered by the current tenant.
+**What happened here?** Every user gets a `tenantId`. Every `User` query is filtered by the current tenant.
 
 ### 4. `tenant.js`
 
 ```js
 {{tenant.js}}```
 
-**Yahan kya hua?** This is the whole multi-tenant setup. The tenant comes from the subdomain: `acme.localhost` → tenant `acme`.
+**What happened here?** This is the whole multi-tenant setup. The tenant comes from the subdomain: `acme.localhost` → tenant `acme`.
 
 ### 5. `server.js`
 
 ```js
 {{server.js}}```
 
-**Yahan kya hua?** `POST /tenants` creates a company. After `tenant.middleware()`, every route knows the current tenant.
+**What happened here?** `POST /tenants` creates a company. After `tenant.middleware()`, every route knows the current tenant.
 
 ### 6. Run and test
 
@@ -101,7 +101,7 @@ Open a second terminal:
 {{TRY}}
 ```
 
-**Yahan kya hua?** Acme sees Rahul. Globex sees nothing. Both use the same database.
+**What happened here?** Acme sees Rahul. Globex sees nothing. Both use the same database.
 
 > Windows PowerShell: use `curl.exe` instead of `curl`. Or use Postman / Thunder Client.
 
@@ -141,7 +141,7 @@ node-tenant works with MongoDB, PostgreSQL, MySQL and SQL Server. Each database 
 ```js
 {{any:tenant.js}}```
 
-**Yahan kya hua?** This `tenant.js` uses MongoDB. For PostgreSQL, change only the import line and the adapter line.
+**What happened here?** This `tenant.js` uses MongoDB. For PostgreSQL, change only the import line and the adapter line.
 Use `tenant.db('users')` for your data, and the rest of your app stays the same. See [`examples/express-any-database`](examples/express-any-database).
 
 ---
@@ -155,7 +155,7 @@ Every example there is tested and shows its expected output.
 
 ## Packages
 
-These packages are actively developed:
+These packages are on npm:
 
 | Package | What it does |
 |---|---|
@@ -164,9 +164,11 @@ These packages are actively developed:
 | [`@node-tenant/tenant-storage-mongodb`](packages/tenant-storage-mongodb) | Saves the list of tenants in MongoDB: `mongooseStorage()` |
 | [`@node-tenant/tenant-express`](packages/tenant-express) | Extra Express helpers: `tenantMiddleware()`, `getCurrentTenant()` |
 | [`@node-tenant/tenant-mongodb`](packages/tenant-mongodb) | MongoDB adapter: `createMongoAdapter()` |
-| [`@node-tenant/tenant-postgres`](packages/tenant-postgres) | PostgreSQL adapter: `createPostgresAdapter()` (new, not released yet) |
-| [`@node-tenant/tenant-mysql`](packages/tenant-mysql) | MySQL adapter: `createMysqlAdapter()` (new, not released yet) |
-| [`@node-tenant/tenant-sqlserver`](packages/tenant-sqlserver) | SQL Server adapter: `createSqlServerAdapter()` (new, not released yet) |
+| [`@node-tenant/tenant-postgres`](packages/tenant-postgres) | PostgreSQL adapter: `createPostgresAdapter()` |
+| [`@node-tenant/tenant-mysql`](packages/tenant-mysql) | MySQL adapter: `createMysqlAdapter()` |
+| [`@node-tenant/tenant-sqlserver`](packages/tenant-sqlserver) | SQL Server adapter: `createSqlServerAdapter()` |
+| [`@node-tenant/tenant-prisma`](packages/tenant-prisma) | Prisma: every query limited to the current tenant, `createTenantIdClient()` (Prisma 5, 6, 7) |
+| [`@node-tenant/tenant-storage-prisma`](packages/tenant-storage-prisma) | Saves the list of tenants with Prisma: `createPrismaStorage()` |
 
 ---
 
@@ -176,7 +178,7 @@ These packages are being built. They are **not ready yet**. Please don't use the
 
 ### ✨ Flagship: `@node-tenant/tenant-ai` — coming soon
 
-> **tenant-ai — A tenant-aware AI chatbot layer.** Ek chatbot jo seedha tenant ke database se baat karta hai — aur automatically SIRF usi tenant ka data dekhta hai. Har SaaS ko aane wale mahino me aisa chatbot chahiye hoga, aur ye library usse plug-and-play banayegi. Coming soon.
+> **tenant-ai — A tenant-aware AI chatbot layer.** A chatbot that talks straight to a tenant's database — and sees ONLY that tenant's data, by default. Most SaaS apps will want a chatbot like this soon, and this library will make it plug-and-play. Coming soon.
 >
 > **The vision:** tenant-ai runs inside the tenant context. So every AI tool call sees only the current tenant's data. Every knowledge search is limited to that tenant too. You write no extra security code.
 
@@ -184,8 +186,6 @@ These packages are being built. They are **not ready yet**. Please don't use the
 
 | Package | What it will do |
 |---|---|
-| `@node-tenant/tenant-prisma` | Filters your Prisma queries by tenant, automatically. Preview: [README](packages/tenant-prisma) · [example](examples/express-prisma-postgres) |
-| `@node-tenant/tenant-storage-prisma` | Saves the list of tenants in your SQL database, using Prisma. |
 | `@node-tenant/tenant-nestjs` | Adds tenants to NestJS apps with a module and a decorator. |
 | `@node-tenant/tenant-next` | Finds the tenant in Next.js middleware and pages. |
 | `@node-tenant/tenant-cli` | Creates, lists and deletes tenants from your terminal. |

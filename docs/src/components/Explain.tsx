@@ -1,8 +1,8 @@
-/** "Yahan kya hua?" — one-line explanation shown after every code block. */
+/** "What happened here?" — one-line explanation shown after every code block. */
 export function Explain({ children }: { children: React.ReactNode }) {
   return (
     <p className="!mt-1 rounded-md border-l-4 border-[#417e38] bg-[#eff7ee] px-3 py-2 text-sm !text-gray-800">
-      <strong>Yahan kya hua?</strong> {children}
+      <strong>What happened here?</strong> {children}
     </p>
   );
 }

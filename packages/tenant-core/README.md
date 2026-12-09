@@ -13,7 +13,7 @@ New to multi-tenancy? Start with the [5-Minute Quick Start](../../README.md#5-mi
 ## The 3-line setup
 
 ```js
-// tenant.js — yahi aapka poora multi-tenant setup hai
+// tenant.js — your whole multi-tenant setup
 import { createTenant } from '@node-tenant/tenant-core';
 import { mongooseStorage } from '@node-tenant/tenant-storage-mongodb';
 
@@ -34,7 +34,7 @@ app.use(tenant.middleware());
 // Output: {"error":"Tenant not found"}
 ```
 
-**Yahan kya hua?** `createTenant()` wires everything together. `tenant.middleware()` finds the tenant of each request. No tenant → 401.
+**What happened here?** `createTenant()` wires everything together. `tenant.middleware()` finds the tenant of each request. No tenant → 401.
 
 ## What `tenant` gives you
 
@@ -57,16 +57,16 @@ import { createTenant } from '@node-tenant/tenant-core';
 import { mongooseStorage } from '@node-tenant/tenant-storage-mongodb';
 
 export const tenant = createTenant({
-  storage: mongooseStorage(),   // zaroori — tenant records kahan save honge
+  storage: mongooseStorage(),   // required — where tenant records are saved
   strategy: 'tenantId',         // default: 'tenantId'
-  resolver: 'header',           // 'subdomain' | 'domain' | 'path' | 'header' | apna function
-  headerName: 'x-tenant-id',    // sirf 'header' resolver ke liye (default 'x-tenant-id')
+  resolver: 'header',           // 'subdomain' | 'domain' | 'path' | 'header' | your own function
+  headerName: 'x-tenant-id',    // only for the 'header' resolver (default 'x-tenant-id')
 });
 console.log(typeof tenant.middleware);
 // Output: function
 ```
 
-**Yahan kya hua?** You picked the `header` resolver. Now the tenant comes from the `x-tenant-id` header.
+**What happened here?** You picked the `header` resolver. Now the tenant comes from the `x-tenant-id` header.
 
 ## Tenant slugs
 
@@ -86,7 +86,7 @@ console.log(isValidTenantSlug('acme; DROP DATABASE'));
 // false
 ```
 
-**Yahan kya hua?** Dashes, spaces and SQL characters fail. `addTenant()` throws `InvalidTenantSlugError` for them.
+**What happened here?** Dashes, spaces and SQL characters fail. `addTenant()` throws `InvalidTenantSlugError` for them.
 
 ## Tenant context
 
@@ -95,7 +95,7 @@ Inside a request, any function can read the current tenant.
 ```js
 import { TenantContextManager } from '@node-tenant/tenant-core';
 
-// Kisi bhi function me, request ke andar:
+// In any function, inside a request:
 app.get('/whoami', (req, res) => {
   const current = TenantContextManager.currentOrThrow();
   res.json({ slug: current.slug });
@@ -104,7 +104,7 @@ app.get('/whoami', (req, res) => {
 // Output: {"slug":"acme"}
 ```
 
-**Yahan kya hua?** The middleware stored the tenant for this request. You read it without passing it around.
+**What happened here?** The middleware stored the tenant for this request. You read it without passing it around.
 
 ## Advanced: `TenantManager`
 
@@ -121,7 +121,7 @@ await manager.createTenant({ name: 'Acme Corp', slug: 'acme', strategy: 'tenantI
 // Output: new tenant: acme
 ```
 
-**Yahan kya hua?** You listened to the `tenant.created` event. It fired when Acme was created.
+**What happened here?** You listened to the `tenant.created` event. It fired when Acme was created.
 
 ## License
 

@@ -36,6 +36,8 @@ function expectedOutput(code: string): string {
 }
 
 beforeAll(async () => {
+  await base.badge.deleteMany();
+  await base.comment.deleteMany();
   await base.post.deleteMany();
   await base.user.deleteMany();
 });
@@ -43,12 +45,13 @@ beforeAll(async () => {
 afterAll(async () => {
   fs.rmSync(path.join(harness, '.snippet.mjs'), { force: true });
   fs.rmSync(path.join(harness, '.runner.mjs'), { force: true });
+  await base.badge.deleteMany(); // prismaDeleteBlocked leaves a badge on purpose
   await base.$disconnect();
 });
 
 describe('docs: tenant-prisma examples print their documented output', () => {
   it('found the prisma-run snippets', () => {
-    expect(snippets.map((s) => s.name)).toEqual(['prismaScoped', 'prismaRefuse', 'prismaById', 'prismaDelete']);
+    expect(snippets.map((s) => s.name)).toEqual(['prismaScoped', 'prismaRefuse', 'prismaById', 'prismaDelete', 'prismaDeleteBlocked']);
   });
 
   for (const s of snippets) {

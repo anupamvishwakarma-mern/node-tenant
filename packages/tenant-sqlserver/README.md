@@ -9,7 +9,7 @@ npm install @node-tenant/tenant-core @node-tenant/tenant-sqlserver mssql
 ## Setup
 
 ```js
-// tenant.js — yahi aapka poora multi-tenant setup hai
+// tenant.js — your whole multi-tenant setup
 import { createTenant } from '@node-tenant/tenant-core';
 import { createSqlServerAdapter } from '@node-tenant/tenant-sqlserver';
 
@@ -20,7 +20,7 @@ export const tenant = createTenant({
 });
 ```
 
-**Yahan kya hua?** Only the import line and the adapter line are specific to SQL Server. The rest of your app uses `tenant.db('users')` and never changes. See [Switching Databases](../../README.md#database-support).
+**What happened here?** Only the import line and the adapter line are specific to SQL Server. The rest of your app uses `tenant.db('users')` and never changes. See [Switching Databases](../../README.md#database-support).
 
 ## What SQL Server supports
 
@@ -33,7 +33,7 @@ await adapter.close();
 // Output: SQL Server { tenantId: true, schema: true, database: true, migrations: true }
 ```
 
-**Yahan kya hua?** SQL Server supports all three strategies. Migration files must not contain `GO` separators.
+**What happened here?** SQL Server supports all three strategies. Migration files must not contain `GO` separators.
 
 
 ## Options
