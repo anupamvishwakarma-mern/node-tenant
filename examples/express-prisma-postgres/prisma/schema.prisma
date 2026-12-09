@@ -1,4 +1,4 @@
-// schema.prisma — tenant tables (from @node-tenant/tenant-storage-prisma) + aapka app data (User)
+// schema.prisma — tenant tables (from @node-tenant/tenant-storage-prisma) + your app data (User)
 
 generator client {
   provider = "prisma-client-js"
@@ -101,7 +101,7 @@ model AuditLog {
 }
 
 // ── App data ─────────────────────────────────────────────────────────────────
-// Har tenant-table me ek tenantId column — tenant-prisma usse apne aap bharta aur filter karta hai.
+// Every tenant table has a tenantId column — tenant-prisma fills it and filters by it for you.
 model User {
   id       String @id @default(cuid())
   tenantId String

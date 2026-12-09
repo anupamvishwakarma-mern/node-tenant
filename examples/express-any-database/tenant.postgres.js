@@ -1,4 +1,4 @@
-// tenant.js — yahi aapka poora multi-tenant setup hai
+// tenant.js — your whole multi-tenant setup
 import { createTenant } from '@node-tenant/tenant-core';
 import { createPostgresAdapter } from '@node-tenant/tenant-postgres';
 

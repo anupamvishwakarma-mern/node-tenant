@@ -9,7 +9,7 @@ npm install @node-tenant/tenant-core @node-tenant/tenant-mysql mysql2
 ## Setup
 
 ```js
-// tenant.js — yahi aapka poora multi-tenant setup hai
+// tenant.js — your whole multi-tenant setup
 import { createTenant } from '@node-tenant/tenant-core';
 import { createMysqlAdapter } from '@node-tenant/tenant-mysql';
 
@@ -20,7 +20,7 @@ export const tenant = createTenant({
 });
 ```
 
-**Yahan kya hua?** Only the import line and the adapter line are specific to MySQL. The rest of your app uses `tenant.db('users')` and never changes. See [Switching Databases](../../README.md#database-support).
+**What happened here?** Only the import line and the adapter line are specific to MySQL. The rest of your app uses `tenant.db('users')` and never changes. See [Switching Databases](../../README.md#database-support).
 
 ## What MySQL supports
 
@@ -33,7 +33,7 @@ await adapter.close();
 // Output: MySQL { tenantId: true, schema: false, database: true, migrations: true }
 ```
 
-**Yahan kya hua?** MySQL supports tenantId and one database per tenant. It has no separate schemas.
+**What happened here?** MySQL supports tenantId and one database per tenant. It has no separate schemas.
 
 ## No 'schema' strategy
 
@@ -43,7 +43,7 @@ import { createMysqlAdapter } from '@node-tenant/tenant-mysql';
 
 try {
   createTenant({
-    strategy: 'schema', // MySQL me schema = database, isliye ye nahi chalega
+    strategy: 'schema', // on MySQL, schema = database, so this does not work
     resolver: 'subdomain',
     adapter: createMysqlAdapter({ connection: 'mysql://user:pass@localhost:3306/myapp' }),
   });
@@ -53,7 +53,7 @@ try {
 // Output: MySQL does not support the 'schema' strategy (MySQL schemas are databases). Use strategy: 'tenantId' or 'database'. See: docs/database-support
 ```
 
-**Yahan kya hua?** In MySQL a schema is a database. The app stops at startup with a clear message — never later, mid-query.
+**What happened here?** In MySQL a schema is a database. The app stops at startup with a clear message — never later, mid-query.
 
 
 ## Options

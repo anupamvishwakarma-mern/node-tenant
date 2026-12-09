@@ -31,6 +31,8 @@ export const docsNav: NavGroup[] = [
       { href: "/docs/tenant-postgres", label: "tenant-postgres" },
       { href: "/docs/tenant-mysql", label: "tenant-mysql" },
       { href: "/docs/tenant-sqlserver", label: "tenant-sqlserver" },
+      { href: "/docs/tenant-prisma", label: "tenant-prisma" },
+      { href: "/docs/tenant-storage-prisma", label: "tenant-storage-prisma" },
     ],
   },
   {
@@ -38,7 +40,6 @@ export const docsNav: NavGroup[] = [
     items: [
       { href: "/docs/roadmap", label: "Coming soon" },
       { href: "/docs/tenant-ai", label: "tenant-ai ✨", badge: "soon" },
-      { href: "/docs/tenant-prisma", label: "tenant-prisma", badge: "preview" },
       ...comingSoon
         .filter((i) => !i.preview)
         .map((i) => ({ href: `/docs/roadmap/${i.name}`, label: i.name, badge: "soon" })),

@@ -1,6 +1,6 @@
 # Releasing packages (maintainer only)
 
-Only the 5 **REQUIRED** packages are published: `tenant-core`, `tenant-express`, `tenant-mongoose`, `tenant-mongodb`, `tenant-storage-mongodb`.
+Only these packages are published by `pnpm release` / `publish-all.ps1`: the 5 **REQUIRED** packages (`tenant-core`, `tenant-express`, `tenant-mongoose`, `tenant-mongodb`, `tenant-storage-mongodb`) and the 2 **PRISMA** packages (`tenant-storage-prisma`, `tenant-prisma`).
 OPTIONAL / DELAYED packages are scaffolds — do not publish them (see `process.md` §2).
 
 > ⚠️ Always publish with **pnpm** (`pnpm publish`, `pnpm release` or `publish-all.ps1`).
@@ -24,8 +24,8 @@ pnpm install              # refresh the lockfile
 npm login                 # once
 pnpm build
 pnpm test
-.\publish-all.ps1         # publishes the 5 required packages in the right order (core first)
-# or: pnpm release        # builds + tests + publishes the same 5 packages (filtered)
+.\publish-all.ps1         # publishes the 5 required + 2 Prisma packages in the right order (core first)
+# or: pnpm release        # builds + tests + publishes the same 7 packages (filtered)
 ```
 
 ## 3. Check what users get

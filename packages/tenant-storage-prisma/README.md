@@ -1,150 +1,131 @@
 # @node-tenant/tenant-storage-prisma
 
-> **Prisma storage adapter** for the `@node-tenant` ecosystem — manages tenant metadata, relationships, and configuration using Prisma ORM.
->
-> 🌐 **Website:** [node-tenant.com](https://node-tenant.com)
+> Saves the list of tenants with Prisma. Use it together with [`@node-tenant/tenant-prisma`](../tenant-prisma).
 
-[![npm version](https://img.shields.io/npm/v/@node-tenant/tenant-storage-prisma)](https://www.npmjs.com/package/@node-tenant/tenant-storage-prisma)
-[![license](https://img.shields.io/npm/l/@node-tenant/tenant-storage-prisma)](./LICENSE)
+## What it does
 
----
+**Multi-tenancy** = one app serves many customers (tenants), and each customer's data stays separate.
+Your app needs a list of its tenants. This package saves that list in your SQL database, through Prisma.
 
-## Overview
+| Term | Meaning (one line) |
+|---|---|
+| **Tenant** | One customer of your app, e.g. "Acme Corp". |
+| **Storage adapter** | The place where the list of tenants is saved. |
+| **Tenant tables** | The tables this package uses: `tenants`, `tenant_domains`, `audit_logs`, and a few more. |
 
-`@node-tenant/tenant-storage-prisma` implements the **`TenantStorage`** interface from `@node-tenant/tenant-core`. It acts as the "Control Plane", storing your tenants, their configurations, statuses, and cross-tenant relationships.
+This package does not filter your app data. `@node-tenant/tenant-prisma` does that.
 
-**Note:** This package does **not** handle tenant data isolation (that's the job of the `DatabaseAdapter` or Mongoose routers). This package only manages the list of tenants themselves.
+## Setup
 
----
-
-## Table of Contents
-
-- [Installation](#installation)
-- [Quick Start](#quick-start)
-- [Prisma Schema](#prisma-schema)
-- [API Reference](#api-reference)
-- [License](#license)
-
----
-
-## Installation
+Install the packages:
 
 ```bash
-npm install @node-tenant/tenant-core @node-tenant/tenant-storage-prisma @prisma/client
+npm install @prisma/client @node-tenant/tenant-core @node-tenant/tenant-storage-prisma
+npm install -D prisma
 ```
 
-> **Peer dependency**: `@prisma/client >= 5.0.0` must be installed in your project.
+**What happened here?** `tenant-core` runs the tenant logic. This package saves the tenants.
 
----
+Copy the tenant tables into your `prisma/schema.prisma`. They are in `node_modules/@node-tenant/tenant-storage-prisma/schema.prisma`:
 
-## Prisma Schema
+| Model | Table | What it stores |
+|---|---|---|
+| `Tenant` | `tenants` | One row per tenant: name, slug, status. |
+| `TenantDomain` | `tenant_domains` | Custom domains, e.g. `acme.com` → Acme. |
+| `AuditLog` | `audit_logs` | What happened to a tenant, e.g. "tenant.created". |
+| `TenantOrganization` | `tenant_organizations` | Groups of tenants. |
+| `TenantRelationship` | `tenant_relationships` | Links between two tenants. |
+| `ResourceShare` | `resource_shares` | Data one tenant shares with another. |
 
-This package requires a specific set of models in your `schema.prisma` file. A pre-defined schema is included in this package at `node_modules/@node-tenant/tenant-storage-prisma/schema.prisma`. 
-
-You can manually copy these models into your own `schema.prisma`:
-
-```prisma
-model Tenant {
-  id             String   @id @default(uuid())
-  slug           String   @unique
-  name           String
-  status         String   // e.g., 'active', 'suspended', 'inactive'
-  strategy       String   // e.g., 'tenantId', 'database', 'schema'
-  config         Json?    @default("{}")
-  organizationId String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-}
-
-model TenantRelationship {
-  id             String   @id @default(uuid())
-  sourceTenantId String
-  targetTenantId String
-  type           String   // e.g., 'partner', 'parent_child'
-  metadata       Json?    @default("{}")
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  @@unique([sourceTenantId, targetTenantId, type])
-}
-
-model TenantShare {
-  id             String   @id @default(uuid())
-  resourceType   String
-  resourceId     String
-  ownerTenantId  String
-  targetTenantId String
-  permission     String   // e.g., 'read', 'write', 'admin'
-  metadata       Json?    @default("{}")
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  @@unique([resourceType, resourceId, ownerTenantId, targetTenantId])
-}
-```
-
-After adding these to your schema, run:
+Then create the tables:
 
 ```bash
-npx prisma generate
-npx prisma db push # Or create a migration
+npx prisma db push
 ```
 
----
+**What happened here?** Prisma created the tenant tables in your database.
 
-## Quick Start
-
-```ts
-import { PrismaClient } from '@prisma/client';
-import { TenantManager } from '@node-tenant/tenant-core';
+```js
+// tenant.js — your whole multi-tenant setup
+import { createTenant } from '@node-tenant/tenant-core';
 import { createPrismaStorage } from '@node-tenant/tenant-storage-prisma';
+import { prisma } from './db.js';
 
-// 1. Initialize your Prisma Client
-const prisma = new PrismaClient();
+export const tenant = createTenant({
+  strategy: 'tenantId',                 // one database, a tenantId on every row
+  resolver: 'subdomain',                // acme.localhost → tenant "acme"
+  storage: createPrismaStorage(prisma), // the tenant list lives in the "tenants" table
+});
+```
 
-// 2. Create the Storage Adapter
-const storage = createPrismaStorage(prisma);
+**What happened here?** `createPrismaStorage(prisma)` saves tenants with your own Prisma client. `db.js` is shown in the [tenant-prisma README](../tenant-prisma#setup-express--prisma--postgresql).
 
-// 3. Pass to the TenantManager
-const manager = new TenantManager({ storage });
+## Add and read a tenant
 
-// Now you can manage tenants!
-async function setup() {
-  const tenant = await manager.createTenant({
-    slug: 'acme-corp',
-    name: 'Acme Corporation',
-    status: 'active',
-    strategy: 'tenantId',
-  });
-  
-  console.log('Created tenant:', tenant);
+```js
+import { tenant } from './tenant.js';
+
+// Create a tenant, then read it by its slug
+const acme = await tenant.addTenant({ name: 'Acme Corp', slug: 'acme' });
+console.log(acme.slug, acme.status);
+console.log((await tenant.getTenant('acme')).name);
+// Output:
+// acme active
+// Acme Corp
+```
+
+**What happened here?** Acme was saved in the `tenants` table. `getTenant` found it by its slug.
+
+A slug can be used only once:
+
+```js
+import { tenant } from './tenant.js';
+
+// The same slug again — you get an error
+try {
+  await tenant.addTenant({ name: 'Acme again', slug: 'acme' });
+} catch (err) {
+  console.log(err.message);
 }
+// Output: [tenant-core] Tenant slug "acme" already exists
 ```
 
----
+**What happened here?** The database refused a second "acme". This also holds when two requests arrive at the same time.
 
-## API Reference
+## Delete a tenant
 
-### `createPrismaStorage(prismaClient)`
+```js
+import { tenant } from './tenant.js';
 
-Creates a `TenantStorage` compatible adapter.
-
-```ts
-import { createPrismaStorage } from '@node-tenant/tenant-storage-prisma';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
-const storage = createPrismaStorage(prisma);
+// Delete Acme
+await tenant.deleteTenant('acme');
+console.log(await tenant.getTenant('acme'));
+// Output: null
 ```
 
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `prismaClient` | `PrismaClient` | ✅ | An initialized PrismaClient instance |
+**What happened here?** The tenant row is gone. Its domains, relationships and shares were deleted with it. Its audit logs stay, so you keep the history.
 
-**Returns:** `TenantStorage` object containing all required methods (`getTenantById`, `getTenantBySlug`, `listTenants`, `createTenant`, `updateTenant`, `deleteTenant`, `createRelationship`, etc.)
+To delete the tenant's app data too, use `{ deleteData: true }` with `@node-tenant/tenant-prisma` (see its README).
 
----
+## Prisma 7
+
+This package works on Prisma 5, 6 and 7. On Prisma 7, your `db.js` and `prisma.config.ts` change. See [Prisma 5, 6 and 7](../tenant-prisma#prisma-5-6-and-7). `tenant.js` stays the same.
+
+## API
+
+| Function | What it does |
+|---|---|
+| `createPrismaStorage(prisma)` | Returns a storage adapter for `createTenant({ storage })`. `prisma` = your `PrismaClient`. |
+
+Errors you may see:
+
+| Message | Why |
+|---|---|
+| `Tenant slug "x" already exists` | Another tenant has this slug. Starts with `[tenant-core]` when `addTenant` finds it first. |
+| `Domain "x" already exists` | Another tenant has this domain. |
+
+Tested on PostgreSQL 16.
 
 ## License
 
-MIT © Anupam Vishwakarma
+MIT

@@ -1,6 +1,6 @@
-// db.js — PostgreSQL se Prisma ka connection (DATABASE_URL .env file me)
+// db.js — Prisma connection to PostgreSQL (DATABASE_URL in the .env file)
 import { PrismaClient } from '@prisma/client';
 import { createTenantIdClient } from '@node-tenant/tenant-prisma';
 
-export const prisma = new PrismaClient();      // tenant list ke liye (tenant.js)
-export const db = createTenantIdClient(prisma); // app data ke liye — har query sirf current tenant ki
+export const prisma = new PrismaClient();      // for the tenant list (tenant.js)
+export const db = createTenantIdClient(prisma); // for app data — every query sees only the current tenant

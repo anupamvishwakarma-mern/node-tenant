@@ -3,23 +3,6 @@ export type RoadmapItem = { name: string; summary: string; details: string[]; pr
 /** OPTIONAL packages — coming soon. Keep in sync with README.md "Roadmap / Coming Soon". */
 export const comingSoon: RoadmapItem[] = [
   {
-    name: "tenant-prisma",
-    summary: "Filters your Prisma queries by tenant, automatically.",
-    preview: "/docs/tenant-prisma",
-    details: [
-      "A tenant-aware Prisma client: findMany, create, update and delete are scoped to the current tenant.",
-      "Works with the tenantId strategy (shared tables) and with schema / database per tenant.",
-    ],
-  },
-  {
-    name: "tenant-storage-prisma",
-    summary: "Saves the list of tenants in your SQL database, using Prisma.",
-    details: [
-      "Same job as tenant-storage-mongodb, but for PostgreSQL, MySQL or SQL Server via Prisma.",
-      "Ships a ready-made Prisma schema for the tenants, domains and audit log tables.",
-    ],
-  },
-  {
     name: "tenant-nestjs",
     summary: "Adds tenants to NestJS apps with a module and a decorator.",
     details: [

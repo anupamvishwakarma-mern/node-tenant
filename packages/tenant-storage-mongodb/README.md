@@ -14,7 +14,7 @@ Your app data (users, orders) is **not** stored here. `@node-tenant/tenant-mongo
 ## `mongooseStorage()` — with Mongoose
 
 ```js
-// tenant.js — yahi aapka poora multi-tenant setup hai
+// tenant.js — your whole multi-tenant setup
 import { createTenant } from '@node-tenant/tenant-core';
 import { mongooseStorage } from '@node-tenant/tenant-storage-mongodb';
 
@@ -25,7 +25,7 @@ export const tenant = createTenant({
 });
 ```
 
-**Yahan kya hua?** `mongooseStorage()` uses the connection from `mongoose.connect()`. Tenants go into the `tenants` collection.
+**What happened here?** `mongooseStorage()` uses the connection from `mongoose.connect()`. Tenants go into the `tenants` collection.
 
 It works even if `mongoose.connect()` has not finished yet. It waits for the connection on first use.
 Pass a connection to use another one: `mongooseStorage(myConnection)`.
@@ -45,7 +45,7 @@ console.log(await client.db('tenant_control').collection('tenants').countDocumen
 // Output: 1
 ```
 
-**Yahan kya hua?** Acme was saved in the `tenants` collection of `tenant_control`.
+**What happened here?** Acme was saved in the `tenants` collection of `tenant_control`.
 
 ## Collections
 
@@ -65,7 +65,7 @@ On first use, the adapter creates its indexes. A unique index on `tenants.slug` 
 import './db.js';
 import { tenant } from './tenant.js';
 
-// Do requests ek saath same slug bhejein — sirf ek tenant banega
+// Two requests send the same slug at once — only one tenant is created
 const results = await Promise.allSettled([
   tenant.addTenant({ name: 'Wayne One', slug: 'wayne' }),
   tenant.addTenant({ name: 'Wayne Two', slug: 'wayne' }),
@@ -77,7 +77,7 @@ console.log(results.find((r) => r.status === 'rejected').reason.message);
 // [tenant-storage-mongodb] Tenant slug "wayne" already exists
 ```
 
-**Yahan kya hua?** Both requests arrived together. MongoDB saved only one Wayne and rejected the other.
+**What happened here?** Both requests arrived together. MongoDB saved only one Wayne and rejected the other.
 
 If the indexes can't be built, the app keeps working and Node prints a warning. This happens when old data already has duplicate slugs. Fix the data, then run `await storage.ensureIndexes()` to see the exact error.
 To manage indexes yourself, pass `{ autoIndex: false }`: `createMongoStorage(db, { autoIndex: false })` or `mongooseStorage(undefined, { autoIndex: false })`.

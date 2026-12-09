@@ -28,7 +28,7 @@ app.get('/me', (req, res) => res.json({ slug: getCurrentTenant().slug }));
 // Output: {"slug":"acme"}
 ```
 
-**Yahan kya hua?** `tenantMiddleware()` found the tenant. `getCurrentTenant()` read it inside the route.
+**What happened here?** `tenantMiddleware()` found the tenant. `getCurrentTenant()` read it inside the route.
 
 ## What the middleware does
 

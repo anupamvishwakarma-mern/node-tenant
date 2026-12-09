@@ -1,7 +1,7 @@
-# Example — Express + Prisma + PostgreSQL (preview)
+# Example — Express + Prisma + PostgreSQL
 
-> ⚠️ **Preview.** `@node-tenant/tenant-prisma` and `@node-tenant/tenant-storage-prisma` are **coming soon** — not released yet.
-> For a stable setup today, use [`express-mongodb-mongoose`](../express-mongodb-mongoose).
+Uses `@node-tenant/tenant-prisma` (filters every query by tenant) and `@node-tenant/tenant-storage-prisma` (saves the list of tenants).
+Prisma 7? See [Prisma 5, 6 and 7](../../packages/tenant-prisma/README.md#prisma-5-6-and-7).
 
 Same app as the MongoDB quick start, but with Prisma and PostgreSQL. Files: `prisma/schema.prisma`, `db.js`, `tenant.js`, `server.js`.
 

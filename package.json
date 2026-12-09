@@ -25,7 +25,7 @@
     "clean": "turbo run clean && rimraf node_modules",
     "changeset": "changeset",
     "version": "changeset version",
-    "release": "turbo run build test --filter=@node-tenant/tenant-core --filter=@node-tenant/tenant-express --filter=@node-tenant/tenant-mongoose --filter=@node-tenant/tenant-mongodb --filter=@node-tenant/tenant-storage-mongodb && pnpm --filter=@node-tenant/tenant-core --filter=@node-tenant/tenant-express --filter=@node-tenant/tenant-mongoose --filter=@node-tenant/tenant-mongodb --filter=@node-tenant/tenant-storage-mongodb publish --access public --no-git-checks",
+    "release": "turbo run build test --filter=@node-tenant/tenant-core --filter=@node-tenant/tenant-express --filter=@node-tenant/tenant-mongoose --filter=@node-tenant/tenant-mongodb --filter=@node-tenant/tenant-storage-mongodb --filter=@node-tenant/tenant-storage-prisma --filter=@node-tenant/tenant-prisma && pnpm --filter=@node-tenant/tenant-core --filter=@node-tenant/tenant-express --filter=@node-tenant/tenant-mongoose --filter=@node-tenant/tenant-mongodb --filter=@node-tenant/tenant-storage-mongodb --filter=@node-tenant/tenant-storage-prisma --filter=@node-tenant/tenant-prisma publish --access public --no-git-checks",
     "test:adapters": "turbo run build --filter=./packages/tenant-core --filter=./packages/tenant-mongodb --filter=./packages/tenant-postgres --filter=./packages/tenant-mysql --filter=./packages/tenant-sqlserver --filter=./packages/tenant-storage-mongodb --filter=./packages/tenant-prisma --filter=./packages/tenant-storage-prisma && node scripts/test-adapters.mjs"
   },
   "devDependencies": {

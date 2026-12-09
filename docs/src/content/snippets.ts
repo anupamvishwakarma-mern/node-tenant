@@ -43,25 +43,25 @@ export const quickStartRun = `node server.js
 
 # Output: Server ready on http://localhost:3000`;
 
-export const quickStartTry = `# 1. Do tenants (companies) banao
+export const quickStartTry = `# 1. Create two tenants (companies)
 curl -X POST http://localhost:3000/tenants -H "content-type: application/json" -d '{"name":"Acme Corp","slug":"acme"}'
 # Output: {"name":"Acme Corp","slug":"acme"}
 
 curl -X POST http://localhost:3000/tenants -H "content-type: application/json" -d '{"name":"Globex Inc","slug":"globex"}'
 # Output: {"name":"Globex Inc","slug":"globex"}
 
-# 2. Acme me ek user banao (subdomain "acme" = tenant Acme)
+# 2. Create a user in Acme (subdomain "acme" = tenant Acme)
 curl -X POST http://acme.localhost:3000/users -H "content-type: application/json" -d '{"name":"Rahul","email":"rahul@acme.com"}'
 # Output: {"name":"Rahul","email":"rahul@acme.com"}
 
-# 3. Users padho — har tenant ko sirf apne users dikhte hain
+# 3. Read users — each tenant sees only its own users
 curl http://acme.localhost:3000/users
 # Output: [{"name":"Rahul","email":"rahul@acme.com"}]
 
 curl http://globex.localhost:3000/users
 # Output: []
 
-# 4. Tenant ke bina request
+# 4. A request without a tenant
 curl http://localhost:3000/users
 # Output: {"error":"Tenant not found"}`;
 
@@ -76,7 +76,7 @@ acme.myapp.com/users    slug "acme" → Acme       User.find() + { tenantId }   
 export const strategyExample = `import './db.js';
 import { tenant } from './tenant.js';
 
-const acme = await tenant.getTenant('acme'); // quick start me bana tha
+const acme = await tenant.getTenant('acme'); // created in the quick start
 console.log(acme.strategy);
 // Output: tenantId`;
 
@@ -116,7 +116,7 @@ import { User } from './models.js';
 
 await tenant.runAsTenant('initech', async () => {
   await User.create({ name: 'Priya', email: 'priya@initech.com' });
-  console.log(await User.countDocuments()); // sirf Initech ke users
+  console.log(await User.countDocuments()); // only Initech's users
 });
 // Output: 1`;
 
@@ -127,7 +127,7 @@ import { tenant } from './tenant.js';
 const acme = await tenant.getTenant('acme');
 const initech = await tenant.getTenant('initech');
 
-// Acme apna "report-2026" Initech ko sirf padhne (read) ke liye share karta hai
+// Acme shares its "report-2026" with Initech, read only
 await tenant.manager.shareResource({
   resourceType: 'report',
   resourceId: 'report-2026',
@@ -158,7 +158,7 @@ const acme = await tenant.getTenant('acme');
 const initech = await tenant.getTenant('initech');
 const oneHour = 60 * 60 * 1000;
 
-// Ek report 1 ghante ke liye share karo, doosri ka time khatam ho chuka hai
+// Share one report for 1 hour; the other share has already expired
 const share = { ownerTenantId: acme.id, targetTenantId: initech.id, resourceType: 'report' };
 await tenant.manager.shareResource({ ...share, resourceId: 'live', permission: 'read', expiresAt: new Date(Date.now() + oneHour) });
 await tenant.manager.shareResource({ ...share, resourceId: 'old', permission: 'read', expiresAt: new Date(Date.now() - oneHour) });
@@ -170,10 +170,10 @@ console.log(await check('live'), await check('old'));
 
 /** @snippet js run */
 export const taskDelete = `import './db.js';
-import './models.js'; // models load hone chahiye, tabhi unka data bhi hatega
+import './models.js'; // load the models first, so their data is deleted too
 import { tenant } from './tenant.js';
 
-// Tenant aur uska saara data (users, ...) ek saath hatao
+// Delete the tenant and all its data (users, ...) in one call
 const result = await tenant.deleteTenant('initech', { deleteData: true });
 console.log(result.deletedDocuments);
 console.log((await tenant.listTenants()).map((t) => t.slug));
@@ -188,10 +188,10 @@ export const coreOptions = `import { createTenant } from '@node-tenant/tenant-co
 import { mongooseStorage } from '@node-tenant/tenant-storage-mongodb';
 
 export const tenant = createTenant({
-  storage: mongooseStorage(),   // zaroori — tenant records kahan save honge
+  storage: mongooseStorage(),   // required — where tenant records are saved
   strategy: 'tenantId',         // default: 'tenantId'
-  resolver: 'header',           // 'subdomain' | 'domain' | 'path' | 'header' | apna function
-  headerName: 'x-tenant-id',    // sirf 'header' resolver ke liye (default 'x-tenant-id')
+  resolver: 'header',           // 'subdomain' | 'domain' | 'path' | 'header' | your own function
+  headerName: 'x-tenant-id',    // only for the 'header' resolver (default 'x-tenant-id')
 });
 console.log(typeof tenant.middleware);
 // Output: function`;
@@ -210,7 +210,7 @@ console.log(isValidTenantSlug('acme; DROP DATABASE'));
 /** @snippet js */
 export const coreContext = `import { TenantContextManager } from '@node-tenant/tenant-core';
 
-// Kisi bhi function me, request ke andar:
+// In any function, inside a request:
 app.get('/whoami', (req, res) => {
   const current = TenantContextManager.currentOrThrow();
   res.json({ slug: current.slug });
@@ -250,10 +250,10 @@ import { tenantIdPlugin } from '@node-tenant/tenant-mongoose';
 
 const auditSchema = new mongoose.Schema({ action: String });
 auditSchema.plugin(tenantIdPlugin, {
-  field: 'tenantId', // field ka naam (default 'tenantId')
-  strict: true,      // false = tenant ke bina bhi query chalegi (sirf admin models ke liye)
-  index: true,       // tenantId par index (default true)
-  deleteWithTenant: true, // deleteTenant(..., { deleteData: true }) par is model ka data bhi hatega
+  field: 'tenantId', // field name (default 'tenantId')
+  strict: true,      // false = queries also run without a tenant (only for admin models)
+  index: true,       // adds an index on tenantId (default true)
+  deleteWithTenant: true, // deleteTenant(..., { deleteData: true }) also deletes this model's data
 });
 console.log(Object.keys(auditSchema.paths));
 // Output: [ 'action', '_id', 'tenantId' ]`;
@@ -262,7 +262,7 @@ console.log(Object.keys(auditSchema.paths));
 export const mongooseStrict = `import { User } from './models.js';
 
 try {
-  await User.find(); // request ke bahar — koi tenant nahi
+  await User.find(); // outside a request — no tenant
 } catch (err) {
   console.log(err.message.slice(0, 50));
 }
@@ -272,12 +272,12 @@ try {
 export const mongooseDatabase = `import mongoose from 'mongoose';
 import { createConnectionPool, useTenantModel } from '@node-tenant/tenant-mongoose';
 
-// Har tenant ka alag database: tenant_acme, tenant_globex, ...
+// A separate database per tenant: tenant_acme, tenant_globex, ...
 const getConnection = createConnectionPool('mongodb://127.0.0.1:27017');
 const userSchema = new mongoose.Schema({ name: String });
 
 app.get('/users', async (req, res) => {
-  const User = useTenantModel('User', userSchema, getConnection); // isi tenant ka DB
+  const User = useTenantModel('User', userSchema, getConnection); // this tenant's own database
   res.json(await User.find({}, { _id: 0, name: 1 }));
 });
 // curl http://acme.localhost:3000/users
@@ -292,7 +292,7 @@ import { createMongoStorage } from '@node-tenant/tenant-storage-mongodb';
 import { createMongoDBDatabaseAdapter } from '@node-tenant/tenant-mongodb';
 
 const client = await new MongoClient('mongodb://127.0.0.1:27017').connect();
-const databases = createMongoDBDatabaseAdapter({ client }); // har tenant ka alag DB
+const databases = createMongoDBDatabaseAdapter({ client }); // a separate database per tenant
 
 const tenant = createTenant({
   strategy: 'database',
@@ -324,7 +324,7 @@ console.log(await client.db('tenant_control').collection('tenants').countDocumen
 export const storageIndex = `import './db.js';
 import { tenant } from './tenant.js';
 
-// Do requests ek saath same slug bhejein — sirf ek tenant banega
+// Two requests send the same slug at once — only one tenant is created
 const results = await Promise.allSettled([
   tenant.addTenant({ name: 'Wayne One', slug: 'wayne' }),
   tenant.addTenant({ name: 'Wayne Two', slug: 'wayne' }),
@@ -342,7 +342,7 @@ import { User } from './models.js';
 
 await tenant.runAsTenant('globex', async () => {
   await User.create({ name: 'Priya', email: 'priya@globex.com' });
-  console.log(await User.find({}, { _id: 0, name: 1 }).lean()); // Acme ka Rahul nahi dikhega
+  console.log(await User.find({}, { _id: 0, name: 1 }).lean()); // Acme's Rahul is not shown
 });
 // Output: [ { name: 'Priya' } ]`;
 
@@ -351,7 +351,7 @@ export const mongooseBulkWrite = `import './db.js';
 import { tenant } from './tenant.js';
 import { User } from './models.js';
 
-// Globex sabhi users ka email badalta hai — bulkWrite bhi sirf Globex tak simit hai
+// Globex changes every user's email — bulkWrite also stays inside Globex
 await tenant.runAsTenant('globex', async () => {
   await User.bulkWrite([{ updateMany: { filter: {}, update: { $set: { email: 'team@globex.com' } } } }]);
 });
@@ -360,7 +360,7 @@ const rahul = await tenant.runAsTenant('acme', async () => await User.findOne({ 
 console.log(rahul.email);
 // Output: rahul@acme.com`;
 
-// ─── tenant-prisma (PREVIEW, coming soon) ────────────────────────────────────
+// ─── tenant-prisma + tenant-storage-prisma ──────────────────────────────────
 // `@snippet js prisma-run` = executed in order on a real Prisma client (SQLite) by
 // packages/tenant-prisma/src/__tests__/docs-snippets.sqlite.test.ts.
 
@@ -368,12 +368,12 @@ console.log(rahul.email);
 export const prismaScoped = `import { db } from './db.js';
 import { tenant } from './tenant.js';
 
-// Acme me ek user banao — tenantId apne aap lagega
+// Create a user in Acme — tenantId is set for you
 await tenant.runAsTenant('acme', async () => {
   await db.user.create({ data: { name: 'Rahul', email: 'rahul@acme.com' } });
 });
 
-// Har tenant sirf apne users dekhta hai
+// Each tenant sees only its own users
 for (const slug of ['acme', 'globex']) {
   await tenant.runAsTenant(slug, async () => {
     console.log(slug, await db.user.findMany({ select: { name: true } }));
@@ -387,7 +387,7 @@ for (const slug of ['acme', 'globex']) {
 export const prismaRefuse = `import { db } from './db.js';
 import { tenant } from './tenant.js';
 
-// Acme, Globex ke naam se data likhne ki koshish karta hai
+// Acme tries to write data as Globex
 await tenant.runAsTenant('acme', async () => {
   const globex = await tenant.getTenant('globex');
   try {
@@ -402,7 +402,7 @@ await tenant.runAsTenant('acme', async () => {
 export const prismaById = `import { prisma, db } from './db.js';
 import { tenant } from './tenant.js';
 
-// Rahul ki id pata hai — kya Globex usse padh sakta hai?
+// Globex knows Rahul's id — can it read him?
 const rahul = await prisma.user.findFirst({ where: { name: 'Rahul' } });
 await tenant.runAsTenant('globex', async () => {
   console.log(await db.user.findUnique({ where: { id: rahul.id } }));
@@ -413,10 +413,112 @@ await tenant.runAsTenant('globex', async () => {
 export const prismaDelete = `import './db.js';
 import { tenant } from './tenant.js';
 
-// Acme aur uska saara data (users, ...) ek saath hatao
+// Delete Acme and all its data (users, ...) in one call
 const result = await tenant.deleteTenant('acme', { deleteData: true });
 console.log(result.deletedDocuments);
 // Output: 1`;
+
+export const prismaBadgeModel = `model Badge {
+  id     Int    @id @default(autoincrement())
+  label  String
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+}`;
+
+/** @snippet js prisma-run */
+export const prismaDeleteBlocked = `import { prisma } from './db.js';
+import { tenant } from './tenant.js';
+
+// A global table (Badge) points to Globex's user Priya
+const globex = await tenant.getTenant('globex');
+const priya = await prisma.user.create({ data: { tenantId: globex.id, name: 'Priya', email: 'priya@globex.com' } });
+await prisma.badge.create({ data: { label: 'gold', userId: priya.id } });
+
+try {
+  await tenant.deleteTenant('globex', { deleteData: true });
+} catch (err) {
+  console.log(err.code);
+}
+console.log((await tenant.getTenant('globex')).name);
+// Output:
+// P2003
+// Globex Inc`;
+
+// ─── tenant-prisma: install, run, Prisma versions ───────────────────────────
+
+export const prismaTree = `my-tenant-app/
+├── prisma/schema.prisma   tenant tables + your tables
+├── db.js                  Prisma client + scoped client
+├── tenant.js              multi-tenant setup
+└── server.js              Express app`;
+
+export const prismaInstall = `npm install express @prisma/client @node-tenant/tenant-core @node-tenant/tenant-prisma @node-tenant/tenant-storage-prisma
+npm install -D prisma`;
+
+export const prismaRun = `npx prisma db push   # creates the tables in PostgreSQL
+node server.js`;
+
+export const prisma7Install = `npm install @prisma/adapter-pg dotenv`;
+
+export const prisma7Datasource = `datasource db {
+  provider = "postgresql"
+}`;
+
+export const prisma7Config = `// prisma.config.ts — Prisma 7: the database URL lives here, not in schema.prisma
+import 'dotenv/config';
+import { defineConfig, env } from 'prisma/config';
+
+export default defineConfig({
+  schema: 'prisma/schema.prisma',
+  datasource: { url: env('DATABASE_URL') },
+});`;
+
+export const prisma7DbJs = `// db.js — Prisma 7: connects to PostgreSQL through a driver adapter
+import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { createTenantIdClient } from '@node-tenant/tenant-prisma';
+
+const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+export const prisma = new PrismaClient({ adapter }); // for the tenant list (tenant.js)
+export const db = createTenantIdClient(prisma);      // for app data — every query sees only the current tenant`;
+
+export const prisma7Run = `npx prisma db push
+node --env-file=.env server.js   # Prisma 7 does not read .env by itself`;
+
+// tenant-storage-prisma page. Same text as packages/tenant-storage-prisma/README.md
+// (checked on PostgreSQL 16 with the express-prisma-postgres example).
+
+export const storageInstall = `npm install @prisma/client @node-tenant/tenant-core @node-tenant/tenant-storage-prisma
+npm install -D prisma`;
+
+export const storagePush = `npx prisma db push`;
+
+export const storageAdd = `import { tenant } from './tenant.js';
+
+// Create a tenant, then read it by its slug
+const acme = await tenant.addTenant({ name: 'Acme Corp', slug: 'acme' });
+console.log(acme.slug, acme.status);
+console.log((await tenant.getTenant('acme')).name);
+// Output:
+// acme active
+// Acme Corp`;
+
+export const storageDuplicate = `import { tenant } from './tenant.js';
+
+// The same slug again — you get an error
+try {
+  await tenant.addTenant({ name: 'Acme again', slug: 'acme' });
+} catch (err) {
+  console.log(err.message);
+}
+// Output: [tenant-core] Tenant slug "acme" already exists`;
+
+export const storageDelete = `import { tenant } from './tenant.js';
+
+// Delete Acme
+await tenant.deleteTenant('acme');
+console.log(await tenant.getTenant('acme'));
+// Output: null`;
 
 // ─── Database support + switching (adapters) ─────────────────────────────────
 // `@snippet js adapter-run` = executed by scripts/verify-doc-outputs.mjs inside
@@ -471,7 +573,7 @@ import { createMysqlAdapter } from '@node-tenant/tenant-mysql';
 
 try {
   createTenant({
-    strategy: 'schema', // MySQL me schema = database, isliye ye nahi chalega
+    strategy: 'schema', // on MySQL, schema = database, so this does not work
     resolver: 'subdomain',
     adapter: createMysqlAdapter({ connection: 'mysql://user:pass@localhost:3306/myapp' }),
   });
@@ -494,7 +596,7 @@ await tenant.ensureTenant({ name: 'Acme Corp', slug: 'acme' });
 await tenant.runAsTenant('acme', async () => {
   await tenant.db('notes').insert({ text: 'Hello', done: false });
   console.log(await tenant.db('notes').count({ done: false }));
-  await tenant.db('notes').delete({}); // demo saaf karo
+  await tenant.db('notes').delete({}); // clean up the demo
 });
 await tenant.close();
 // Output: 1`;
@@ -504,7 +606,7 @@ export const migrateSchema = `import { createTenant } from '@node-tenant/tenant-
 import { createPostgresAdapter } from '@node-tenant/tenant-postgres';
 
 const tenant = createTenant({
-  strategy: 'schema', // har tenant ka apna schema: tenant_acme, tenant_globex, ...
+  strategy: 'schema', // each tenant gets its own schema: tenant_acme, tenant_globex, ...
   resolver: 'subdomain',
   adapter: createPostgresAdapter({
     connection: 'postgres://user:pass@localhost:5432/myapp',
@@ -513,12 +615,12 @@ const tenant = createTenant({
 });
 
 const globex = await tenant.ensureTenant({ name: 'Globex Inc', slug: 'globex' });
-await tenant.migrate('globex'); // dobara chalane par sirf nayi files chalengi
+await tenant.migrate('globex'); // running it again runs only new files
 console.log('migrated', globex.slug, globex.strategy);
 await tenant.close();
 // Output: migrated globex schema`;
 
-export const switchingTry = `# Same curl commands, same answers — MongoDB ho ya PostgreSQL
+export const switchingTry = `# Same curl commands, same answers — on MongoDB or PostgreSQL
 curl -X POST http://localhost:3000/tenants -H "content-type: application/json" -d '{"name":"Acme Corp","slug":"acme"}'
 # Output: {"name":"Acme Corp","slug":"acme"}
 
@@ -532,12 +634,12 @@ curl http://acme.localhost:3000/users
 // Not tagged @snippet: they need a live database (and pg / mysql2 / mssql), so they are
 // kept close to the verified adapter-run snippets above instead.
 
-export const setupPostgres = `// tenant.js — yahi aapka poora multi-tenant setup hai
+export const setupPostgres = `// tenant.js — your whole multi-tenant setup
 import { createTenant } from '@node-tenant/tenant-core';
 import { createPostgresAdapter } from '@node-tenant/tenant-postgres';
 
 export const tenant = createTenant({
-  strategy: 'tenantId', // ya 'schema' ya 'database'
+  strategy: 'tenantId', // or 'schema' or 'database'
   resolver: 'subdomain',
   adapter: createPostgresAdapter({
     connection: process.env.DATABASE_URL ?? 'postgres://localhost:5432/myapp',
@@ -545,12 +647,12 @@ export const tenant = createTenant({
   }),
 });`;
 
-export const setupMysql = `// tenant.js — yahi aapka poora multi-tenant setup hai
+export const setupMysql = `// tenant.js — your whole multi-tenant setup
 import { createTenant } from '@node-tenant/tenant-core';
 import { createMysqlAdapter } from '@node-tenant/tenant-mysql';
 
 export const tenant = createTenant({
-  strategy: 'tenantId', // ya 'database' (MySQL me 'schema' nahi hai)
+  strategy: 'tenantId', // or 'database' (MySQL has no 'schema')
   resolver: 'subdomain',
   adapter: createMysqlAdapter({
     connection: process.env.DATABASE_URL ?? 'mysql://localhost:3306/myapp',
@@ -558,12 +660,12 @@ export const tenant = createTenant({
   }),
 });`;
 
-export const setupSqlServer = `// tenant.js — yahi aapka poora multi-tenant setup hai
+export const setupSqlServer = `// tenant.js — your whole multi-tenant setup
 import { createTenant } from '@node-tenant/tenant-core';
 import { createSqlServerAdapter } from '@node-tenant/tenant-sqlserver';
 
 export const tenant = createTenant({
-  strategy: 'tenantId', // ya 'schema' ya 'database'
+  strategy: 'tenantId', // or 'schema' or 'database'
   resolver: 'subdomain',
   adapter: createSqlServerAdapter({
     connection: process.env.DATABASE_URL ?? 'mssql://localhost:1433/myapp?encrypt=false',
@@ -575,7 +677,7 @@ export const migrateMysqlDatabase = `import { createTenant } from '@node-tenant/
 import { createMysqlAdapter } from '@node-tenant/tenant-mysql';
 
 const tenant = createTenant({
-  strategy: 'database', // har tenant ka apna database: tenant_acme, tenant_globex, ...
+  strategy: 'database', // each tenant gets its own database: tenant_acme, tenant_globex, ...
   resolver: 'subdomain',
   adapter: createMysqlAdapter({
     connection: 'mysql://user:pass@localhost:3306/myapp',
@@ -584,15 +686,15 @@ const tenant = createTenant({
 });
 
 await tenant.ensureTenant({ name: 'Globex Inc', slug: 'globex' }); // CREATE DATABASE tenant_globex
-await tenant.migrate('globex'); // migrations/*.sql, sirf naye files
-await tenant.migrateAll(); // har tenant ke liye
+await tenant.migrate('globex'); // migrations/*.sql, only new files
+await tenant.migrateAll(); // for every tenant
 await tenant.close();`;
 
 export const migrateSqlServerSchema = `import { createTenant } from '@node-tenant/tenant-core';
 import { createSqlServerAdapter } from '@node-tenant/tenant-sqlserver';
 
 const tenant = createTenant({
-  strategy: 'schema', // har tenant ka apna schema: [tenant_acme], [tenant_globex], ...
+  strategy: 'schema', // each tenant gets its own schema: [tenant_acme], [tenant_globex], ...
   resolver: 'subdomain',
   adapter: createSqlServerAdapter({
     connection: 'mssql://user:pass@localhost:1433/myapp?encrypt=false',
@@ -634,5 +736,5 @@ const acme = await tenant.ensureTenant({ name: 'Acme Corp', slug: 'acme' });
 const pool = await adapter.switchTo(acme); // mssql ConnectionPool on the main database
 const result = await pool.request()
   .input('min', 100)
-  .query('SELECT * FROM [tenant_acme].[invoices] WHERE amount > @min'); // schema naam khud likho
+  .query('SELECT * FROM [tenant_acme].[invoices] WHERE amount > @min'); // you write the schema name yourself
 console.log(result.recordset);`;

@@ -11,7 +11,7 @@ npm install @node-tenant/tenant-core @node-tenant/tenant-mongodb mongodb
 ## Setup (recommended)
 
 ```js
-// tenant.js — yahi aapka poora multi-tenant setup hai
+// tenant.js — your whole multi-tenant setup
 import { createTenant } from '@node-tenant/tenant-core';
 import { createMongoAdapter } from '@node-tenant/tenant-mongodb';
 
@@ -22,7 +22,7 @@ export const tenant = createTenant({
 });
 ```
 
-**Yahan kya hua?** One adapter gives you the tenant list, `tenant.db('users')`, and one database per tenant if you want it. See [Database support](../../README.md#database-support).
+**What happened here?** One adapter gives you the tenant list, `tenant.db('users')`, and one database per tenant if you want it. See [Database support](../../README.md#database-support).
 
 ```js
 import { createMongoAdapter } from '@node-tenant/tenant-mongodb';
@@ -39,7 +39,7 @@ await adapter.close();
 // }
 ```
 
-**Yahan kya hua?** MongoDB has no schemas. Migrations use an external tool such as `migrate-mongo` (`tenant.migrate()` only prints a reminder).
+**What happened here?** MongoDB has no schemas. Migrations use an external tool such as `migrate-mongo` (`tenant.migrate()` only prints a reminder).
 
 ## Advanced: manual wiring
 
@@ -51,7 +51,7 @@ import { createMongoStorage } from '@node-tenant/tenant-storage-mongodb';
 import { createMongoDBDatabaseAdapter } from '@node-tenant/tenant-mongodb';
 
 const client = await new MongoClient('mongodb://127.0.0.1:27017').connect();
-const databases = createMongoDBDatabaseAdapter({ client }); // har tenant ka alag DB
+const databases = createMongoDBDatabaseAdapter({ client }); // a separate database per tenant
 
 const tenant = createTenant({
   strategy: 'database',
@@ -66,7 +66,7 @@ console.log(db.databaseName);
 // Output: tenant_acme
 ```
 
-**Yahan kya hua?** Creating Acme prepared its own database. `switchTenant()` returned that database.
+**What happened here?** Creating Acme prepared its own database. `switchTenant()` returned that database.
 
 ## API
 
