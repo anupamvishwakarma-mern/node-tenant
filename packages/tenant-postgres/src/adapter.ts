@@ -8,9 +8,39 @@ export type PostgresAdapterOptions = TenantAdapterOptions;
 
 const DDL_LOCK = 'node_tenant_ddl';
 
+/** Each pool's connected clients, so endPool() can wait until their sockets have really closed. */
+const liveClients = new WeakMap<Pool, Set<PoolClient>>();
+
+function newPool(config: pg.PoolConfig): Pool {
+  const pool = new pg.Pool(config);
+  const clients = new Set<PoolClient>();
+  liveClients.set(pool, clients);
+  pool.on('connect', (c) => {
+    clients.add(c);
+    c.once('end', () => clients.delete(c));
+  });
+  return pool;
+}
+
+/**
+ * End a pool and wait until every one of its connections has closed.
+ *
+ * pg-pool's own `end()` resolves as soon as idle clients leave its list, before their sockets close,
+ * and keeps its idle `error` listener on them. A `DROP DATABASE … WITH (FORCE)` issued right after
+ * would terminate those still-open backends (FATAL 57P01), and the pool would re-emit that as an
+ * `error` event nobody handles — crashing the process. So: wait for every client's `end`, and
+ * ignore errors from a pool that is shutting down (its clients are being discarded anyway).
+ */
+async function endPool(pool: Pool): Promise<void> {
+  pool.on('error', () => undefined);
+  const closed = [...(liveClients.get(pool) ?? [])].map((c) => new Promise<void>((resolve) => c.once('end', () => resolve())));
+  await pool.end();
+  await Promise.all(closed);
+}
+
 /** Build the PostgreSQL dialect for the shared SQL engine. */
 export function createPostgresDialect(connection: string): SqlDialect<Pool> {
-  const main = new pg.Pool({ connectionString: connection });
+  const main = newPool({ connectionString: connection });
   const tenantPools = new Map<string, Pool>();
   const schemaPools = new Map<string, Pool>();
 
@@ -18,7 +48,7 @@ export function createPostgresDialect(connection: string): SqlDialect<Pool> {
   const schemaPool = (name: string): Pool => {
     let p = schemaPools.get(name);
     if (!p) {
-      p = new pg.Pool({ connectionString: connection, options: `-c search_path=${assertSafeSqlName(name)}` });
+      p = newPool({ connectionString: connection, options: `-c search_path=${assertSafeSqlName(name)}` });
       schemaPools.set(name, p);
     }
     return p;
@@ -30,7 +60,7 @@ export function createPostgresDialect(connection: string): SqlDialect<Pool> {
     if (!p) {
       const url = new URL(connection);
       url.pathname = `/${assertSafeSqlName(target.name)}`;
-      p = new pg.Pool({ connectionString: url.toString() });
+      p = newPool({ connectionString: url.toString() });
       tenantPools.set(target.name, p);
     }
     return p;
@@ -140,7 +170,7 @@ export function createPostgresDialect(connection: string): SqlDialect<Pool> {
       const p = schemaPools.get(name);
       if (p) {
         schemaPools.delete(name);
-        await p.end();
+        await endPool(p);
       }
       await ddl({ kind: 'main' }, [`DROP SCHEMA IF EXISTS ${qi(assertSafeSqlName(name))} CASCADE`]);
     },
@@ -159,7 +189,7 @@ export function createPostgresDialect(connection: string): SqlDialect<Pool> {
       const p = tenantPools.get(name);
       if (p) {
         tenantPools.delete(name);
-        await p.end();
+        await endPool(p); // every connection closed before FORCE, or it would be killed mid-close
       }
       await main.query(`DROP DATABASE IF EXISTS ${qi(name)} WITH (FORCE)`);
     },
@@ -178,10 +208,10 @@ export function createPostgresDialect(connection: string): SqlDialect<Pool> {
 
     isUniqueViolation: (err) => (err as { code?: string })?.code === '23505',
     async close() {
-      for (const p of [...tenantPools.values(), ...schemaPools.values()]) await p.end();
+      for (const p of [...tenantPools.values(), ...schemaPools.values()]) await endPool(p);
       tenantPools.clear();
       schemaPools.clear();
-      await main.end();
+      await endPool(main);
     },
   };
   return dialect;
