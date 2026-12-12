@@ -265,11 +265,11 @@ These packages are on npm:
 
 These packages are being built. They are **not ready yet**. Please don't use them in production.
 
-### ✨ Flagship: `@node-tenant/tenant-ai` — coming soon
+### ✨ Flagship: `@node-tenant/ai` — coming soon
 
-> **tenant-ai — A tenant-aware AI chatbot layer.** A chatbot that talks straight to a tenant's database — and sees ONLY that tenant's data, by default. Most SaaS apps will want a chatbot like this soon, and this library will make it plug-and-play. Coming soon.
+> **tenant-ai — A secure data gateway for your own AI.** Bring your own AI. tenant-ai lets it answer questions about one tenant's data. The AI never gets your database. It can only ask the gateway, and the gateway checks every request. Coming soon.
 >
-> **The vision:** tenant-ai runs inside the tenant context. So every AI tool call sees only the current tenant's data. Every knowledge search is limited to that tenant too. You write no extra security code.
+> **The vision:** Your AI sends a small, structured question to the gateway. The gateway checks it and runs it, read-only, for the current tenant only. The tenant comes from the request, never from the AI. You list your models once. You write no query code.
 
 ### Other packages
 

@@ -40,6 +40,11 @@ export const docsNav: NavGroup[] = [
     items: [
       { href: "/docs/roadmap", label: "Coming soon" },
       { href: "/docs/tenant-ai", label: "tenant-ai ✨", badge: "soon" },
+      { href: "/docs/tenant-ai/quick-start", label: "↳ AI Quick Start" },
+      { href: "/docs/tenant-ai/security", label: "↳ AI Security Model" },
+      { href: "/docs/tenant-ai/features", label: "↳ Redact, definitions, …" },
+      { href: "/docs/tenant-ai/providers", label: "↳ AI providers, MCP" },
+      { href: "/docs/tenant-ai/production", label: "↳ Production checklist" },
       ...comingSoon
         .filter((i) => !i.preview)
         .map((i) => ({ href: `/docs/roadmap/${i.name}`, label: i.name, badge: "soon" })),

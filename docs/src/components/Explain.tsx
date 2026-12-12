@@ -7,7 +7,7 @@ export function Explain({ children }: { children: React.ReactNode }) {
   );
 }
 
-const terms: Array<[string, string]> = [
+const defaultTerms: Array<[string, string]> = [
   ["Tenant", "One customer of your app, e.g. \"Acme Corp\"."],
   ["Strategy", "How tenant data is kept apart: shared database, schema, or own database."],
   ["Resolver", "How the library finds the tenant from a request, e.g. from the subdomain."],
@@ -16,7 +16,7 @@ const terms: Array<[string, string]> = [
 ];
 
 /** The "Terms" box: every term defined in one line. */
-export function TermsBox() {
+export function TermsBox({ terms = defaultTerms }: { terms?: Array<[string, string]> }) {
   return (
     <div className="not-prose my-6 rounded-lg border border-gray-200 bg-gray-50 p-4">
       <div className="mb-2 text-sm font-bold uppercase tracking-wide text-gray-500">Terms</div>

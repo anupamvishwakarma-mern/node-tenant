@@ -738,3 +738,443 @@ const result = await pool.request()
   .input('min', 100)
   .query('SELECT * FROM [tenant_acme].[invoices] WHERE amount > @min'); // you write the schema name yourself
 console.log(result.recordset);`;
+
+// ─── tenant-ai ───────────────────────────────────────────────────────────────
+// `@snippet js ai-file`  = saved as a file (name = first comment line) in
+//   packages/tenant-ai/test/docs-harness, next to the quick start's db.js / models.js / tenant.js.
+// `@snippet js ai-run`   = RUN there in this order on a real MongoDB; what it prints must equal
+//   its `// Output:` (packages/tenant-ai/src/__tests__/docs-snippets.test.ts).
+// `@snippet js ai-check` = needs a real AI account or server, so it is not run: the test parses it
+//   and checks that every name it imports exists in that package (or subpath).
+// The harness starts like the quick start: tenants acme + globex, user Rahul in acme.
+
+export const aiTree = `my-tenant-app/
+├── db.js         from the quick start
+├── models.js     from the quick start
+├── tenant.js     from the quick start
+├── server.js     from the quick start (you add one route)
+├── ai.js         NEW: the AI gateway
+└── test-llm.js   NEW: a pretend AI, for trying without an AI account`;
+
+export const aiInstall = `npm install @node-tenant/ai`;
+
+/** @snippet js ai-file */
+export const aiJs = `// ai.js — the AI gateway. List the models the AI may read.
+import { createTenantAI } from '@node-tenant/ai';
+import { tenant } from './tenant.js';
+import { User } from './models.js';
+
+export const ai = createTenantAI({ tenant, models: [User] });`;
+
+/** @snippet js ai-run */
+export const aiPreview = `import './db.js';
+import { ai } from './ai.js';
+
+console.log(ai.preview());
+// Output:
+// tenant-ai preview — what the AI can see
+//
+// User  (needs 'read' permission)
+//   fields:    name:string, email:string, id:id
+//   relations: (none)
+//   hidden:    tenantId, __v
+//
+// limits: maxRows 50, maxJoinDepth 2, maxGroupBy 2, timeout 5000ms, maxFilters 10, maxIterations 5
+// rate limits: per tenant 120 per 60s, per user 30 per 60s
+// tool: query_data (read-only). No raw queries. No writes. Tenant comes from the request, never from the AI.`;
+
+/** @snippet js ai-run */
+export const aiQuery = `import './db.js';
+import { tenant } from './tenant.js';
+import { ai } from './ai.js';
+
+const user = { id: 'admin-1', permission: 'read' }; // in your app: from your login
+const result = await tenant.runAsTenant('acme', () =>
+  ai.query({ model: 'User', select: ['name', 'email'] }, { user }),
+);
+console.log(result.rows);
+// Output: [ { name: 'Rahul', email: 'rahul@acme.com' } ]`;
+
+/** @snippet js ai-file */
+export const aiTestLlm = `// test-llm.js — a pretend AI, so you can try tenant-ai without an AI account.
+// Round 1: it asks the gateway for the user names. Round 2: it answers from the data.
+export async function testLLM({ messages }) {
+  const last = messages[messages.length - 1];
+  if (last.role !== 'tool') {
+    return { toolCalls: [{ id: 'call-1', name: 'query_data', arguments: { model: 'User', select: ['name'] } }] };
+  }
+  const data = JSON.parse(last.content); // what the gateway sent back
+  const names = data.result.rows.map((u) => u.name);
+  return { text: 'Users: ' + names.join(', ') };
+}`;
+
+/** @snippet js ai-run */
+export const aiAsk = `import './db.js';
+import { tenant } from './tenant.js';
+import { ai } from './ai.js';
+import { testLLM } from './test-llm.js';
+
+const user = { id: 'admin-1', permission: 'read' };
+const answer = await tenant.runAsTenant('acme', () =>
+  ai.ask('Who are our users?', { llm: testLLM, user }),
+);
+console.log(answer);
+// Output: Users: Rahul`;
+
+export const aiInstallOpenai = `npm install openai`;
+
+/** @snippet js ai-check */
+export const aiServerRoute = `// server.js — add this route AFTER app.use(tenant.middleware())
+import OpenAI from 'openai';
+import { openaiLLM } from '@node-tenant/ai/openai';
+import { ai } from './ai.js';
+
+// new OpenAI() reads OPENAI_API_KEY from the environment
+const llm = openaiLLM({ client: new OpenAI(), model: 'gpt-5' });
+
+app.post('/ask', async (req, res) => {
+  // Anyone can type another subdomain or header. Check the logged-in user belongs to THIS tenant.
+  // (req.user comes from YOUR login; tenant is already imported in server.js)
+  if (!req.user || req.user.tenantId !== tenant.current().id) {
+    return res.status(403).json({ error: 'FORBIDDEN' });
+  }
+  // The user comes from YOUR login, never from the request body
+  const user = { id: req.user.id, permission: req.user.role === 'admin' ? 'admin' : 'read' };
+  try {
+    const answer = await ai.ask(req.body.question, { llm, user });
+    res.json({ answer });
+  } catch (err) {
+    res.status(400).json({ error: err.code });
+  }
+});`;
+
+export const aiCurl = `# Log in as an Acme user first (your login route saves the session cookie in cookies.txt)
+curl -X POST http://acme.localhost:3000/ask -b cookies.txt -H "content-type: application/json" -d '{"question":"Who are our users?"}'
+# Output (a real AI words it its own way): {"answer":"Acme has one user: Rahul (rahul@acme.com)."}
+
+# The same login on Globex's subdomain is refused
+curl -X POST http://globex.localhost:3000/ask -b cookies.txt -H "content-type: application/json" -d '{"question":"Who are our users?"}'
+# Output: {"error":"FORBIDDEN"}`;
+
+/** @snippet js ai-check */
+export const aiAnthropic = `// npm install @anthropic-ai/sdk
+import Anthropic from '@anthropic-ai/sdk';
+import { anthropicLLM } from '@node-tenant/ai/anthropic';
+
+// new Anthropic() reads ANTHROPIC_API_KEY
+const llm = anthropicLLM({ client: new Anthropic(), model: 'claude-opus-5-5' });`;
+
+/** @snippet js ai-check */
+export const aiGemini = `// npm install @google/genai
+import { GoogleGenAI } from '@google/genai';
+import { geminiLLM } from '@node-tenant/ai/gemini';
+
+// new GoogleGenAI({}) reads GEMINI_API_KEY
+const llm = geminiLLM({ client: new GoogleGenAI({}), model: 'gemini-2.5-pro' });`;
+
+/** @snippet js ai-check */
+export const aiLocal = `// A local model with Ollama (or vLLM, LM Studio): they speak the OpenAI format
+import OpenAI from 'openai';
+import { openaiLLM } from '@node-tenant/ai/openai';
+
+const client = new OpenAI({ baseURL: 'http://localhost:11434/v1', apiKey: 'ollama' });
+const llm = openaiLLM({ client, model: 'llama3.1' });`;
+
+// ─── tenant-ai: security model ──────────────────────────────────────────────
+
+/** @snippet js ai-run */
+export const aiGlobexUser = `import './db.js';
+import { tenant } from './tenant.js';
+import { User } from './models.js';
+
+// Give Globex a user too, so we can try to steal it
+await tenant.runAsTenant('globex', () => User.create({ name: 'Sam', email: 'sam@globex.com' }));
+console.log('added');
+// Output: added`;
+
+/** @snippet js ai-run */
+export const aiAttack = `import './db.js';
+import { tenant } from './tenant.js';
+import { ai } from './ai.js';
+
+const user = { id: 'admin-1', permission: 'read' };
+const globex = await tenant.getTenant('globex');
+
+// The request is for Acme. A fooled (or hostile) AI tries to read Globex's users.
+const attacks = [
+  { model: 'User', tenantId: globex.id },
+  { model: 'User', filters: [{ field: 'tenantId', op: 'eq', value: globex.id }] },
+  { model: 'User', filters: [{ field: 'email', op: 'contains', value: 'globex' }] },
+];
+for (const plan of attacks) {
+  try {
+    const r = await tenant.runAsTenant('acme', () => ai.query(plan, { user }));
+    console.log('rows:', r.rows.length);
+  } catch (err) {
+    console.log('refused:', err.code);
+  }
+}
+// Output:
+// refused: INVALID_PLAN
+// refused: INVALID_PLAN
+// rows: 0`;
+
+/** @snippet js ai-run */
+export const aiNoTenant = `import './db.js';
+import { ai } from './ai.js';
+
+// No runAsTenant and no request: there is no tenant, so nothing runs
+try {
+  await ai.query({ model: 'User' }, { user: { id: 'admin-1', permission: 'read' } });
+} catch (err) {
+  console.log(err.code);
+}
+// Output: NO_TENANT`;
+
+/** @snippet js ai-run */
+export const aiAudit = `import './db.js';
+import { tenant } from './tenant.js';
+
+const acme = await tenant.getTenant('acme');
+const logs = await tenant.storage.listAuditLogs(acme.id, 3); // newest first
+for (const log of logs) {
+  console.log(log.action, log.metadata.outcome, log.metadata.code ?? '-');
+}
+// Output:
+// ai.query accepted -
+// ai.query rejected INVALID_PLAN
+// ai.query rejected INVALID_PLAN`;
+
+// ─── tenant-ai: hide and redact ─────────────────────────────────────────────
+
+/** @snippet js ai-run */
+export const aiHide = `import './db.js';
+import { createTenantAI } from '@node-tenant/ai';
+import { tenant } from './tenant.js';
+import { User } from './models.js';
+
+const ai = createTenantAI({ tenant, models: [User], hide: ['User.email'] });
+console.log(ai.preview().split('\\n')[3]);
+// Output:   fields:    name:string, id:id`;
+
+/** @snippet js ai-run */
+export const aiRedact = `import './db.js';
+import { createTenantAI } from '@node-tenant/ai';
+import { tenant } from './tenant.js';
+import { User } from './models.js';
+
+const user = { id: 'admin-1', permission: 'read' };
+const plan = { model: 'User', select: ['name', 'email'] };
+const read = (ai) => tenant.runAsTenant('acme', () => ai.query(plan, { user }));
+
+const masked = await read(createTenantAI({ tenant, models: [User], redact: ['email'] }));
+const hashed = await read(createTenantAI({ tenant, models: [User], redact: { email: 'hash' } }));
+const dropped = await read(createTenantAI({ tenant, models: [User], redact: { email: 'drop' } }));
+
+console.log(masked.rows[0]);
+console.log(hashed.rows[0].email.startsWith('hash:'));
+console.log(dropped.rows[0]);
+// Output:
+// { name: 'Rahul', email: '[redacted]' }
+// true
+// { name: 'Rahul' }`;
+
+/** @snippet js ai-run */
+export const aiDetectPii = `import './db.js';
+import mongoose from 'mongoose';
+import { tenantIdPlugin } from '@node-tenant/tenant-mongoose';
+import { createTenantAI } from '@node-tenant/ai';
+import { tenant } from './tenant.js';
+
+// A support-ticket model: customers type anything into "body"
+const ticketSchema = new mongoose.Schema({ subject: String, body: String });
+ticketSchema.plugin(tenantIdPlugin);
+const Ticket = mongoose.model('Ticket', ticketSchema);
+
+const ai = createTenantAI({ tenant, models: [Ticket], detectPII: true });
+const user = { id: 'admin-1', permission: 'read' };
+const r = await tenant.runAsTenant('acme', async () => {
+  await Ticket.create({ subject: 'Refund', body: 'Mail me at sara@mail.com or call +91 98765 43210' });
+  return ai.query({ model: 'Ticket', select: ['body'] }, { user });
+});
+console.log(r.rows[0].body);
+console.log(r.redacted);
+// Output:
+// Mail me at [redacted:email] or call [redacted:phone]
+// [ 'Ticket.body:email', 'Ticket.body:phone' ]`;
+
+// ─── tenant-ai: definitions ─────────────────────────────────────────────────
+
+/** @snippet js ai-run */
+export const aiDefinitions = `import './db.js';
+import { createTenantAI } from '@node-tenant/ai';
+import { tenant } from './tenant.js';
+import { User } from './models.js';
+
+const ai = createTenantAI({
+  tenant,
+  models: [User],
+  definitions: {
+    'company user': 'User where email contains "@acme.com"',
+  },
+});
+const user = { id: 'admin-1', permission: 'read' };
+const r = await tenant.runAsTenant('acme', () =>
+  ai.query({ definition: 'company user', count: true }, { user }),
+);
+console.log(r.count);
+// Output: 1`;
+
+/** @snippet js ai-run */
+export const aiDefinitionBad = `import './db.js';
+import { createTenantAI } from '@node-tenant/ai';
+import { tenant } from './tenant.js';
+import { User } from './models.js';
+
+try {
+  createTenantAI({ tenant, models: [User], definitions: { 'globex users': 'User where tenantId = "globex"' } });
+} catch (err) {
+  console.log(err.code);
+}
+// Output: CONFIG`;
+
+// ─── tenant-ai: knowledge search ────────────────────────────────────────────
+
+/** @snippet js ai-run */
+export const aiKnowledge = `import './db.js';
+import { createTenantAI, createTenantKnowledge } from '@node-tenant/ai';
+import { tenant } from './tenant.js';
+import { User } from './models.js';
+
+// A pretend embedding (counts letters), so this runs without an AI account
+const embed = async (texts) =>
+  texts.map((t) => [...'abcdefghijklmnopqrstuvwxyz'].map((c) => t.toLowerCase().split(c).length - 1));
+
+const knowledge = createTenantKnowledge({ tenant, embed });
+await tenant.runAsTenant('acme', () => knowledge.ingest({ source: 'refunds.md', text: 'Acme refunds within 30 days.' }));
+await tenant.runAsTenant('globex', () => knowledge.ingest({ source: 'secret.md', text: 'Globex refunds within 7 days.' }));
+
+const ai = createTenantAI({ tenant, models: [User], knowledge });
+const user = { id: 'admin-1', permission: 'read' };
+const hits = await tenant.runAsTenant('acme', () => ai.search('Globex refunds within 7 days', { user }));
+console.log(hits.map((h) => h.source + ': ' + h.text));
+// Output: [ 'refunds.md: Acme refunds within 30 days.' ]`;
+
+/** @snippet js ai-check */
+export const aiKnowledgeProd = `import mongoose from 'mongoose';
+import OpenAI from 'openai';
+import { createMongooseKnowledgeStore, createTenantKnowledge } from '@node-tenant/ai';
+import { tenant } from './tenant.js';
+
+// Chunks live in your MongoDB. The store filters by tenant INSIDE the query.
+const chunkSchema = new mongoose.Schema({
+  tenantId: { type: String, required: true, index: true },
+  source: String,
+  permission: String,
+  tags: [String],
+  text: String,
+  vector: [Number],
+  createdAt: { type: Date, default: Date.now },
+});
+const KnowledgeChunk = mongoose.model('KnowledgeChunk', chunkSchema);
+
+const openai = new OpenAI();
+const embed = async (texts) => {
+  const res = await openai.embeddings.create({ model: 'text-embedding-3-small', input: texts });
+  return res.data.map((d) => d.embedding);
+};
+
+export const knowledge = createTenantKnowledge({ tenant, embed, store: createMongooseKnowledgeStore(KnowledgeChunk) });`;
+
+// ─── tenant-ai: write actions ───────────────────────────────────────────────
+// These change data, so they run LAST.
+
+/** @snippet js ai-run */
+export const aiPropose = `import './db.js';
+import { createTenantAI } from '@node-tenant/ai';
+import { tenant } from './tenant.js';
+import { User } from './models.js';
+
+const ai = createTenantAI({ tenant, models: [User], writes: { allow: { User: { update: ['name'] } } } });
+const manager = { id: 'manager-1', permission: 'write' };
+
+await tenant.runAsTenant('acme', async () => {
+  const rahul = await User.findOne({ name: 'Rahul' });
+  // This is what the AI's propose_change tool does:
+  const action = await ai.propose({ model: 'User', action: 'update', id: rahul.id, values: { name: 'Rahul Sharma' } }, { user: manager });
+  console.log(action.status, (await User.findById(rahul.id)).name);
+
+  // A person clicks "Approve" in your app:
+  const done = await ai.approve(action.id, { user: manager });
+  console.log(done.status, (await User.findById(rahul.id)).name);
+});
+// Output:
+// pending Rahul
+// executed Rahul Sharma`;
+
+/** @snippet js ai-run */
+export const aiApproveOtherTenant = `import './db.js';
+import { createTenantAI } from '@node-tenant/ai';
+import { tenant } from './tenant.js';
+import { User } from './models.js';
+
+const ai = createTenantAI({ tenant, models: [User], writes: { allow: { User: { update: ['name'] } } } });
+const manager = { id: 'manager-1', permission: 'write' };
+
+const action = await tenant.runAsTenant('acme', async () => {
+  const user = await User.findOne({ name: 'Rahul Sharma' });
+  return ai.propose({ model: 'User', action: 'update', id: user.id, values: { name: 'Hacked' } }, { user: manager });
+});
+try {
+  await tenant.runAsTenant('globex', () => ai.approve(action.id, { user: manager }));
+} catch (err) {
+  console.log(err.code);
+}
+// Output: NOT_FOUND`;
+
+// ─── tenant-ai: MCP and production ──────────────────────────────────────────
+
+/** @snippet js ai-check */
+export const aiMcp = `// mcp.js — an MCP endpoint for AI agents (Claude Desktop, IDEs, ...)
+// npm install @modelcontextprotocol/sdk
+import http from 'node:http';
+import './db.js';
+import { createTenantAIMcpHttpHandler } from '@node-tenant/ai/mcp';
+import { tenant } from './tenant.js';
+import { ai } from './ai.js';
+import { findApiKey } from './api-keys.js'; // YOUR table: each key belongs to ONE tenant and user
+
+const mcp = createTenantAIMcpHttpHandler({
+  ai,
+  tenant,
+  allowedOrigins: ['https://app.example.com'],
+  authenticate: async (req) => {
+    const key = await findApiKey(req.headers.authorization); // runs on EVERY request
+    if (!key) return null; // → 401
+    return { tenant: key.tenantSlug, user: { id: key.userId, permission: 'read' }, scopes: ['tenant-ai:read'] };
+  },
+});
+
+http.createServer(mcp.handle).listen(3001);`;
+
+/** @snippet js ai-check */
+export const aiProduction = `// ai.js — production setup
+import mongoose from 'mongoose';
+import { tenantIdPlugin } from '@node-tenant/tenant-mongoose';
+import { createTenantAI } from '@node-tenant/ai';
+import { tenant } from './tenant.js';
+
+// 1. A second connection with a database user that can ONLY read
+const readOnly = mongoose.createConnection(process.env.MONGO_READONLY_URI);
+const userSchema = new mongoose.Schema({ name: String, email: String });
+userSchema.plugin(tenantIdPlugin);
+const User = readOnly.model('User', userSchema);
+
+export const ai = createTenantAI({
+  tenant,
+  models: [User],
+  readOnlyConnection: true,                // you promise step 1; production refuses to start without it
+  auditHashKey: process.env.AI_AUDIT_KEY, // same audit hashes after a restart
+  redact: { email: 'hash' },
+  detectPII: true,
+});`;
