@@ -23,6 +23,7 @@ const targets = [
   '@node-tenant/tenant-sqlserver',
   '@node-tenant/tenant-prisma',
   '@node-tenant/tenant-storage-prisma',
+  '@node-tenant/ai',
   'example-express-any-database',
 ];
 

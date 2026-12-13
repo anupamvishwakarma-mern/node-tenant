@@ -1,0 +1,6 @@
+generated/
+generated-pg/
+generated-mysql/
+generated-mssql/
+*.db
+*.db-journal

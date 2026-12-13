@@ -1,33 +1,33 @@
-/** tenant-ai — future flagship. Documentation only; NOT implemented/released yet. Keep in sync with README.md. */
+/** tenant-ai — future flagship. Phases 1–6 code exists in packages/tenant-ai (one package; subpaths /openai, /anthropic, /gemini, /mcp) but is NOT released yet. Keep in sync with README.md. */
 export const tenantAi = {
   name: "tenant-ai",
-  tagline: "A tenant-aware AI chatbot layer.",
-  /** Card copy from the maintainer's brief. */
+  tagline: "A secure data gateway for your own AI.",
+  /** Card copy. The AI never connects to the database (see process.md §8). */
   pitch:
-    "A chatbot that talks straight to a tenant's database — and sees ONLY that tenant's data, by default. Most SaaS apps will want a chatbot like this soon, and this library will make it plug-and-play. Coming soon.",
-  /** The vision in 3-4 simple sentences. */
+    "Bring your own AI. tenant-ai lets it answer questions about one tenant's data. The AI never gets your database. It can only ask the gateway, and the gateway checks every request. Coming soon.",
+  /** The vision in 4 short sentences. */
   vision: [
-    "tenant-ai runs inside the tenant context.",
-    "So every AI tool call sees only the current tenant's data.",
-    "Every knowledge search is limited to that tenant too.",
-    "You write no extra security code.",
+    "Your AI sends a small, structured question to the gateway.",
+    "The gateway checks it and runs it, read-only, for the current tenant only.",
+    "The tenant comes from the request, never from the AI.",
+    "You list your models once. You write no query code.",
   ],
   points: [
     {
-      title: "Answers from the tenant's own data",
-      text: "\"How many open orders do we have?\" The chatbot asks only that tenant's database.",
+      title: "Any AI",
+      text: "OpenAI, Anthropic, Gemini or a local model. tenant-ai bundles no AI library.",
     },
     {
-      title: "Runs tools safely",
-      text: "Every tool call runs as the current tenant. It sees and changes only that tenant's records.",
+      title: "Read-only and checked",
+      text: "The AI can't write SQL or Mongo queries. The gateway checks every field, filter and limit first.",
     },
     {
-      title: "Knowledge per tenant",
-      text: "Search (RAG) looks only at documents of the current tenant.",
+      title: "Secrets stay hidden",
+      text: "Fields like password, token or apiKey are hidden by default. You can hide or mask more.",
     },
     {
-      title: "No extra setup",
-      text: "It reuses the tenant that tenant.middleware() already found.",
+      title: "Everything is logged",
+      text: "Every AI query, allowed or refused, goes to your audit log.",
     },
   ],
 };

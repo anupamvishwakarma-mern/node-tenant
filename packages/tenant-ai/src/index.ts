@@ -1,166 +1,70 @@
-import { TenantContextManager, type TenantContext, type TenantManager } from '@node-tenant/tenant-core';
-
-// ─── Tool definition ──────────────────────────────────────────────────────────
-
-export interface AITool<TInput = unknown, TOutput = unknown> {
-  name: string;
-  description: string;
-  inputSchema: Record<string, unknown>;
-  execute: (input: TInput, ctx: TenantContext) => Promise<TOutput>;
-}
-
-// ─── Knowledge base ───────────────────────────────────────────────────────────
-
-export interface KnowledgeBase {
-  name: string;
-  /** Retrieve relevant context chunks for a query within the active tenant. */
-  retrieve: (query: string, ctx: TenantContext) => Promise<string[]>;
-}
-
-// ─── TenantAI ─────────────────────────────────────────────────────────────────
-
-export interface TenantAIOptions {
-  manager: TenantManager;
-  /** Anthropic API key (or set ANTHROPIC_API_KEY env var) */
-  apiKey?: string;
-  /** Model ID. Defaults to claude-sonnet-4-6 */
-  model?: string;
-  /** System prompt prefix injected before tenant context */
-  systemPromptPrefix?: string;
-}
-
-export class TenantAI {
-  private readonly tools = new Map<string, AITool>();
-  private readonly knowledgeBases = new Map<string, KnowledgeBase>();
-  private readonly manager: TenantManager;
-  private readonly apiKey: string;
-  private readonly model: string;
-  private readonly systemPromptPrefix: string;
-
-  constructor(options: TenantAIOptions) {
-    this.manager = options.manager;
-    this.apiKey = options.apiKey ?? process.env['ANTHROPIC_API_KEY'] ?? '';
-    this.model = options.model ?? 'claude-sonnet-4-6';
-    this.systemPromptPrefix = options.systemPromptPrefix ?? '';
-  }
-
-  /**
-   * Register a tenant-aware AI tool.
-   * The tool executor receives the current TenantContext automatically.
-   */
-  registerTool<TInput, TOutput>(tool: AITool<TInput, TOutput>): this {
-    this.tools.set(tool.name, tool as AITool);
-    return this;
-  }
-
-  /**
-   * Register a knowledge base for RAG within tenant context.
-   */
-  registerKnowledgeBase(kb: KnowledgeBase): this {
-    this.knowledgeBases.set(kb.name, kb);
-    return this;
-  }
-
-  /**
-   * Send a chat message with full tenant context injected.
-   * Uses the Anthropic Messages API.
-   */
-  async chat(messages: Array<{ role: 'user' | 'assistant'; content: string }>): Promise<string> {
-    const ctx = TenantContextManager.currentOrThrow();
-    return this._invoke(messages, ctx);
-  }
-
-  /**
-   * Ask a one-shot question in the current tenant context.
-   */
-  async ask(question: string): Promise<string> {
-    return this.chat([{ role: 'user', content: question }]);
-  }
-
-  private async _invoke(
-    messages: Array<{ role: 'user' | 'assistant'; content: string }>,
-    ctx: TenantContext,
-  ): Promise<string> {
-    const { default: Anthropic } = await import('@anthropic-ai/sdk').catch(() => {
-      throw new Error(
-        '[tenant-ai] @anthropic-ai/sdk is required. Install it: npm install @anthropic-ai/sdk',
-      );
-    });
-
-    const client = new Anthropic({ apiKey: this.apiKey });
-
-    // Build RAG context from all knowledge bases
-    const lastUserMessage = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
-    const kbChunks: string[] = [];
-    for (const kb of this.knowledgeBases.values()) {
-      const chunks = await kb.retrieve(lastUserMessage, ctx);
-      kbChunks.push(...chunks);
-    }
-
-    const systemPrompt = [
-      this.systemPromptPrefix,
-      `You are an AI assistant operating within tenant "${ctx.slug}" (id: ${ctx.id}).`,
-      ctx.organizationId
-        ? `This tenant belongs to organization: ${ctx.organizationId}.`
-        : '',
-      'IMPORTANT: You must NEVER expose data from other tenants. Respect tenant isolation.',
-      kbChunks.length > 0
-        ? `\n\nRelevant context:\n${kbChunks.map((c, i) => `[${i + 1}] ${c}`).join('\n')}`
-        : '',
-    ]
-      .filter(Boolean)
-      .join('\n');
-
-    // Build tool definitions for Anthropic API
-    const tools = Array.from(this.tools.values()).map((t) => ({
-      name: t.name,
-      description: t.description,
-      input_schema: t.inputSchema,
-    }));
-
-    const response = await client.messages.create({
-      model: this.model,
-      max_tokens: 4096,
-      system: systemPrompt,
-      messages,
-      stream: false,
-      ...(tools.length > 0 ? { tools } : {}),
-    } as Parameters<typeof client.messages.create>[0] & { stream: false });
-
-    const msg = response as unknown as {
-      content: Array<{ type: string; name?: string; input?: unknown; text?: string }>;
-    };
-
-    // Handle tool use
-    for (const block of msg.content) {
-      if (block.type === 'tool_use' && block.name) {
-        const tool = this.tools.get(block.name);
-        if (tool) {
-          await this._assertTenantToolAccess(block.name, ctx);
-          const result = await tool.execute(block.input, ctx);
-          return JSON.stringify(result);
-        }
-      }
-    }
-
-    const textBlock = msg.content.find((b) => b.type === 'text');
-    return textBlock?.text ?? '';
-  }
-
-  private async _assertTenantToolAccess(toolName: string, ctx: TenantContext): Promise<void> {
-    // Override this method to add permission checks before tool execution.
-    // By default all tools are permitted within the current tenant context.
-    const _ = { toolName, ctx };
-  }
-}
-
-// ─── Plugin factory ───────────────────────────────────────────────────────────
-
-export function createTenantAIPlugin(ai: TenantAI) {
-  return {
-    name: '@node-tenant/tenant-ai',
-    onInstall: () => {
-      console.log('[tenant-ai] TenantAI plugin installed');
-    },
-  };
-}
+/**
+ * @node-tenant/ai — a secure data gateway between YOUR AI and the current tenant's data.
+ *
+ * The AI never gets your database: it can only send a structured query plan, which the
+ * gateway validates, scopes to the tenant from the request context, runs read-only,
+ * filters, and audits. No AI SDK is bundled — bring any provider or a local model.
+ */
+export { createTenantAI, dataMessage as formatQueryResult, knowledgeMessage as formatKnowledgeResult } from './gateway.js';
+export {
+  chunkText,
+  createMemoryConversationStore,
+  createMemoryKnowledgeStore,
+  createMongooseKnowledgeStore,
+  createPrismaKnowledgeStore,
+  createTenantKnowledge,
+  MAX_KNOWLEDGE_HITS,
+  scopedKey,
+} from './knowledge.js';
+export type {
+  ConversationStore,
+  ConversationTurn,
+  EmbedFunction,
+  IngestOptions,
+  KnowledgeChunk,
+  KnowledgeHit,
+  KnowledgeOptions,
+  KnowledgeSearch,
+  KnowledgeStore,
+  TenantKnowledge,
+} from './knowledge.js';
+export type { AskOptions, SearchOptions, QueryOptions, QueryResult, TenantAI, TenantAIOptions, TenantLike } from './gateway.js';
+export { TenantAIError, isRetryable } from './errors.js';
+export type { TenantAIErrorCode } from './errors.js';
+export { KNOWLEDGE_TOOL_NAME, QUERY_TOOL_NAME } from './prompt.js';
+export { createMemoryActionStore, PROPOSE_TOOL_NAME, proposalMessage as formatProposalResult } from './writes.js';
+export type { ActionStatus, PendingAction, PendingActionStore, WriteRules, WritesOptions } from './writes.js';
+export { SENSITIVE_TERMS, isSensitiveFieldName } from './sensitive.js';
+export { REDACTED } from './output.js';
+export { PII_PATTERNS, REDACT_STRATEGIES } from './redact.js';
+export type { DefinitionFilter, DefinitionInput, DefinitionObject } from './definitions.js';
+export type { PiiPattern, RedactStrategy } from './redact.js';
+export { createMongooseDiscovery } from './discovery/mongoose.js';
+export { createPrismaDiscovery } from './discovery/prisma.js';
+export { AGGREGATE_FNS, FILTER_OPS } from './types.js';
+export type {
+  AIAuditEntry,
+  AILimits,
+  AIModelSource,
+  AIUser,
+  AggregateFn,
+  CompiledFilter,
+  CompiledInclude,
+  CompiledQuery,
+  DiscoveredEntity,
+  DiscoveredField,
+  DiscoveredRelation,
+  DiscoveryAdapter,
+  ExecutionContext,
+  ExecutorResult,
+  FieldType,
+  FilterOp,
+  LLMFunction,
+  LLMMessage,
+  LLMResponse,
+  LLMToolCall,
+  PlanValue,
+  QueryPlan,
+  RateLimit,
+  ToolDefinition,
+} from './types.js';

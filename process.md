@@ -35,7 +35,7 @@ packageinstallation.md  Release guide (maintainer)
 | **PRISMA** (released from 0.2.0) | `tenant-prisma`, `tenant-storage-prisma` | Same bar as REQUIRED: tests (SQLite + real PostgreSQL, Prisma 5/6/7) + verified docs. In `publish-all.ps1` / `pnpm release`. `@prisma/client` peer range `>=5.0.0 <8` = only tested majors. |
 | **OPTIONAL** (coming soon) | `tenant-nestjs`, `tenant-next`, `tenant-cli` | "Coming soon" in docs. Don't promote or publish until they meet the REQUIRED bar. |
 | **DELAYED** (do not touch) | `tenant-fastify`, `tenant-typeorm`, `tenant-storage-typeorm`, `tenant-sequelize`, `tenant-storage-sequelize`, `tenant-organizations`, `tenant-relations` | No edits, no docs, no publishing. |
-| **COMING SOON — FLAGSHIP** (docs only, no code yet) | `tenant-ai` | Documented as the future flagship. **Do not implement.** See §8. |
+| **FLAGSHIP — IN DEVELOPMENT** (not released) | `tenant-ai` | Phases 1–6 built + tested on 5 databases. ONE package, npm name `@node-tenant/ai` (folder `packages/tenant-ai`), with subpath exports `/openai`, `/anthropic`, `/gemini`, `/mcp` (the separate `tenant-ai-*` packages were merged in on 2026-12-10 and never published). Docs site keeps it "Coming soon" until the maintainer releases it. Follow §8; every phase gated by S1–S13. No provider SDK in the core entry or the converters, ever; only `/mcp` uses `@modelcontextprotocol/sdk` (optional peer). Not in `publish-all.ps1` / `pnpm release`. |
 
 ## 3. Coding rules
 
@@ -167,6 +167,8 @@ export TENANT_TEST_MONGO_URI=mongodb://127.0.0.1:27017
 pnpm --filter @node-tenant/tenant-mongoose test              # + real MongoDB
 pnpm --filter @node-tenant/tenant-storage-mongodb test       # + real MongoDB (races, indexes)
 pnpm --filter example-express-mongodb-mongoose test          # quick start e2e
+pnpm --filter @node-tenant/ai test                     # AI gateway: security suite direct + through /openai /anthropic /gemini /mcp, on SQLite (+ Mongo/PG/MySQL/MSSQL when their env vars are set)
+pnpm --filter @node-tenant/ai build && node scripts/check-ai-imports.mjs   # core entry + converters import NO provider SDK (also part of pnpm test:adapters)
 node scripts/verify-doc-outputs.mjs                          # every // Output: (adapter-run snippets also need TENANT_TEST_PG_URL / _MYSQL_URL / _MSSQL_URL)
 pnpm --filter docs lint && pnpm --filter docs build          # docs site
 ```
@@ -213,8 +215,93 @@ node <repo>/scripts/check-doc-snippets.mjs /tmp/my-tenant-app
 - Page `/docs/tenant-prisma` (covers tenant-prisma + tenant-storage-prisma; `/docs/tenant-storage-prisma` redirects to it). Its code: `prismaDbJs` / `prismaTenantJs` generated from `examples/express-prisma-postgres` by `sync-quickstart.mjs`, and `@snippet js prisma-run` snippets that `packages/tenant-prisma/src/__tests__/docs-snippets.sqlite.test.ts` RUNS on SQLite (`test/docs-harness`). That test also keeps `packages/tenant-prisma/README.md` identical to the verified code. `check-doc-snippets.mjs` skips `prisma-run`.
 - Stale CSS in dev → stop the server, delete `docs/.next/dev`.
 
-## 8. tenant-ai (future flagship) — before development starts
+## 8. tenant-ai — secure, bring-your-own-AI data gateway
 
-- Status: **documentation only**. Do not implement or publish until the maintainer starts it.
-- **Before any tenant-ai work: replace the hardcoded default model `claude-sonnet-4-6` (`packages/tenant-ai/src/index.ts:26,43`) with the latest Claude model, and move it into config** (e.g. a documented `DEFAULT_MODEL` constant + `TenantAIOptions.model` + env override) instead of a string literal in two places.
-- Design principle: every AI tool call and retrieval runs inside the tenant context → automatically isolated per tenant.
+**What it is.** NOT an AI client. A gateway between the user's own AI (any provider or a local model) and the tenant's data. The AI never connects to the database, never sees connection strings, schema internals or other tenants, and cannot write SQL / Mongo queries. It can only call a fixed set of tools with structured arguments; the gateway validates and compiles them.
+
+```
+User's AI (untrusted) → tenant-ai gateway (policy + validation) → tenant-scoped executor → database
+```
+
+**Package: tenant-ai is ONE package with subpaths** (`packages/tenant-ai`; tsup entries `src/index.ts`, `src/<provider>/index.ts`, ESM + CJS + types, `splitting: true` so every subpath shares one copy of the core)
+
+| Import | Source | What | Imports at runtime |
+|---|---|---|---|
+| `@node-tenant/ai` | `src/index.ts` | the gateway (phases 1, 3, 4, 5, 6) | `tenant-core` only; `mongoose` / `@prisma/client` are optional peers, never imported (duck typing) |
+| `@node-tenant/ai/openai` | `src/openai/` | `openaiLLM({ client, model })` + converters (Chat Completions; also Ollama / vLLM / LM Studio / Azure via `baseURL`) | nothing — no SDK, not even its types; the user installs `openai` and passes the client (`OpenAIClientLike`) |
+| `@node-tenant/ai/anthropic` | `src/anthropic/` | `anthropicLLM({ client, model })` + converters (Messages API, thinking blocks replayed unchanged via `raw`, refusals, optional `betas`) | nothing (`AnthropicClientLike`) |
+| `@node-tenant/ai/gemini` | `src/gemini/` | `geminiLLM({ client, model })` + converters (functionCall parts, thought signatures replayed via `raw`, id-less calls) | nothing (`GeminiClientLike`) |
+| `@node-tenant/ai/mcp` | `src/mcp/` | `createTenantAIMcpServer({ ai, tenant, identity })` (stdio / in-process) and `createTenantAIMcpHttpHandler({ ai, tenant, authenticate })` (Streamable HTTP) | `@modelcontextprotocol/sdk` — an OPTIONAL peer (`peerDependenciesMeta`) |
+
+Rules: the core entry and the three converters never import a provider SDK (runtime or type). Provider SDKs are only devDependencies (for the tests) and are `external` in tsup, so a slip shows up by name. Two checks enforce it: `scripts/check-ai-imports.mjs` (follows every import/require of each built entry incl. shared chunks; also checks package.json; runs in `pnpm test:adapters` = CI) and `src/__tests__/package-boundaries.test.ts` (same on the source, no build needed).
+
+**Developer API**
+```js
+const ai = createTenantAI({ tenant, models: [User, Order, Product] });   // Mongoose models or Prisma delegates (db.user)
+const answer = await ai.ask(question, { llm, user: req.user });          // user = { id, permission, tags? } from YOUR auth
+ai.query(plan, { user })   ai.search(text, { user })   ai.preview()   ai.tools()
+ai.propose(change, { user })  ai.approve(id, { user })  ai.reject(id, { user })  ai.pendingActions({ user })   // phase 6
+```
+Options (all optional except tenant/models): `hide`, `redact` (list = mask, or `{ 'User.email': 'hash', phone: 'drop', 'Customer.*': 'mask' }`), `detectPII` (`true` or `['email','phone','card','aadhaar','pan','iban','ssn']`), `definitions`, `knowledge`, `history`, `writes`, `permissions`, `limits`, `readOnlyConnection`, `allowWritableConnection`, `auditHashKey`, `audit`, `discovery`, `instructions`, `logger`.
+`llm` = `({ messages, tools }) => Promise<{ text, raw? } | { toolCalls: [{ id, name, arguments }], raw? }>`. `raw` = the provider's own content, sent back unchanged by the adapters.
+
+**Tools the AI can get** (fixed at startup, same list every round): `query_data` (always) · `search_knowledge` (only with `knowledge`) · `propose_change` (only with `writes`). No raw query tool exists, not behind any flag.
+
+**Security principles (non-negotiable; every task is gated by these)** — where each lives in code:
+
+| # | Rule | Enforced in |
+|---|---|---|
+| S1 | The LLM is not a security boundary | all checks are code: `validate.ts`, executors, `gateway.ts`, `writes.ts`, `knowledge.ts` |
+| S2 | Tenant only from `tenant.current()`; no tenantId in any schema | `requireTenant()`; `PLAN_KEYS`; tenant field always hidden (`semantic.ts`); knowledge/actions keyed by context tenant; MCP sessions bound at connect |
+| S3 | No raw query tool | tools above (`prompt.ts`); definitions compile to plan filters only |
+| S4 | Read-only by default, enforced at the data source | executors only read; production refuses to start without `readOnlyConnection: true`; writes (phase 6) need `writes.models` on a separate writable connection when the read one is read-only |
+| S5 | Only listed models; sensitive names hidden; `hide` | `sensitive.ts`, `semantic.ts`; models without `tenantId` refused |
+| S6 | Validate before execution; values parameterized | `validate.ts` (also re-run on expanded definitions and on every write at propose AND approve time) |
+| S7 | Limits: maxRows 50 (capped), joins 2, groupBy 2, timeout 5 s, rate limits | `validate.ts`, `withTimeout` + `maxTimeMS`, `RateLimiter` (in-memory, per process) — search and propose count too |
+| S8 | PermissionEngine check; AI never more than the user | per model (`permissions`); knowledge chunks by level + tags; proposing a write needs the approver level too |
+| S9 | Audit every call; values HMAC-hashed | `storage.createAuditLog` with `action: ai.query / ai.search / ai.propose / ai.approve / ai.reject`; audit failure = no data |
+| S10 | Only allowed fields leave; redaction before the LLM | `output.ts` (`filterResult`, strategies mask/hash/drop), `redact.ts` (PII patterns); same scan on knowledge passages |
+| S11 | Data is untrusted; fixed tool surface | `type: 'untrusted_data'` for rows and passages; frozen tool JSON copied every round |
+| S12 | Fail closed | NO_TENANT / NO_USER / INTEGRITY_ERROR (row, joined row or knowledge chunk of another tenant) / AUDIT_FAILED / NOT_FOUND (action of another tenant) |
+| S13 | No secrets in prompts, logs, errors, docs | DB errors → generic `EXECUTION_FAILED`; prompt has no tenant id; audit never stores values or search text |
+
+**Plan format (`query_data`)**
+```
+{ model, definition?, filters?: [{ field, op, value }], select?, sortBy?: { field, direction } | [..2], limit?,
+  count?, aggregate?: { fn: sum|avg|min|max, field }, groupBy?: [fields], include?: ['relation', 'a.b'] }
+ops: eq ne gt gte lt lte in contains        unknown keys anywhere → INVALID_PLAN
+```
+`INVALID_PLAN` / `TIMEOUT` go back to the AI so it can retry, everything else stops `ask()`.
+
+**Phase 3 — redaction.** Strategies per `Model.field`, per field everywhere, or `Model.*` (never the id): `mask` → `[redacted]`; `hash` → `hash:<16 hex>` (HMAC keyed by `auditHashKey` AND the tenant id, so equal values match inside a tenant and never across tenants); `drop` → key removed. Redacted fields can be selected only (never filtered/sorted/grouped/aggregated, never written, never used by a definition). Hiding or redacting a reference (the relation name, e.g. a Mongoose ref path, or its foreign key, e.g. Prisma `userId`) also removes that relation, because the joined record's id IS the concealed value (`semantic.ts`; `output.ts` never lets an include overwrite a redacted key). Found by the 2026-12-10 security review. `detectPII` scans every other string (rows, group keys, knowledge passages) and replaces matches with `[redacted:<kind>]`; cards are Luhn-checked. Audit: `redacted: ['User.email']`, `pii: ['Product.notes:email']` (kinds, never values).
+
+**Phase 4 — definitions.** `definitions: { 'active user': 'User where lastLoginAt in last 30 days', 'big order': 'Order where amount >= 100 and status = "paid"', vip: { model, filters, description? } }`. Grammar: `<Model> where <cond> and <cond>…`; cond = `field (=|!=|>|>=|<|<=|contains) value` · `field in (a, b)` · `field is [not] null` · `field [not] in last N minutes|hours|days|weeks|months`. No `or` (make two definitions). Each is checked at startup with `validatePlan` → CONFIG error for hidden / redacted / tenant / unknown fields or models. The AI sends `{ definition: name, filters?: [...] }`; the expansion is validated again, with limits, permissions and audit (`definition` in the entry).
+
+**Phase 5 — knowledge (RAG) and history.** `createTenantKnowledge({ tenant, embed, store })`: `ingest({ source, text, permission?, tags? })` / `remove(source)` / `search(text, { user, limit })`, tenant from context only. Chunks carry tenantId, source, permission (minimum level) and tags (user needs one). Stores (`createMemoryKnowledgeStore`, `createPrismaKnowledgeStore(db.knowledgeChunk)`, `createMongooseKnowledgeStore(Model)`) put tenant/permission/tag filters INSIDE the database query before ranking; the gateway re-checks every hit (INTEGRITY_ERROR). Embedding cache, conversation history (`history: createMemoryConversationStore()`, `ask(q, { conversationId })`) and action keys use `scopedKey(tenantId, ...parts)` = JSON array → no collisions. DB stores rank at most `maxCandidates` (2000) rows of the tenant in process; for big corpora write a store on a vector DB with the same filter in its query.
+
+**Phase 6 — writes (off by default).** Built: 6.2 write actions. `writes: { allow: { Order: { create: [...], update: ['status'] } }, models?, permission? ('write'), expiresInMs? (15 min), store? }`. The AI calls `propose_change` → a PENDING action (nothing changes). Your app shows `ai.pendingActions()` and a person calls `ai.approve(id, { user })`. Rules: one record per action, by id; no deletes; ids and tenant field never writable; every reference (foreign key) must point at a record of the same tenant (checked at propose and again at approve); target found by id AND tenant; runs once (atomic claim; approving again returns the first result); expired / rejected / failed actions are closed; an action of another tenant is NOT_FOUND. **Not built: 6.1 advanced free-form query mode** — it would need DB-level enforcement (RLS / per-tenant role + read-only role + AST allow-list + statement timeout) that this library can't guarantee for every adapter; the structured plan covers the use cases. Do not add it without a new written approval and that enforcement.
+
+**Tests.** ONE suite, `packages/tenant-ai/src/__tests__/security-suite.ts`, run on every database and through every front end:
+
+| Run | Databases | How |
+|---|---|---|
+| `tenant-ai` | SQLite always; PostgreSQL / MySQL / SQL Server when `TENANT_TEST_PG_URL` / `_MYSQL_URL` / `_MSSQL_URL` are set; MongoDB when `TENANT_TEST_MONGO_URI` is set | `prisma.security.test.ts` (generated clients `test/generated*`, schemas `test/schema*.prisma`, pushed to a `tenant_ai_test` database by `test/prepare-db.mjs` = `pretest`), `mongoose.security.test.ts` |
+| `openai.test.ts` / `anthropic.test.ts` / `gemini.test.ts` (subpaths `/openai` `/anthropic` `/gemini`) | same | the REAL SDK talks to a simulated provider (custom `fetch`) that converts wire ↔ neutral; Anthropic/Gemini simulations reject a follow-up whose thinking block / thought signature was changed; wire bodies are checked for leaked PII and for any `tenant` in the tools the converter sends |
+| `mcp.test.ts` (subpath `/mcp`) | same | every `query` / `search` goes through a real MCP client → server; plus Streamable HTTP tests (401/403/404, scope, Origin, session hijack with another token → 403) and the full tool list (knowledge + writes) without a tenant field |
+
+Test models are PLAIN (no tenantIdPlugin / no tenant-prisma extension). `gateway.unit.test.ts` (fake discovery) and `redact.unit.test.ts` cover the rest. A failing security test blocks release. When you change scoping code, re-run the mutation check (plant the bug, see the suite fail, restore) — progress.md session log lists the mutations used.
+
+### How to add a new ORM discovery adapter (recipe)
+
+1. Create `src/discovery/<orm>.ts` exporting `create<Orm>Discovery(): DiscoveryAdapter` with `name`, `matches(model)` (duck typing — never import the ORM), `nameOf(model)`, `discover(model, knownModels)`.
+2. `discover` returns `{ entity, execute, write? }`. `entity` = `{ name, fields: [{ name, type: 'string'|'number'|'boolean'|'date'|'id'|null, hiddenByOrm?, referencesModel? }], relations: [{ name, target, kind, foreignKey? }], tenantField }`. Map anything you can't query safely to `type: null` (it gets hidden). Keep only relations whose target is in `knownModels`, but set `referencesModel` on every foreign-key field (known target or not) so phase 6 can refuse unverifiable references.
+3. `execute(query, ctx)` gets a **validated** `CompiledQuery`. It MUST: read only; add `tenantField = ctx.tenantId` to the main query AND to every join, inside the query; verify every returned row (and joined row) has the current tenant and throw `INTEGRITY_ERROR` otherwise; select only `query.select` (+ the tenant field for the check); pass values as parameters; honour `ctx.timeoutMs` if the driver supports it.
+4. `write(op, ctx)` (optional, phase 6): create sets the tenant field from `ctx`; update matches id AND tenant and must change exactly one row (else `NOT_FOUND`); refuse writing the id or tenant field; never delete.
+5. Register it in `createTenantAI` (built-ins) or pass it via `discovery: [...]`.
+6. Add a `Backend` in `src/__tests__/backends.ts` (seed, insertOrder, knowledge store, orderUserField, countAllUsers, close) over a real database, run `defineSecuritySuite(...)`, add a discovery test, run the mutation check.
+
+### How to add a new AI provider adapter (recipe)
+
+1. New folder `packages/tenant-ai/src/<provider>/index.ts` + a tsup entry + an `exports` / `typesVersions` entry `./<provider>` in package.json. Do NOT import the provider SDK (not even `import type`): write the few wire types you need by hand and accept the client as a structural `<P>ClientLike`. Add the SDK as a devDependency only (for the test) and to tsup `external`, and add the entry to `scripts/check-ai-imports.mjs` and `package-boundaries.test.ts`. A provider that truly needs its SDK at runtime (like MCP) gets it as an OPTIONAL peer.
+2. Export pure converters (`to<P>Tools`, `to<P>Messages`, `from<P>Response`) and `<p>LLM({ client, model, ... })` returning an `LLMFunction`. Keep the provider's own response content in `raw` and send it back unchanged; put all tool results of one round in one message if the API requires it; map refusals to a plain answer; never force a tool call.
+3. Test (`src/__tests__/<provider>.test.ts`): create the REAL SDK client with a custom `fetch` to a simulated server that converts the wire body back to neutral, calls the scripted LLM, and answers in the provider's wire format; call `defineSuiteOnAllBackends(..., { label, wrapLLM })` so the whole security suite runs through it on every database.

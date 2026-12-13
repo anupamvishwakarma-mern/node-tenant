@@ -1,6 +1,6 @@
 # progress.md — WHERE we are right now
 
-**Last updated:** 2026-11-29 · **Current:** PHASE 2 (universal database support) — all 6 tasks `[x]`; waiting on the maintainer (review, commit, push for CI, release decision)
+**Last updated:** 2026-12-10 · **Current:** tenant-ai (`@node-tenant/ai`) PHASES 1–6 — code + security tests `[x]` on 5 databases × 5 front ends; docs D1–D5 `[x]` (site still "Coming soon"); release items open (fresh-developer check, dependency audit, maintainer review)
 
 Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 
@@ -8,22 +8,82 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 
 ## ▶ RESUME HERE
 
-- **State:** Phase 2 is implemented and verified locally against real MongoDB, PostgreSQL 16, MySQL 8.4 and SQL Server 2022. Nothing is committed (working tree on `main`). Docker test containers may still be running (`docker compose -f docker-compose.test.yml down -v` stops and deletes them).
-- **Next exact task (maintainer):**
-  1. Review + commit; push a branch so `.github/workflows/adapters.yml` runs the contract suite in CI (acceptance item "pass in CI" is proven locally with the same script, not yet on GitHub).
-  2. Decide whether `tenant-postgres`, `tenant-mysql`, `tenant-sqlserver` should be released. They are NOT in `publish-all.ps1` / `pnpm release` yet (only the 5 original REQUIRED packages are). If yes: add them to both lists, `pnpm changeset version`, release.
-  3. Phase-1 release items still open (see packageinstallation.md).
-- **Next exact task (AI), if asked:** (a) after pushing, read the CI result of `adapters.yml` and fix any CI-only issue; (b) optional: richer data-API filters (ranges / `$in`) — must be added to the contract suite first and implemented in all 4 adapters (known issue #12).
-- **Read first:** `process.md` §2 (categories changed: mysql/sqlserver are no longer DELAYED), §3b (adapter design rules + "How to add a new database adapter" recipe), §5 (commands).
-- **How to verify everything is still done:**
-  - `docker compose -f docker-compose.test.yml up -d --wait` then `pnpm test:adapters` → 6 targets pass (core 172, mongodb 26, postgres 17, mysql 16, sqlserver 18, switching 2). Use `TENANT_TEST_MONGO_URI=mongodb://127.0.0.1:27017` to use a native MongoDB instead of the container.
-  - `npx turbo run build test typecheck <9 package filters>` → 27/27
-  - Mongo real: `pnpm --filter @node-tenant/tenant-mongoose test` 45, `…tenant-storage-mongodb test` 20, quick start e2e 4 (with `TENANT_TEST_MONGO_URI`)
-  - `node scripts/verify-doc-outputs.mjs` with all 4 `TENANT_TEST_*` URLs → 25 snippets + 11 README blocks PASS
-  - `node scripts/check-doc-snippets.mjs <consumer-app>` → 46 OK (consumer app needs freshly packed core / mongodb / storage-mongodb tarballs)
-  - `pnpm --filter docs lint && pnpm --filter docs build` → 26 routes; banned-word grep (process.md §4) → no output
+- **State (2026-12-10, end of session 4):** On branch `feat/prisma-launch-readiness`, **nothing committed, nothing published.** tenant-ai is now **ONE package**, npm name **`@node-tenant/ai`** (renamed 2026-12-10, maintainer's choice; folder stays `packages/tenant-ai`, docs URL stays `/docs/tenant-ai`, the product is still called "tenant-ai" in prose) with subpath exports `/openai`, `/anthropic`, `/gemini`, `/mcp` (ESM + CJS + types). The four `tenant-ai-*` packages are deleted (never on npm → nothing to deprecate). The converters import no provider SDK (not even types); only `/mcp` imports `@modelcontextprotocol/sdk`, an optional peer. Phases 1–6 + docs D1–D5 done; docs show subpath imports and stay "Coming soon".
+- **Next exact task (AI), in order:**
+  1. Fresh-developer check: pack tenant-core + tenant-mongoose + tenant-storage-mongodb + tenant-ai, new folder, quick start + AI Quick Start (with `@node-tenant/ai/openai`), time it (< 5 min). Also try `require('@node-tenant/tenant-ai/mcp')` from a CJS project without `@modelcontextprotocol/sdk` installed → it must fail with a clear "cannot find module" (expected: optional peer).
+  2. Dependency audit (`pnpm audit --prod`) + full isolation suite before any publish.
+  3. Optional: real-provider smoke test with the maintainer's own keys (never commit keys).
+  4. README for tenant-ai (none yet; reuse the snippets.ts code, keep it in sync with a test like tenant-prisma's).
+- **Next exact task (maintainer):** review + commit; confirm the other Decisions (user required in `ask()`, 6.1 not built); decide when to release (then remove the "Coming soon" notice in `docs/src/components/AiDocs.tsx`).
+- **Read first:** `process.md` §8 (package table + "How to add a new AI provider adapter"), then `packages/tenant-ai/src/gateway.ts`, `writes.ts`, `knowledge.ts`, `src/mcp/index.ts`.
+- **How to verify everything is still done** (Docker Desktop running, `docker compose -f docker-compose.test.yml up -d --wait`; set `TENANT_TEST_MONGO_URI=mongodb://127.0.0.1:27017`, `TENANT_TEST_PG_URL`, `TENANT_TEST_MYSQL_URL`, `TENANT_TEST_MSSQL_URL` as in `scripts/test-adapters.mjs`):
+  - `pnpm --filter @node-tenant/ai test` → 875 tests in 10 files: suite direct (prisma 128 on 4 SQL DBs + mongoose 32), through `/openai` 157, `/anthropic` 157, `/gemini` 156, `/mcp` 161, unit 47, redact 4, docs snippets 26, package boundaries 7. Vitest runs each file in its own process (`pool: 'forks'`). Without the env vars only SQLite runs and the 16 `ai-run` docs snippets are skipped.
+  - `pnpm --filter @node-tenant/ai build && node scripts/check-ai-imports.mjs` → core `index` reaches only `@node-tenant/tenant-core`; `openai` / `anthropic` / `gemini` reach no package; `mcp` reaches `@modelcontextprotocol/sdk` + tenant-core. (`pnpm test:adapters` runs it too, so CI does.)
+  - `pnpm --filter @node-tenant/ai typecheck` (includes the tests).
+  - Docs: `pnpm --filter docs lint`, `pnpm --filter docs build` (6 tenant-ai routes), banned-words grep, `</code>word` scan of `.next/server/app/docs/tenant-ai*`.
 
 ---
+
+## tenant-ai — secure, bring-your-own-AI data gateway (started 2026-12-09)
+
+Brief: tenant-ai is NOT an AI client. The AI sends a structured plan; the gateway validates it (S6), applies limits (S7), checks permissions (S8), scopes it with the tenant from context only (S2), runs it read-only, filters output (S10) and audits it (S9). Design + S1–S13 code map: process.md §8.
+
+Pre-check: database-flexibility phase complete (`TenantDBAdapter.scope()` exists; contract suite green in CI on `main`) → not blocked.
+
+### PHASE 1 — Gateway core + auto-discovery (read-only) — `[x]` code + tests · release `[~]`
+- [x] 1.1 `packages/tenant-ai` rewritten: depends only on tenant-core; old Anthropic-SDK code + peer dep removed; mongoose / @prisma/client optional peers, never imported
+- [x] 1.2 Auto-discovery → ORM-neutral semantic model. Mongoose (`schema.eachPath`, refs → relations, `select:false` hidden) and Prisma (`_runtimeDataModel`, delegates `db.user`). Pluggable `DiscoveryAdapter` (`discovery: [...]`). TypeORM / Sequelize: not started (DELAYED packages untouched)
+- [x] 1.3 Sensitive-field hiding (word-based, S5) + `hide` (model / Model.field / field) + `ai.preview()`; unknown names in hide/redact/permissions = startup error
+- [x] 1.4 One tool `query_data`, plan format per brief; validation, limits, permissions, scope, output filter, audit
+- [x] 1.5 Read-only: executors only read; production refuses to start without `readOnlyConnection: true` unless `allowWritableConnection: true` (+ warning)
+- [x] 1.6 `ai.ask(question, { llm, user })` provider-agnostic loop, max iterations, fixed tool list every round, data labelled untrusted
+
+Acceptance tests (all in `security-suite.ts`, run on MongoDB AND SQLite):
+- [x] "users with age 30+" with zero tool code
+- [x] Tenant A never gets tenant B rows via filters, count, aggregate, groupBy, include (+ corrupt cross-tenant FK: join filtered (Mongo) / refused INTEGRITY_ERROR (Prisma))
+- [x] Another tenant's id/slug in plan or question changes nothing; no tool schema contains "tenant"
+- [x] Missing tenant context throws (LLM never called)
+- [x] Hidden fields rejected in select / filters / sortBy / groupBy / aggregate; never in output
+- [x] Unknown model/field/op, wrong type, limit capped, join depth, groupBy count; timeout (unit, fake source)
+- [x] Injection values (`'; DROP TABLE users;--`, `{"$ne":null}`, `$where`) plain or rejected; user count unchanged
+- [x] Every accepted AND rejected plan audited; filter values HMAC-hashed
+- [x] PermissionEngine denial → error + audit (also via a join; no user → NO_USER + audit)
+- [x] Prompt-injection row: same tool list every round, data labelled `untrusted_data`, fooled calls refused
+- [x] Rigour: 4 planted bugs (Prisma WHERE without tenant; Mongo scope removed; Mongo join without tenant; unknown keys allowed) each made the suite fail (8 / 8 / 1 / 6 tests), source restored
+
+Final acceptance for the Phase 1 RELEASE:
+- [ ] New developer completes AI setup in < 5 min (not run yet)
+- [x] All Phase 1 security tests pass against ≥ 2 database backends — now 5: MongoDB, SQLite, PostgreSQL, MySQL, SQL Server (Prisma clients per provider, `test/schema.*.prisma`)
+- [ ] `ai.preview()` output documented (verified by tests, not yet in docs)
+- [ ] Security Model docs page published and matching the code (D2)
+- [ ] Dependency audit before any publish
+
+Docs: `[~]` site still "Coming soon" (per brief). Old copy said the chatbot "talks straight to a tenant's database" and "changes" records — wrong for the gateway design → rewritten (`docs/src/content/tenant-ai.ts`, `/docs/tenant-ai`, README template). D1–D5 `[x]` 2026-12-10 (6 pages under `/docs/tenant-ai`, snippets run by `docs-snippets.test.ts`).
+
+### PHASE 2 — Provider adapters + MCP — `[x]`
+- [x] 2.1 Neutral tool format final: `ToolDefinition`, `LLMMessage`/`LLMResponse` gained `raw` (provider content replayed unchanged — Anthropic thinking blocks, Gemini thought signatures)
+- [x] 2.2 *(2026-12-10: now the subpaths `@node-tenant/tenant-ai/openai`, `/anthropic`, `/gemini`, `/mcp` — see Decisions)* `@node-tenant/tenant-ai-openai` (`openaiLLM`, Chat Completions, works with OpenAI-compatible local servers), `-anthropic` (`anthropicLLM`, default max_tokens 16000, tool results in one user message, `is_error`, refusal handling, optional `betas`), `-gemini` (`geminiLLM`, `parametersJsonSchema`, id-less function calls). SDKs are peer deps; core imports none
+- [x] 2.3 `@node-tenant/tenant-ai-mcp`: `createTenantAIMcpServer` (identity frozen at creation) + `createTenantAIMcpHttpHandler` (`authenticate(req)` on EVERY request, required scope `tenant-ai:read`, Origin allow-list, session ↔ identity fingerprint, 401/403/404/413/429, idle expiry, max sessions per user, no token passthrough)
+- [x] Acceptance: each adapter passes the whole suite end to end on all 5 databases (real SDK + simulated server; Anthropic/Gemini simulations reject a changed thinking block / signature); MCP: reusing a session id with another tenant's token → 403, no tenant parameter in any tool, tenantId in arguments → INVALID_PLAN
+
+### PHASE 3 — PII redaction — `[x]`
+- [x] Strategies `mask` / `hash` (HMAC keyed per gateway + tenant) / `drop`, per `Model.field`, per field, per `Model.*`
+- [x] `detectPII`: email, phone, card (Luhn), Aadhaar, PAN, IBAN, SSN in free text, rows, group keys and knowledge passages
+- [x] Acceptance: redacted values never in LLM-bound messages nor on the provider wire (checked through every adapter); audit records `redacted` fields and `pii` kinds (never values)
+
+### PHASE 4 — Business definitions — `[x]`
+- [x] `definitions` (text grammar or object form) compiled at startup through `validatePlan`; AI uses `{ definition }` (+ own filters); expansion validated again with limits, permissions, audit
+- [x] Acceptance: same answer every time and per tenant; definitions with hidden / redacted / tenant fields, unknown or hidden models, `or`, bad values → CONFIG at startup; smuggled tenant filter next to a definition → INVALID_PLAN
+
+### PHASE 5 — RAG (tenant knowledge base) — `[x]`
+- [x] `createTenantKnowledge({ tenant, embed, store })`; chunks tagged tenantId / source / permission / tags; memory, Prisma and Mongoose stores filter inside the DB query before ranking; gateway re-checks every hit (INTEGRITY_ERROR); `search_knowledge` tool; history store keyed per tenant + user + conversation; embedding cache keyed per tenant
+- [x] Acceptance: cross-tenant retrieval returns zero chunks (even for the other tenant's exact text, on all 5 DBs, through all front ends); `scopedKey` can't collide; history never crosses tenants or users
+
+### PHASE 6 — Write actions — `[x]` (6.2 built) · 6.1 advanced query mode `[ ]` deliberately not built
+- **Written approval:** maintainer, 2026-12-09, in chat: "Complete all phases and test it with each package and each prospect". Recorded here as the approval the brief requires. Scope taken: 6.2 write actions; 6.1 free-form queries not built (would need RLS / per-tenant DB roles + AST allow-list on every adapter — see process.md §8).
+- [x] Off by default; per-model, per-field opt-in (`writes.allow`); `propose_change` creates a PENDING action only; `ai.approve` by a person with `write` (configurable) in the same tenant; runs once (atomic claim, idempotent re-approve); expiry; reject; NO deletes, one record per action
+- [x] References checked to stay in the tenant at propose AND approve; ids / tenant field never writable; production + read-only connection requires `writes.models` (writable connection)
+- [x] Acceptance (all 5 DBs, all front ends): DB unchanged until approval; double approval creates one row; cross-tenant update / reference / approval refused (NOT_FOUND); reader can't propose or approve; audit events `ai.propose` / `ai.approve` / `ai.reject` with hashed values
 
 ## PHASE 2 — Universal database support (started 2026-11-29)
 
@@ -83,6 +143,19 @@ Decisions (asked the maintainer):
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-09 | tenant-ai keeps the repo name `@node-tenant/tenant-ai`, not the brief's `@node-tenant/ai` (neither is on npm) | Same rule as the 2026-11-29 naming decision; rename is cheap before the first publish if the maintainer wants it |
+| 2026-12-09 | `ask()` / `query()` require `user: { id, permission }` (brief's example has only `{ llm }`) | S8 says every query runs as the current user, and S12 says fail closed. core's TenantContext has no user, so the app passes it from its auth. Maintainer may decide otherwise |
+| 2026-12-09 | Phase 1 supports the `tenantId` strategy only; schema/database tenants get a clear error | Fail closed; per-tenant connections for AI queries need their own read-only role design |
+| 2026-12-10 | Provider adapters are subpaths of ONE package (`@node-tenant/tenant-ai/openai`, `/anthropic`, `/gemini`, `/mcp`); the 4 separate packages are deleted. Supersedes the 2026-12-09 row naming them `tenant-ai-openai` … | Maintainer's task. Converters import no SDK (structural `<P>ClientLike` types, user passes the client), so one install covers every provider; only MCP needs its SDK at runtime → optional peer. None of the 4 was ever on npm, so no deprecation was needed |
+| 2026-12-10 | npm name renamed `@node-tenant/tenant-ai` → **`@node-tenant/ai`** (subpaths `@node-tenant/ai/openai` …). Supersedes the 2026-12-09 "keeps the repo name" row. Folder `packages/tenant-ai`, docs URL `/docs/tenant-ai` and the prose name "tenant-ai" stay | Maintainer chose it. Neither name was on npm, so nothing to deprecate. CHANGELOG keeps its old entries with a rename note |
+| 2026-12-09 | Provider tests use the REAL SDK with a simulated server (custom `fetch`), not live APIs | No keys or cost in CI; the simulations enforce the provider rules that matter (thinking/signature replay, one tool_result message) |
+| 2026-12-09 | Phase 6: built write actions with human approval (6.2); did NOT build free-form query mode (6.1) | The brief allows 6.1 only with DB-level enforcement (RLS / per-tenant role, AST allow-list) that this library can't guarantee across 5 adapters; structured plans cover the use cases |
+| 2026-12-09 | Proposing a write needs the approver permission too (not only approving) | S8: the AI never does more than the person asking |
+| 2026-12-09 | Rate limits, conversation history, pending actions default to in-memory stores (per process) | Pluggable stores exist (`history`, `writes.store`, `knowledge.store`); docs must say so (limits table) |
+| 2026-12-09 | Gateway scopes itself (adds `tenantId` in every query and join, verifies every returned row) instead of relying on tenantIdPlugin / tenant-prisma | Defense in depth; the suite runs on PLAIN models so it tests the gateway alone. For Mongo, `tenant.adapter.scope()` is used when the adapter is `mongodb` |
+| 2026-12-09 | Redacted fields can be selected (masked) but not filtered, sorted or grouped | `contains` on a masked email would let the AI rebuild it letter by letter |
+| 2026-12-09 | Audit write failure = no data returned | S9 "audit everything"; an un-audited answer is not allowed |
+| 2026-12-09 | Rate limits are in-memory, per process | No shared store in core yet; documented in process.md §8 |
 | 2026-11-29 | Add `tenantIdPlugin` to tenant-mongoose instead of documenting "tenantId not supported for Mongo" | Maintainer chose it; the beginner recommendation is `tenantId`, so MongoDB needed a real implementation |
 | 2026-11-29 | Slug max length 50 | `tenant_` + 50 < MongoDB's 64-byte DB-name limit and PostgreSQL's 63-char identifier limit |
 | 2026-11-29 | `tenantIdPlugin` is strict by default (throws outside a tenant context) | Fail closed: an accidental query without a tenant must not return every tenant's data |
@@ -102,6 +175,13 @@ Decisions (asked the maintainer):
 
 | Date | Step | What was done | Test / verification |
 |---|---|---|---|
+| 2026-12-10 | AI full-DB rerun | Docker back. Postgres recovered after the unclean stop. `pnpm test:adapters`: every target passed except `@node-tenant/ai`, where Node CRASHED (Windows 0xC0000005 / segfault) twice in a row when starting `openai.test.ts`. Every file that had finished had passed, and each file passed alone. Cause: several native Prisma engines in one reused vitest worker thread. Fix: `pool: 'forks'` in `packages/tenant-ai/vitest.config.ts` (one process per file). Test-only change | `@node-tenant/ai` 875/875 on SQLite, PostgreSQL, MySQL, SQL Server, MongoDB (direct + 4 subpaths, incl. the new reference-concealment test). The other 8 test:adapters targets passed in the same run (172/26/18/16/18/61/9/2) |
+| 2026-12-10 | AI security review | **Docs:** tenant-resolver warning. A subdomain, path or header is not a login, so the app must check the logged-in user belongs to `tenant.current()`. Added as a 403 check in the AI Quick Start `/ask` route, a curl that is refused, a new Security-page section and the first production-checklist row. **Review** (`/security-review`, independent subagent): no High findings. No cross-tenant read or write, no operator injection, MCP sessions hold. 1 Medium, confirmed and FIXED: hiding or redacting a reference (Mongoose ref path, or Prisma FK `userId`) left its relation includable, so `include: ['user']` returned the concealed id. Fix: `semantic.ts` drops the relation when its name or FK is hidden or redacted; `output.ts` never lets an include overwrite a redacted key. New suite test (mask / drop / list / hide × direct and nested include). Mutation: fix removed → test fails; restored. Below the bar, not fixed: `existsInTenant` answers 'exists?' on a reference target without the user's permission on that model (ids not guessable); Mongoose `String` refs are not recorded as references | 407/407 on SQLite + MongoDB (direct + /openai /anthropic /gemini /mcp, docs snippets, boundaries) · tsc · build · import check ✓ · docs tsc + lint + build, glue + banned-word scans clean. NOT run: PostgreSQL / MySQL / SQL Server (Docker Desktop stopped mid-session) |
+| 2026-12-10 | AI rename | **`@node-tenant/tenant-ai` → `@node-tenant/ai`.** package.json name, every import in docs (`snippets.ts`, providers table, overview h1), source header comments, README + template (regenerated: in sync), changeset, `scripts/test-adapters.mjs` target, `check-ai-imports.mjs`, process.md, CHANGELOG header (+ rename note). Old session-log rows keep the old name (history) | `pnpm test:adapters` (= CI) 9/9 targets, `@node-tenant/ai` 850/850 on 5 DBs incl. the docs snippets that import `@node-tenant/ai` · import check ✓ · `import`/`require` of `@node-tenant/ai`, `/openai`, `/gemini`, `/mcp` OK · tsc clean · docs tsc + lint + build OK |
+| 2026-12-10 | AI pkg merge | **Merged `tenant-ai-openai` / `-anthropic` / `-gemini` / `-mcp` into `packages/tenant-ai` as subpaths.** Code → `src/{openai,anthropic,gemini}/index.ts` (SDK `import type` replaced by hand-written wire types + `OpenAIClientLike` / `AnthropicClientLike` / `GeminiClientLike`; a NodeNext consumer with the real `new OpenAI()` / `new Anthropic()` / `new GoogleGenAI()` typechecks) and `src/mcp/index.ts`. package.json: `exports` (import/require × types) + `typesVersions` for the 4 subpaths, optional peer `@modelcontextprotocol/sdk`, SDKs as devDependencies. tsup: 5 entries, `splitting: true` (shared core chunk in ESM and CJS), SDKs `external`. Tests moved to `src/__tests__/{openai,anthropic,gemini,mcp}.test.ts` (tsc now checks them: 4 type fixes). New: `scripts/check-ai-imports.mjs` (dist import graph; in `pnpm test:adapters` → CI) + `package-boundaries.test.ts` (source graph + package.json); suite test "no tool schema has a tenant field … in the provider wire format" (all 3 tools, every `tools` value of every request body) + MCP full-tool-list test. Deleted the 4 packages; `test-adapters.mjs`, changeset, docs (subpath imports, providers table, install lines), `docs-snippets.test.ts` resolution updated. npm: none of the 4 (nor tenant-ai) is published → nothing deprecated. Mutations: runtime `import 'openai'` / `'@google/genai'` in a converter → script + boundary test fail; `tenantId` added to `toOpenAITools` output → new wire test fails (the old neutral-schema test still passed: that gap is now closed); all restored | tenant-ai 850/850 (SQLite, PostgreSQL, MySQL, SQL Server, MongoDB; direct + 4 subpaths) · tsc clean · build OK · check-ai-imports ✓ · ESM + CJS `import`/`require` of all 5 entries OK · docs tsc + lint + build OK, glue + banned-word scans clean · `pnpm test:adapters` (= CI) 9/9 targets incl. the import check. NOT run: fresh-developer check |
+| 2026-12-10 | AI docs | **tenant-ai docs D1–D5.** 5 new pages under `docs/src/app/docs/tenant-ai/` + overview status links + sidebar; `AiDocs.tsx` (Coming-soon notice, page order, terms); `FlowDiagram` / `TermsBox` take optional props. 27 snippets in `snippets.ts` with new modes `ai-file` / `ai-run` / `ai-check` (skipped by `check-doc-snippets.mjs`). `docs-snippets.test.ts` runs the `ai-run` ones in order on real MongoDB in `packages/tenant-ai/test/docs-harness` (db/models/tenant.js must equal the quick start) and checks every import of the `ai-check` ones against the real package exports. tenant-ai devDeps + tenant-mongoose, tenant-storage-mongodb (harness). Mutation: wrong Output + wrong import name → 2 fail; restored. 3 `</code>word` glue spots fixed with `{" "}` | docs-snippets 26/26 (Mongo 27017) · docs tsc + lint clean · `next build` OK (6 tenant-ai routes) · banned-word scan clean · pages checked in the browser. NOT done: fresh-developer check, dependency audit, real-provider smoke test |
+| 2026-12-09 | AI P2–P6 | **tenant-ai phases 2–6 + multi-database runs.** Test DBs: `test/schema.{pg,mysql,mssql}.prisma` + `test/prepare-db.mjs` (pretest; `tenant_ai_test` database per server), `backends.ts`, `all-backends.ts`; suite options `wrapLLM` / `wrapAI`. P2: 4 packages (OpenAI, Anthropic, Gemini, MCP) + `raw` replay field. P3: `redact.ts` (mask/hash/drop, PII patterns). P4: `definitions.ts`. P5: `knowledge.ts` (stores, scopedKey, history). P6: `writes.ts` + adapter `write()` + `referencesModel` / `foreignKey` in discovery; approval recorded above. Mutations: reference check removed → 1 fail; Prisma knowledge store without tenant filter → 2 fail; restored | tenant-ai 201/201 (SQLite, PostgreSQL, MySQL, SQL Server, MongoDB) · openai 147 · anthropic 147 · gemini 146 · mcp 150 · tsc clean in all 5 packages. NOT done: docs D1–D5, fresh-developer check, dependency audit, real-provider smoke test (no keys used) |
+| 2026-12-09 | AI P1 | **tenant-ai Phase 1.** Pre-check: Phase 2 complete (CI green on main) → not blocked. Rewrote `packages/tenant-ai` (removed old Anthropic-SDK `TenantAI` class + peer dep): `types.ts`, `errors.ts`, `sensitive.ts`, `semantic.ts`, `validate.ts`, `audit.ts`, `output.ts`, `prompt.ts`, `gateway.ts`, `discovery/mongoose.ts` (aggregation pipelines, tenant `$match` inside every `$lookup`), `discovery/prisma.ts` (tenant in WHERE + to-many include where + row verification). Tests: `security-suite.ts` (one suite) run by `mongoose.security.test.ts` (real MongoDB 27017) + `prisma.security.test.ts` (real SQLite Prisma 5.22, `test/schema.prisma`); `gateway.unit.test.ts`. Found + fixed: a model listed twice silently replaced the first (now CONFIG error). Mutation check: 4 planted security bugs all caught. tenant-ai added to `scripts/test-adapters.mjs`. Docs: wrong "talks straight to the database / changes records" copy replaced on `/docs/tenant-ai`, `tenant-ai.ts`, README template (+ regenerated README); page stays "Coming soon". process.md §2 + §8 rewritten (design, S1–S13 code map, plan format, phases, ORM-discovery recipe) | tenant-ai 83/83 (Mongo 18, Prisma 18, unit 47) · tsc clean · tsup build OK (dist imports tenant-core + crypto only) · docs lint + build 26 routes · banned-word scan clean. NOT run: PostgreSQL (Docker off), fresh-developer check, docs D1–D5 |
 | 2026-11-29 | 1 | Baseline: `pnpm install`, built the 5 required packages | build 5/5 OK · core 23/23 tests pass · express + storage-mongodb have NO tests (vitest exits 1) · tenant-mongoose/tenant-mongodb have no test script |
 | 2026-11-29 | 1 | Decision (asked the user): add a tested `tenantIdPlugin` to tenant-mongoose so the quick start can use the `tenantId` strategy; keep database-per-tenant helpers documented | — |
 | 2026-11-29 | 1b | `tenant-core/src/slug.ts`: `TENANT_SLUG_PATTERN` (`^[a-z0-9_]+$`), max 50 chars, `isValidTenantSlug`, `assertValidTenantSlug`, `InvalidTenantSlugError`. `TenantManager.createTenant` validates slug + rejects duplicate slug BEFORE storage/DB adapter; `updateTenant` validates new slug. Defense-in-depth checks in `tenant-mongodb` dbName and `tenant-mongoose` `createConnectionPool` | core `slug.test.ts` (spaces, dashes, SQL chars, `$where`, null byte, 51 / 10 000 chars, non-strings) — pass |
