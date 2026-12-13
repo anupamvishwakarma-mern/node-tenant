@@ -16,7 +16,11 @@ export default function RootLayout({
       lang="en"
       className={`font-sans h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      {/* Browser extensions (e.g. Grammarly) add attributes to <body> before React hydrates.
+          This only ignores attribute differences on <body> itself; the page inside is still checked. */}
+      <body className="min-h-full flex flex-col" suppressHydrationWarning>
+        {children}
+      </body>
     </html>
   );
 }

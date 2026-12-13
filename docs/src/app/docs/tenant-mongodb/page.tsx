@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Explain } from "@/components/Explain";
+import { VideoWalkthrough } from "@/components/VideoWalkthrough";
 import { mongodbAdapter } from "@/content/snippets";
 
 export const metadata: Metadata = { title: "tenant-mongodb — node-tenant" };
@@ -22,6 +23,18 @@ export default function Page() {
         <Link href="/docs/quick-start">Quick Start</Link> uses one shared database. Use this package when every tenant
         needs its own database.
       </p>
+
+      <h2 id="video">Video walkthrough</h2>
+      <p>
+        Watch a full setup in VS Code: install, <code>tenant.js</code>, Express routes, a curl test that proves each
+        tenant only sees its own data, and switching to one database per tenant. Available in English and Hindi.
+      </p>
+      <VideoWalkthrough
+        videos={[
+          { label: "English", id: "GdXeoCayCXE", title: "tenant-mongodb setup (English)", lang: "en" },
+          { label: "हिंदी (Hindi)", id: "tPLlfbY_wYE", title: "tenant-mongodb setup (Hindi)", lang: "hi" },
+        ]}
+      />
 
       <h2 id="usage">Usage</h2>
       <CodeBlock title="app.js" code={mongodbAdapter} />
