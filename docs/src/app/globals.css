@@ -55,6 +55,13 @@ html {
   scroll-padding-top: 5rem;
 }
 
+/* Below lg the docs also show the sticky "Menu" bar under the header (~105px together). */
+@media (max-width: 1023.98px) {
+  html {
+    scroll-padding-top: 7.5rem;
+  }
+}
+
 /* Utility layout styles */
 .docs-container {
   display: flex;
