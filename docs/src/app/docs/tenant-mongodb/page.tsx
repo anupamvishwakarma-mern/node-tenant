@@ -12,17 +12,20 @@ export default function Page() {
     <>
       <h1>@node-tenant/tenant-mongodb</h1>
       <p>
-        One MongoDB database per tenant, with the official <code>mongodb</code> driver.
+        The MongoDB adapter: <code>createMongoAdapter()</code>. It keeps the tenant list, gives you{" "}
+        <code>tenant.db()</code>, and works with one shared database (<code>tenantId</code>) or one database per
+        tenant (<code>database</code>). Below: the manual, native-driver way.
       </p>
       <CodeBlock
         title="terminal"
         code="npm install @node-tenant/tenant-core @node-tenant/tenant-storage-mongodb @node-tenant/tenant-mongodb mongodb"
       />
-      <p>
-        <strong>Starting out? You don&apos;t need this package.</strong> The{" "}
-        <Link href="/docs/quick-start">Quick Start</Link> uses one shared database. Use this package when every tenant
-        needs its own database.
-      </p>
+      <div className="not-prose my-4 rounded-lg border border-[#087ea4]/40 bg-[#e6f6fc] p-4 text-sm text-gray-800">
+        <strong>tenant-mongoose or tenant-mongodb?</strong> Using Mongoose models? You need tenant-mongoose for them. The Quick Start uses tenant-mongoose only. Add this package for the adapter or one database per tenant. See{" "}
+        <Link href="/docs/mongodb-packages" className="font-semibold text-[#087ea4] hover:underline">
+          MongoDB: which package?
+        </Link>
+      </div>
 
       <h2 id="video">Video walkthrough</h2>
       <p>

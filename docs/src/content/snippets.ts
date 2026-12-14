@@ -738,3 +738,68 @@ const result = await pool.request()
   .input('min', 100)
   .query('SELECT * FROM [tenant_acme].[invoices] WHERE amount > @min'); // you write the schema name yourself
 console.log(result.recordset);`;
+
+// ─── MongoDB: which package? (tenant-mongoose vs tenant-mongodb) ─────────────
+// Both run against a real MongoDB in scripts/verify-doc-outputs.mjs (adapter-run).
+
+export const installMongooseOnly = `npm install @node-tenant/tenant-core @node-tenant/tenant-mongoose @node-tenant/tenant-storage-mongodb mongoose`;
+export const installMongodbOnly = `npm install @node-tenant/tenant-core @node-tenant/tenant-mongodb mongodb`;
+export const installMongoBoth = `npm install @node-tenant/tenant-core @node-tenant/tenant-mongodb @node-tenant/tenant-mongoose mongodb mongoose`;
+
+/** @snippet js adapter-run */
+export const mongoUseBoth = `import mongoose from 'mongoose';
+import { createTenant } from '@node-tenant/tenant-core';
+import { createMongoAdapter } from '@node-tenant/tenant-mongodb';
+import { tenantIdPlugin } from '@node-tenant/tenant-mongoose';
+
+const url = 'mongodb://localhost:27017/myapp';
+await mongoose.connect(url);
+
+// tenant-mongodb: the tenant list, tenant.db() and the strategies
+const tenant = createTenant({ strategy: 'tenantId', resolver: 'subdomain', adapter: createMongoAdapter({ connection: url }) });
+
+// tenant-mongoose: your Mongoose models
+const userSchema = new mongoose.Schema({ name: String });
+userSchema.plugin(tenantIdPlugin);
+const User = mongoose.model('User', userSchema);
+
+await tenant.ensureTenant({ name: 'Acme Corp', slug: 'acme' });
+await tenant.runAsTenant('acme', async () => {
+  await User.create({ name: 'Rahul' });               // a Mongoose model
+  await tenant.db('notes').insert({ text: 'Hello' }); // the common data API
+  console.log(await User.countDocuments(), await tenant.db('notes').count());
+});
+await tenant.close();
+await mongoose.disconnect();
+// Output: 1 1`;
+
+/** @snippet js adapter-run */
+export const mongoDatabasePerTenant = `import mongoose from 'mongoose';
+import { createTenant } from '@node-tenant/tenant-core';
+import { createMongoAdapter } from '@node-tenant/tenant-mongodb';
+import { createConnectionPool, useTenantModel } from '@node-tenant/tenant-mongoose';
+
+const url = 'mongodb://localhost:27017/myapp';
+const prefix = 'myapp_'; // use the SAME prefix in both packages
+
+// tenant-mongodb creates and drops one database per tenant: myapp_<slug>
+const tenant = createTenant({
+  strategy: 'database',
+  resolver: 'subdomain',
+  adapter: createMongoAdapter({ connection: url, dbPrefix: prefix }),
+});
+// tenant-mongoose opens a Mongoose connection to that same database
+const getConnection = createConnectionPool(url, prefix);
+const userSchema = new mongoose.Schema({ name: String });
+
+await tenant.ensureTenant({ name: 'Globex Inc', slug: 'globex' });
+await tenant.runAsTenant('globex', async () => {
+  const User = useTenantModel('User', userSchema, getConnection);
+  await User.create({ name: 'Priya' });
+  console.log(User.db.name, await User.countDocuments());
+});
+
+await getConnection('globex').close();
+await tenant.deleteTenant('globex'); // clean up the demo: this also drops myapp_globex
+await tenant.close();
+// Output: myapp_globex 1`;

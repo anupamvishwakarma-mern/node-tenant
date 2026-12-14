@@ -90,6 +90,9 @@ importers:
       '@node-tenant/tenant-mongodb':
         specifier: workspace:^
         version: link:../../packages/tenant-mongodb
+      '@node-tenant/tenant-mongoose':
+        specifier: workspace:^
+        version: link:../../packages/tenant-mongoose
       '@node-tenant/tenant-mysql':
         specifier: workspace:^
         version: link:../../packages/tenant-mysql
@@ -105,6 +108,9 @@ importers:
       mongodb:
         specifier: ^6.5.0
         version: 6.21.0
+      mongoose:
+        specifier: ^8.2.0
+        version: 8.24.1
       mssql:
         specifier: ^10.0.0
         version: 10.0.4

@@ -146,6 +146,24 @@ Use `tenant.db('users')` for your data, and the rest of your app stays the same.
 
 ---
 
+## MongoDB: which package?
+
+There are two MongoDB packages. **tenant-mongoose** is for Mongoose models. **tenant-mongodb** is the database adapter. Many apps use both.
+
+| Your situation | Use |
+|---|---|
+| You already use Mongoose models (schemas, validation, populate). | **tenant-mongoose** — `tenantIdPlugin` on each schema |
+| You don't use Mongoose, or you might move to PostgreSQL / MySQL / SQL Server later. | **tenant-mongodb** — `createMongoAdapter()` + `tenant.db()` |
+| You want one database per tenant, created and dropped for you. | **tenant-mongodb** — `createMongoAdapter()` with strategy `'database'` |
+| One database per tenant **and** Mongoose models. | **both** — `createMongoAdapter()` + `useTenantModel()`, with the same `dbPrefix` |
+| You only need the list of tenants (no adapter). | **tenant-storage-mongodb** — `mongooseStorage()` (already inside `createMongoAdapter()`) |
+
+**Not sure? Starting a new app with Mongoose? Use tenant-mongoose**, like the quick start. Add tenant-mongodb when you need one database per tenant.
+
+The docs page "MongoDB: which package?" has tested examples that use both packages together.
+
+---
+
 ## Common tasks
 
 The docs site has a "Common Tasks" page. It covers create, list and delete tenants, running code as a tenant, and permissions.

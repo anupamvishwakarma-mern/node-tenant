@@ -16,12 +16,12 @@ const terms: Array<[string, string]> = [
 ];
 
 /** The "Terms" box: every term defined in one line. */
-export function TermsBox() {
+export function TermsBox({ terms: items = terms }: { terms?: Array<[string, string]> } = {}) {
   return (
     <div className="not-prose my-6 rounded-lg border border-gray-200 bg-gray-50 p-4">
       <div className="mb-2 text-sm font-bold uppercase tracking-wide text-gray-500">Terms</div>
       <dl className="space-y-1.5 text-sm">
-        {terms.map(([term, meaning]) => (
+        {items.map(([term, meaning]) => (
           <div key={term} className="flex flex-col sm:flex-row sm:gap-2">
             <dt className="shrink-0 font-bold text-gray-900 sm:w-36">{term}</dt>
             <dd className="text-gray-700">{meaning}</dd>

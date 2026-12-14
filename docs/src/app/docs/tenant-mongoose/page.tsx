@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Explain } from "@/components/Explain";
@@ -28,6 +29,12 @@ export default function Page() {
     <>
       <h1>@node-tenant/tenant-mongoose</h1>
       <p>Mongoose support. It filters your Mongoose queries by tenant. Tested with Mongoose 8 and 9.</p>
+      <div className="not-prose my-4 rounded-lg border border-[#087ea4]/40 bg-[#e6f6fc] p-4 text-sm text-gray-800">
+        <strong>tenant-mongoose or tenant-mongodb?</strong> Use this package when your app uses Mongoose models. Use tenant-mongodb for the adapter (tenant list, tenant.db(), one database per tenant). Many apps use both. See{" "}
+        <Link href="/docs/mongodb-packages" className="font-semibold text-[#087ea4] hover:underline">
+          MongoDB: which package?
+        </Link>
+      </div>
       <CodeBlock title="terminal" code="npm install @node-tenant/tenant-core @node-tenant/tenant-mongoose mongoose" />
       <ul>
         <li>
