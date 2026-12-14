@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Explain } from "@/components/Explain";
+import { VideoWalkthrough } from "@/components/VideoWalkthrough";
 import {
   modelsJs,
   mongooseBulkWrite,
@@ -49,6 +50,17 @@ export default function Page() {
         There is <strong>no</strong> <code>tenantMongoosePlugin</code> export. Old docs showed it by mistake. Use{" "}
         <code>tenantIdPlugin</code> on each schema.
       </p>
+
+      <h2 id="video">Video walkthrough</h2>
+      <p>
+        Watch a full tenant-mongoose setup in VS Code, step by step. Available in English and Hindi.
+      </p>
+      <VideoWalkthrough
+        videos={[
+          { label: "English", id: "8L-Eb7Fx_2E", title: "tenant-mongoose setup (English)", lang: "en" },
+          { label: "हिंदी (Hindi)", id: "JYpsH5uDlxs", title: "tenant-mongoose setup (Hindi)", lang: "hi" },
+        ]}
+      />
 
       <h2 id="tenant-id-plugin">tenantIdPlugin — one shared database</h2>
       <CodeBlock title="models.js" code={modelsJs} />
