@@ -18,6 +18,7 @@ export const docsNav: NavGroup[] = [
     items: [
       { href: "/docs/database-support", label: "Database Support" },
       { href: "/docs/switching-databases", label: "Switching Databases" },
+      { href: "/docs/mongodb-packages", label: "MongoDB: which package?" },
     ],
   },
   {
