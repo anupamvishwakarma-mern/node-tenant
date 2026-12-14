@@ -1,6 +1,1 @@
-{
-  "version": "0.0.1",
-  "configurations": [
-    { "name": "docs", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "docs", "dev", "--port", "3210"], "port": 3210 }
-  ]
-}
+
