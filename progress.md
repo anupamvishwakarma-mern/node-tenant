@@ -1,6 +1,6 @@
 # progress.md — WHERE we are right now
 
-**Last updated:** 2026-11-29 · **Current:** PHASE 2 (universal database support) — all 6 tasks `[x]`; waiting on the maintainer (review, commit, push for CI, release decision)
+**Last updated:** 2026-12-16 · **Current:** ORGANIZATIONS phase A + B done (B7 tenant-ai part blocked on PR #4); waiting on the maintainer (review, commit, push)
 
 Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 
@@ -8,23 +8,43 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 
 ## ▶ RESUME HERE
 
-- **Latest (2026-12-14):** branch `docs/mongoose-vs-mongodb` (from main) adds the "MongoDB: which package?" docs page + README sections; uncommitted, see session log.
-- **State:** Phase 2 is implemented and verified locally against real MongoDB, PostgreSQL 16, MySQL 8.4 and SQL Server 2022. Nothing is committed (working tree on `main`). Docker test containers may still be running (`docker compose -f docker-compose.test.yml down -v` stops and deletes them).
-- **Next exact task (maintainer):**
-  1. Review + commit; push a branch so `.github/workflows/adapters.yml` runs the contract suite in CI (acceptance item "pass in CI" is proven locally with the same script, not yet on GitHub).
-  2. Decide whether `tenant-postgres`, `tenant-mysql`, `tenant-sqlserver` should be released. They are NOT in `publish-all.ps1` / `pnpm release` yet (only the 5 original REQUIRED packages are). If yes: add them to both lists, `pnpm changeset version`, release.
-  3. Phase-1 release items still open (see packageinstallation.md).
-- **Next exact task (AI), if asked:** (a) after pushing, read the CI result of `adapters.yml` and fix any CI-only issue; (b) optional: richer data-API filters (ranges / `$in`) — must be added to the contract suite first and implemented in all 4 adapters (known issue #12).
-- **Read first:** `process.md` §2 (categories changed: mysql/sqlserver are no longer DELAYED), §3b (adapter design rules + "How to add a new database adapter" recipe), §5 (commands).
-- **How to verify everything is still done:**
-  - `docker compose -f docker-compose.test.yml up -d --wait` then `pnpm test:adapters` → 6 targets pass (core 172, mongodb 26, postgres 17, mysql 16, sqlserver 18, switching 2). Use `TENANT_TEST_MONGO_URI=mongodb://127.0.0.1:27017` to use a native MongoDB instead of the container.
-  - `npx turbo run build test typecheck <9 package filters>` → 27/27
-  - Mongo real: `pnpm --filter @node-tenant/tenant-mongoose test` 45, `…tenant-storage-mongodb test` 20, quick start e2e 4 (with `TENANT_TEST_MONGO_URI`)
-  - `node scripts/verify-doc-outputs.mjs` with all 4 `TENANT_TEST_*` URLs → 25 snippets + 11 README blocks PASS
-  - `node scripts/check-doc-snippets.mjs <consumer-app>` → 46 OK (consumer app needs freshly packed core / mongodb / storage-mongodb tarballs)
-  - `pnpm --filter docs lint && pnpm --filter docs build` → 26 routes; banned-word grep (process.md §4) → no output
+- **State (2026-12-16):** branch `feat/org-admin-switching` (from `origin/main` 1f8dd5d) implements **ORGANIZATIONS phase A + B** (below). Nothing committed, nothing published. Docker test DBs were started for this session (`docker compose -f docker-compose.test.yml down -v` stops them).
+- **Next exact task (maintainer):** review; commit + push the branch (CI runs the contract suite incl. organization cases); decide release timing (changeset `.changeset/organization-admins.md`: tenant-core minor, tenant-storage-mongodb patch).
+- **Next exact task (AI), if asked:**
+  1. **B7 tenant-ai** `[!]`: once PR #4 (`@node-tenant/ai`, branch `tenant-ai`) is merged, add a test there: switch a1 → a2 → the gateway/tools/knowledge only see a2 and per-tenant AI state is dropped in `onTenantSwitch`. (On `main` tenant-ai is still docs-only — do not implement there.)
+  2. Phase C (members store, invites) — **only after the maintainer writes an approval line in this file**.
+- **Read first:** `process.md` §3c (organization rules — never weaken one to pass a test), then `packages/tenant-core/src/org-access.ts`, `manager.ts` (Organizations section), `testing.ts` (`organizationCases`).
+- **How to verify everything is still done** (Docker running, `docker compose -f docker-compose.test.yml up -d --wait`):
+  - `pnpm test:adapters` → 8 targets pass (contract suite on mongodb / postgres / mysql / sqlserver = 18 tests each incl. 4 organization cases; Prisma storage organizations on PostgreSQL 4; example: switching 2 + org-admin over HTTP 3).
+  - `pnpm --filter @node-tenant/tenant-core test` → org-access 22, contract-memory 58 (incl. organizations on memory storage).
+  - `TENANT_TEST_MONGO_URI=mongodb://127.0.0.1:57017 pnpm --filter @node-tenant/tenant-storage-mongodb test` → incl. organizations 4.
+  - `pnpm --filter @node-tenant/tenant-next test` → org-switch 4.
+  - `node scripts/verify-doc-outputs.mjs` with the 4 `TENANT_TEST_*` URLs → 32 snippets PASS (orgCreate, orgAttach, orgDelete, orgSwitch, orgSwitchDenied).
+  - `pnpm --filter docs lint && pnpm --filter docs build` → 29 routes incl. `/docs/organizations`, `/docs/roadmap/tenant-organizations`.
 
 ---
+
+## ORGANIZATIONS — one company, many tenants (started 2026-12-16)
+
+Brief: organization admin with tenant switching on the CURRENT state. Do NOT create or activate `tenant-organizations` (stays DELAYED, on the roadmap: "revisit only if billing/invites/SSO grow").
+
+### Phase A
+- [x] A1 `deleteOrganization(id)` refuses while tenants remain (`OrganizationNotEmptyError`, lists tenant ids); `{ detachTenants: true }` clears `organizationId` (tenants + data stay); unknown id → `OrganizationNotFoundError`. Tests: both paths, on every storage.
+- [x] A2 `TenantManager.getTenantsForOrg / attachTenant / detachTenant / getOrganization`; both sides validated; no silent move between orgs (`TenantInOtherOrganizationError`, also via `updateTenant` / `createTenant`); events `organization.tenant.attached|detached`; audit logs. Clearing uses `null`; Mongo storage now `$unset`s null/undefined (was storing null), memory storage fixed (`updateOrganization` on a missing id created a broken record).
+- [x] A3 Organization cases in the shared contract suite (`defineAdapterContractTests` → mongodb, postgres, mysql, sqlserver on real DBs) + new `defineOrganizationContractTests` (memory, `createMongoStorage` real MongoDB, `createPrismaStorage` real PostgreSQL).
+- [x] A4 Docs page `/docs/organizations` "Organizations: one company, many websites" (style guide, 5 `adapter-run` snippets RUN on MongoDB, Express routes generated from a tested example), sidebar link, roadmap entry for tenant-organizations (site + README).
+
+### Phase B
+- [x] B1 `createTenant({ orgAccess: { getRole, secret, ttlSeconds?, roleTimeoutMs? } })`, checked at startup; library stores no users.
+- [x] B2 `listMyTenants(userId, orgId?)`, `switchTenant(userId, tenantIdOrSlug, { currentToken, ip })`; every switch AND request verifies role = exactly 'orgAdmin', tenant attached to that org, org exists, tenant active. Fail closed (errors, timeouts, other roles).
+- [x] B3 Signed HMAC-SHA256 switch token bound to user + org + tenant + expiry; fresh single-tenant context per request; `orgAdminMiddleware()` deletes forged tenant/org/switch headers; denials answer 401/403 without a reason.
+- [x] B4 `audit_logs`: `organization.tenant.switched` / `organization.access.denied` with actor, org, from, to, outcome, reason, stage, ip — also when `auditEnabled: false`; no audit → no switch.
+- [x] B5 Detach / org delete / role removal / suspension → denied on the next request (tests).
+- [x] B6 Tests: `org-access.test.ts` (22, incl. a mutation check: removing the "still in this org" check fails a test), tenant-next 4, example over HTTP 3.
+- [~] B7 tenant-next: `switchTenantCookie()`, `withSwitchedTenant()`, `tenantCacheKey` re-export, core dependency → `workspace:^` (tested). tenant-ai: `[!]` see RESUME HERE (PR #4). No cross-tenant dashboard API.
+
+### Phase C — NOT built (needs written approval here)
+- [ ] `organization_members` store (userId, organizationId, role) across all storage adapters, then invites. Approval: _none yet_.
 
 ## PHASE 2 — Universal database support (started 2026-11-29)
 
@@ -144,3 +164,4 @@ Decisions (asked the maintainer):
 | 2026-11-29 | P2 T2/T4 | **All 4 adapters done + contract suite green on real databases.** MongoDB: `tenant-mongodb/src/adapter.ts` `createMongoAdapter` (storage = tenant-storage-mongodb, data API on native collections, database strategy, migrations 'external' with one warning) — tenant-mongodb now depends on tenant-storage-mongodb (documented exception). SQL: new dialect-neutral engine `@node-tenant/tenant-core/sql` (`createSqlAdapter(dialect)`: SQL storage, data API with JSON documents + type-strict filters, schema-qualified tables (no shared search_path), read-modify-write `update` in a locked transaction, migrations tracked in `_tenant_migrations`, strategy routing); dialects: `createPostgresAdapter` (advisory-locked DDL, `CREATE DATABASE … TEMPLATE template1`, `DROP … WITH (FORCE)`, schema pools pinned with `-c search_path`), `createMysqlAdapter` (schema unsupported → startup error, `JSON_EXTRACT = CAST(? AS JSON)`, migrations on a dedicated multipleStatements connection, UTC), `createSqlServerAdapter` (binary collation for filters, OPENJSON type checks, `sp_getapplock` DDL, per-schema login-less migrator user + `EXECUTE AS` on a dedicated connection). Legacy `create*DatabaseAdapter` in postgres/mysql/sqlserver now call `assertValidTenantSlug` in every method (+ tests). Bugs found by the suite and fixed: duplicate `InvalidTenantSlugError` class across tsup entries (self-import + external); Postgres `switchTo` leaked a pooled client (now always returns a Pool). Docker: postgres 16, mysql 8.4, SQL Server 2022 via `docker-compose.test.yml` (ports 55432/53306/51433). `pnpm test:adapters` + CI workflow. `examples/express-any-database`: same `app.js` on MongoDB and PostgreSQL → identical responses; setup files differ in exactly 2 lines | core 172 · mongodb 26 · postgres 17 · mysql 16 · sqlserver 18 · switching 2/2 (all real DBs) · regression: turbo 9 pkgs 27/27, mongoose 45, storage-mongodb 20, quick start e2e 4, doc outputs 18, snippets 43 |
 | 2026-11-29 | P2 T4/T5/T6 | Contract suite now also migrates a schema tenant and a database tenant and checks the table lands in THEIR schema/database (verifyMigration gets `{ dbPrefix }`). PG/MySQL contract runs use a per-run database (a shared `tenants` table made `migrateAll` walk tenants from another config → known issue #14, by design). Docs (Task 5): `/docs/database-support` (table, installs, capabilities ×4, startup error, `tenant.db()`, migrations, advanced wiring), `/docs/switching-databases` (3 things that change, generated diff of the 2 setup files, `app.js` "no change needed", same curl answers), quick-start box, strategy note + table row, sidebar "Databases" group, root README "Database support" section (template `{{any:…}}` include), tenant-postgres removed from Coming Soon (old URL now points to Database Support). New READMEs for tenant-postgres / mysql / sqlserver, tenant-mongodb README leads with `createMongoAdapter`. `verify-doc-outputs.mjs`: new `adapter-run` mode (run in examples/express-any-database with test URLs swapped in) + README sync check for the 4 adapter READMEs. Found + fixed: Node wraps the Mongo capabilities object (docs now show the real multi-line output); banned word "easily"; lint error in the maintainer's own edit of `docs/page.tsx` (apostrophe escaped, wording kept). process.md (Task 6): categories, §3b design rules + adapter recipe, commands, known issues #12–14. Changeset `universal-database-support.md` | test:adapters 6/6 targets · turbo 9 pkgs 27/27 · mongoose 45 · storage-mongodb 20 · quick start e2e 4 · doc outputs 25 + 11 README blocks · snippets 46 · docs lint + build 26 routes · checked in browser |
 | 2026-12-14 | docs | **MongoDB: which package?** (maintainer asked: when to use tenant-mongoose vs tenant-mongodb). Branch `docs/mongoose-vs-mongodb` from `origin/main`. New page `/docs/mongodb-packages` (Terms, quick-answer table, what each package does incl. tenant-storage-mongodb, 3 install lines, "use both" + "one database per tenant with Mongoose, same dbPrefix" examples, switching note), sidebar link under Databases, note boxes on the tenant-mongoose / tenant-mongodb pages and READMEs, root README section (template). Two new `adapter-run` snippets `mongoUseBoth`, `mongoDatabasePerTenant` (example app now also depends on mongoose + tenant-mongoose). `TermsBox` takes an optional `terms` prop (default unchanged). Stale `docs/.next/dev/types` from the tenant-ai branch broke `next build`; deleted (generated) | new snippets PASS on real MongoDB (no leftover DBs) · doc outputs: only dataApi / migrateSchema SKIP (need Postgres, Docker was off) · docs lint + build 27 routes · checked in browser |
+| 2026-12-16 | ORG A+B | **Organizations + organization admins.** Branch `feat/org-admin-switching` from `origin/main`. A: delete rules (`OrganizationNotEmptyError`, `{ detachTenants }`), `getTenantsForOrg` / `attachTenant` / `detachTenant` (validated, events, audit, no silent move), Mongo storage `$unset` on null, memory storage `updateOrganization` fix, organization cases in the adapter contract suite + `defineOrganizationContractTests`, docs `/docs/organizations` + roadmap entry. B: `orgAccess` (`getRole` callback, HMAC switch token, per-request re-checks, fail closed, forged headers stripped, `audit_logs` for every switch/denial, revocation on detach/delete), `tenantCacheKey`, `ctx.orgAdmin`, plugin `onTenantSwitch` on switch; tenant-next `switchTenantCookie` / `withSwitchedTenant` (core dep → `workspace:^`); example `org-admin.js` + HTTP test. B7 tenant-ai `[!]` (PR #4 not merged; on main tenant-ai is docs-only). Started Docker Desktop for the test DBs | turbo build+test+typecheck 11 pkgs 33/33 · test:adapters 8/8 (core 210, mongodb 30, postgres 22, mysql 20, sqlserver 22, prisma 61, storage-prisma 13, example 5) · storage-mongodb 24 (real Mongo) · tenant-next 4 · quick start e2e 4 · doc outputs 32 PASS · docs lint + build 29 routes |

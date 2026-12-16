@@ -19,6 +19,12 @@ import { TenantContextManager } from './context.js';
 import { PermissionEngine } from './permissions.js';
 import { assertValidTenantSlug } from './slug.js';
 import { getTenantDataCleaners, type TenantDataCleaner } from './cleanup.js';
+import {
+  OrganizationNotEmptyError,
+  OrganizationNotFoundError,
+  TenantInOtherOrganizationError,
+  type DeleteOrganizationOptions,
+} from './organizations.js';
 
 export interface DeleteTenantOptions {
   /**
@@ -89,6 +95,7 @@ export class TenantManager implements TenantManagerInterface {
     if (existing) {
       throw new Error(`[tenant-core] Tenant slug "${data.slug}" already exists`);
     }
+    if (data.organizationId) await this.requireOrganization(data.organizationId);
 
     const tenant = await this.storage.createTenant(data);
 
@@ -115,6 +122,15 @@ export class TenantManager implements TenantManagerInterface {
 
   async updateTenant(id: string, data: Partial<Tenant>): Promise<Tenant> {
     if (data.slug !== undefined) assertValidTenantSlug(data.slug);
+    if (data.organizationId) {
+      // Same rules as attachTenant(): the organization must exist, and a tenant never
+      // moves silently from one organization to another.
+      const current = await this.requireTenant(id);
+      await this.requireOrganization(data.organizationId);
+      if (current.organizationId && current.organizationId !== data.organizationId) {
+        throw new TenantInOtherOrganizationError(current.id, current.organizationId);
+      }
+    }
     const tenant = await this.storage.updateTenant(id, data);
 
     for (const plugin of this.plugins) {
@@ -208,6 +224,18 @@ export class TenantManager implements TenantManagerInterface {
   }
 
   /**
+   * Run `onTenantSwitch` plugin hooks and emit `tenant.switched`.
+   * Called when an organization admin switches tenant (switchTenant()), so plugins
+   * that keep per-tenant state (caches, AI conversations) can drop the old tenant's state.
+   */
+  async notifySwitched(from: TenantContext | null, to: TenantContext): Promise<void> {
+    for (const plugin of this.plugins) {
+      await plugin.onTenantSwitch?.(from, to);
+    }
+    this.emitter.emit('tenant.switched', { from, to });
+  }
+
+  /**
    * Run `onTenantResolved` plugin hooks and emit `tenant.resolved`.
    * Called by framework middleware after a request's tenant is found.
    */
@@ -228,19 +256,106 @@ export class TenantManager implements TenantManagerInterface {
     return org;
   }
 
+  async getOrganization(id: string): Promise<Organization | null> {
+    return this.storage.getOrganization(id);
+  }
+
   async updateOrganization(id: string, data: Partial<Organization>): Promise<Organization> {
-    const org = await this.storage.updateOrganization(id, data);
+    await this.requireOrganization(id);
+    const { id: _id, createdAt: _c, updatedAt: _u, ...patch } = data;
+    void _id; void _c; void _u;
+    const org = await this.storage.updateOrganization(id, patch);
     this.emitter.emit('organization.updated', org);
     return org;
   }
 
-  async deleteOrganization(id: string): Promise<void> {
+  /**
+   * Delete an organization. By default this is REFUSED while the organization still
+   * has tenants (OrganizationNotEmptyError). `{ detachTenants: true }` first clears
+   * `organizationId` on those tenants (the tenants and their data stay).
+   */
+  async deleteOrganization(id: string, options: DeleteOrganizationOptions = {}): Promise<void> {
+    await this.requireOrganization(id);
+    const tenants = await this.storage.listTenants({ organizationId: id });
+    if (tenants.length > 0 && !options.detachTenants) {
+      throw new OrganizationNotEmptyError(id, tenants.map((t) => t.id));
+    }
+    for (const t of tenants) await this.detachTenant(t.id);
     await this.storage.deleteOrganization(id);
     this.emitter.emit('organization.deleted', { organizationId: id });
+    if (this.auditEnabled) {
+      for (const t of tenants) {
+        await this.storage.createAuditLog({
+          tenantId: t.id,
+          action: 'organization.deleted',
+          metadata: { organizationId: id },
+        });
+      }
+    }
   }
 
   async listOrganizations(): Promise<Organization[]> {
     return this.storage.listOrganizations();
+  }
+
+  /** All tenants that belong to an organization. Throws if the organization does not exist. */
+  async getTenantsForOrg(organizationId: string): Promise<Tenant[]> {
+    await this.requireOrganization(organizationId);
+    return this.storage.listTenants({ organizationId });
+  }
+
+  /**
+   * Put a tenant in an organization. Both must exist. Calling it again with the same
+   * organization is a no-op. A tenant in ANOTHER organization must be detached first
+   * (TenantInOtherOrganizationError) — moving access between companies is never silent.
+   */
+  async attachTenant(tenantId: string, organizationId: string): Promise<Tenant> {
+    const tenant = await this.requireTenant(tenantId);
+    await this.requireOrganization(organizationId);
+    if (tenant.organizationId === organizationId) return tenant;
+    if (tenant.organizationId) throw new TenantInOtherOrganizationError(tenant.id, tenant.organizationId);
+    const updated = await this.storage.updateTenant(tenant.id, { organizationId });
+    this.emitter.emit('organization.tenant.attached', { organizationId, tenantId: tenant.id });
+    if (this.auditEnabled) {
+      await this.storage.createAuditLog({
+        tenantId: tenant.id,
+        action: 'organization.tenant.attached',
+        metadata: { organizationId },
+      });
+    }
+    return updated;
+  }
+
+  /** Remove a tenant from its organization (no-op if it has none). The tenant and its data stay. */
+  async detachTenant(tenantId: string): Promise<Tenant> {
+    const tenant = await this.requireTenant(tenantId);
+    const organizationId = tenant.organizationId;
+    if (!organizationId) return tenant;
+    // `null` (not `undefined`) so every storage really clears the field:
+    // Prisma ignores `undefined` and the Mongo driver drops it.
+    const updated = await this.storage.updateTenant(tenant.id, { organizationId: null } as unknown as Partial<Tenant>);
+    if (updated.organizationId === null) delete (updated as Partial<Tenant>).organizationId;
+    this.emitter.emit('organization.tenant.detached', { organizationId, tenantId: tenant.id });
+    if (this.auditEnabled) {
+      await this.storage.createAuditLog({
+        tenantId: tenant.id,
+        action: 'organization.tenant.detached',
+        metadata: { organizationId },
+      });
+    }
+    return updated;
+  }
+
+  private async requireOrganization(id: string): Promise<Organization> {
+    const org = typeof id === 'string' && id ? await this.storage.getOrganization(id) : null;
+    if (!org) throw new OrganizationNotFoundError(String(id));
+    return org;
+  }
+
+  private async requireTenant(id: string): Promise<Tenant> {
+    const tenant = typeof id === 'string' && id ? await this.storage.getTenant(id) : null;
+    if (!tenant) throw new Error(`[tenant-core] Tenant "${String(id)}" not found`);
+    return tenant;
   }
 
   // ─── Relationships ──────────────────────────────────────────────────────────

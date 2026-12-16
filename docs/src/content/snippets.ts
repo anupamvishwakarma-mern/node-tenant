@@ -13,7 +13,7 @@
 
 export {
   dbJs, modelsJs, tenantJs, serverJs, prismaDbJs, prismaTenantJs,
-  anyAppJs, anyTenantMongo, anyTenantPostgres, anyTenantDiff, anyMigration,
+  anyAppJs, anyTenantMongo, anyTenantPostgres, anyTenantDiff, anyMigration, orgAdminJs,
 } from "./quickstart.generated";
 
 export const prismaUserModel = `model User {
@@ -803,3 +803,122 @@ await getConnection('globex').close();
 await tenant.deleteTenant('globex'); // clean up the demo: this also drops myapp_globex
 await tenant.close();
 // Output: myapp_globex 1`;
+
+// ─── Organizations: one company, many websites ─────────────────────────────────
+// All adapter-run: verify-doc-outputs.mjs RUNS them on a real MongoDB.
+
+/** @snippet js adapter-run */
+export const orgCreate = `import { createTenant } from '@node-tenant/tenant-core';
+import { createMongoAdapter } from '@node-tenant/tenant-mongodb';
+
+const tenant = createTenant({ adapter: createMongoAdapter({ connection: 'mongodb://localhost:27017/myapp' }) });
+
+// One company (organization) ...
+const acme = await tenant.manager.createOrganization({ name: 'Acme Group', slug: 'acme_group' });
+// ... with two websites (tenants)
+await tenant.addTenant({ name: 'Acme India', slug: 'acme_india', organizationId: acme.id });
+await tenant.addTenant({ name: 'Acme USA', slug: 'acme_usa', organizationId: acme.id });
+
+const sites = await tenant.manager.getTenantsForOrg(acme.id);
+console.log(sites.map((t) => t.slug));
+await tenant.close();
+// Output: [ 'acme_india', 'acme_usa' ]`;
+
+/** @snippet js adapter-run */
+export const orgAttach = `import { createTenant } from '@node-tenant/tenant-core';
+import { createMongoAdapter } from '@node-tenant/tenant-mongodb';
+
+const tenant = createTenant({ adapter: createMongoAdapter({ connection: 'mongodb://localhost:27017/myapp' }) });
+const zen = await tenant.manager.createOrganization({ name: 'Zen Group', slug: 'zen_group' });
+const shop = await tenant.addTenant({ name: 'Zen Shop', slug: 'zen_shop' }); // no organization yet
+
+await tenant.manager.attachTenant(shop.id, zen.id);
+console.log((await tenant.manager.getTenantsForOrg(zen.id)).length);
+
+await tenant.manager.detachTenant(shop.id);
+console.log((await tenant.manager.getTenantsForOrg(zen.id)).length);
+await tenant.close();
+// Output:
+// 1
+// 0`;
+
+/** @snippet js adapter-run */
+export const orgDelete = `import { createTenant } from '@node-tenant/tenant-core';
+import { createMongoAdapter } from '@node-tenant/tenant-mongodb';
+
+const tenant = createTenant({ adapter: createMongoAdapter({ connection: 'mongodb://localhost:27017/myapp' }) });
+const kite = await tenant.manager.createOrganization({ name: 'Kite Group', slug: 'kite_group' });
+const web = await tenant.addTenant({ name: 'Kite Web', slug: 'kite_web', organizationId: kite.id });
+
+try {
+  await tenant.manager.deleteOrganization(kite.id); // still has a tenant → refused
+} catch (err) {
+  console.log(err.name);
+}
+
+await tenant.manager.deleteOrganization(kite.id, { detachTenants: true });
+const after = await tenant.getTenant(web.id);
+console.log(after.slug, after.organizationId);
+await tenant.close();
+// Output:
+// OrganizationNotEmptyError
+// kite_web undefined`;
+
+/** @snippet js adapter-run */
+export const orgSwitch = `import { createTenant } from '@node-tenant/tenant-core';
+import { createMongoAdapter } from '@node-tenant/tenant-mongodb';
+
+const admins = new Set(); // YOUR app decides who is an admin (your users table, your auth)
+
+const tenant = createTenant({
+  adapter: createMongoAdapter({ connection: 'mongodb://localhost:27017/myapp' }),
+  orgAccess: {
+    getRole: async (userId, organizationId) => (admins.has(userId + '@' + organizationId) ? 'orgAdmin' : null),
+    secret: 'replace-me-with-a-long-random-secret-from-env',
+  },
+});
+
+const nova = await tenant.manager.createOrganization({ name: 'Nova Group', slug: 'nova_group' });
+await tenant.addTenant({ name: 'Nova India', slug: 'nova_india', organizationId: nova.id });
+await tenant.addTenant({ name: 'Nova USA', slug: 'nova_usa', organizationId: nova.id });
+admins.add('rahul@' + nova.id);
+
+// Which websites may Rahul manage?
+console.log((await tenant.listMyTenants('rahul')).map((t) => t.slug));
+
+// Switch to ONE website → a signed token. Every request checks it again.
+const { token } = await tenant.switchTenant('rahul', 'nova_india');
+const check = await tenant.verifySwitch({ userId: 'rahul', token });
+console.log(check.ok, check.context.slug);
+
+// Someone else cannot use Rahul's token
+console.log((await tenant.verifySwitch({ userId: 'priya', token })).reason);
+await tenant.close();
+// Output:
+// [ 'nova_india', 'nova_usa' ]
+// true nova_india
+// user_mismatch`;
+
+/** @snippet js adapter-run */
+export const orgSwitchDenied = `import { createTenant, OrgAccessDeniedError } from '@node-tenant/tenant-core';
+import { createMongoAdapter } from '@node-tenant/tenant-mongodb';
+
+const tenant = createTenant({
+  adapter: createMongoAdapter({ connection: 'mongodb://localhost:27017/myapp' }),
+  orgAccess: { getRole: async () => null, secret: 'replace-me-with-a-long-random-secret-from-env' },
+});
+const rival = await tenant.manager.createOrganization({ name: 'Rival Inc', slug: 'rival_inc' });
+const shop = await tenant.addTenant({ name: 'Rival Shop', slug: 'rival_shop', organizationId: rival.id });
+
+try {
+  await tenant.switchTenant('rahul', shop.id); // Rahul is not an admin of Rival Inc
+} catch (err) {
+  console.log(err instanceof OrgAccessDeniedError, err.reason);
+}
+
+const [log] = await tenant.storage.listAuditLogs(shop.id);
+console.log(log.action, log.actorId, log.metadata.outcome);
+await tenant.close();
+// Output:
+// true not_org_admin
+// organization.access.denied rahul denied`;

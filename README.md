@@ -296,6 +296,7 @@ These packages are being built. They are **not ready yet**. Please don't use the
 | `@node-tenant/tenant-nestjs` | Adds tenants to NestJS apps with a module and a decorator. |
 | `@node-tenant/tenant-next` | Finds the tenant in Next.js middleware and pages. |
 | `@node-tenant/tenant-cli` | Creates, lists and deletes tenants from your terminal. |
+| `@node-tenant/tenant-organizations` | Members, invites, billing and SSO for organizations. On hold: organizations and organization admins already work in `tenant-core`. Revisited only if billing, invites or SSO become needed. |
 
 ---
 

@@ -131,7 +131,18 @@ export function createMongoStorage(source: DbSource, options: MongoStorageOption
       return doc ? strip(doc) as unknown as Tenant : null;
     },
     async updateTenant(tenantId, data) {
-      await (await tenants()).updateOne({ id: tenantId }, { $set: { ...data, updatedAt: new Date() } });
+      // null / undefined CLEAR a field (e.g. detachTenant sets organizationId: null).
+      const $set: Record<string, unknown> = { updatedAt: new Date() };
+      const $unset: Record<string, ''> = {};
+      for (const [k, v] of Object.entries(data)) {
+        if (k === 'id' || k === '_id') continue;
+        if (v === null || v === undefined) $unset[k] = '';
+        else $set[k] = v;
+      }
+      await (await tenants()).updateOne(
+        { id: tenantId },
+        Object.keys($unset).length ? { $set, $unset } : { $set },
+      );
       const doc = await (await tenants()).findOne({ id: tenantId });
       return strip(doc!) as unknown as Tenant;
     },
