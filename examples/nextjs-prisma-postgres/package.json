@@ -1,6 +1,6 @@
 {
   "name": "example-nextjs-prisma-postgres",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "private": true,
   "description": "Example: Next.js + Prisma + PostgreSQL multi-tenant app",
   "type": "module",
@@ -11,7 +11,7 @@
     "db:push": "prisma db push"
   },
   "dependencies": {
-    "@node-tenant/tenant-core": "^0.2.0",
+    "@node-tenant/tenant-core": "workspace:^",
     "@node-tenant/tenant-next": "workspace:*",
     "@node-tenant/tenant-storage-prisma": "workspace:*",
     "@node-tenant/tenant-prisma": "workspace:*",

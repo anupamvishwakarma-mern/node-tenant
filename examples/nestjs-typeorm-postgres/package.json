@@ -1,6 +1,6 @@
 {
   "name": "example-nestjs-typeorm-postgres",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "private": true,
   "description": "Example: NestJS + TypeORM + PostgreSQL multi-tenant app",
   "type": "module",
@@ -10,7 +10,7 @@
     "start": "node dist/main"
   },
   "dependencies": {
-    "@node-tenant/tenant-core": "^0.2.0",
+    "@node-tenant/tenant-core": "workspace:^",
     "@node-tenant/tenant-nestjs": "workspace:*",
     "@node-tenant/tenant-storage-typeorm": "workspace:*",
     "@nestjs/common": "^10.3.0",

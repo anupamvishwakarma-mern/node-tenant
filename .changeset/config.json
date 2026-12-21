@@ -7,5 +7,17 @@
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": []
+  "ignore": [
+    "@node-tenant/tenant-ai",
+    "@node-tenant/tenant-cli",
+    "@node-tenant/tenant-fastify",
+    "@node-tenant/tenant-nestjs",
+    "@node-tenant/tenant-next",
+    "@node-tenant/tenant-organizations",
+    "@node-tenant/tenant-relations",
+    "@node-tenant/tenant-sequelize",
+    "@node-tenant/tenant-storage-sequelize",
+    "@node-tenant/tenant-storage-typeorm",
+    "@node-tenant/tenant-typeorm"
+  ]
 }

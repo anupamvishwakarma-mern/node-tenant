@@ -26,7 +26,7 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@node-tenant/tenant-core": "^0.2.0"
+    "@node-tenant/tenant-core": "workspace:^"
   },
   "peerDependencies": {
     "@nestjs/common": ">=10.0.0",
