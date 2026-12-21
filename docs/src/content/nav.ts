@@ -11,6 +11,7 @@ export const docsNav: NavGroup[] = [
       { href: "/docs/quick-start", label: "2. 5-Minute Quick Start" },
       { href: "/docs/strategy", label: "3. Which strategy?" },
       { href: "/docs/common-tasks", label: "4. Common Tasks" },
+      { href: "/docs/organizations", label: "Organizations" },
     ],
   },
   {

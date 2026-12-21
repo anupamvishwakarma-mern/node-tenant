@@ -1,6 +1,6 @@
 {
   "name": "example-express-any-database",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "private": true,
   "description": "Same app on MongoDB or PostgreSQL — only tenant.js changes",
   "type": "module",
@@ -15,6 +15,7 @@
     "@node-tenant/tenant-mysql": "workspace:^",
     "@node-tenant/tenant-postgres": "workspace:^",
     "@node-tenant/tenant-sqlserver": "workspace:^",
+    "cookie-parser": "^1.4.7",
     "express": "^5.1.0",
     "mongodb": "^6.5.0",
     "mongoose": "^8.2.0",

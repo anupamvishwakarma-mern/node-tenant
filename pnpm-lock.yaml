@@ -102,6 +102,9 @@ importers:
       '@node-tenant/tenant-sqlserver':
         specifier: workspace:^
         version: link:../../packages/tenant-sqlserver
+      cookie-parser:
+        specifier: ^1.4.7
+        version: 1.4.7
       express:
         specifier: ^5.1.0
         version: 5.3.0
@@ -190,8 +193,8 @@ importers:
         specifier: ^10.3.0
         version: 10.4.22(@nestjs/common@10.4.22(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@10.4.22)
       '@node-tenant/tenant-core':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: workspace:^
+        version: link:../../packages/tenant-core
       '@node-tenant/tenant-nestjs':
         specifier: workspace:*
         version: link:../../packages/tenant-nestjs
@@ -218,8 +221,8 @@ importers:
   examples/nextjs-prisma-postgres:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: workspace:^
+        version: link:../../packages/tenant-core
       '@node-tenant/tenant-next':
         specifier: workspace:*
         version: link:../../packages/tenant-next
@@ -258,8 +261,8 @@ importers:
   packages/tenant-ai:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: workspace:^
+        version: link:../tenant-core
     devDependencies:
       '@anthropic-ai/sdk':
         specifier: ^0.24.0
@@ -280,8 +283,8 @@ importers:
   packages/tenant-cli:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: workspace:^
+        version: link:../tenant-core
       chalk:
         specifier: ^5.3.0
         version: 5.6.2
@@ -354,8 +357,8 @@ importers:
   packages/tenant-fastify:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: workspace:^
+        version: link:../tenant-core
       fastify-plugin:
         specifier: ^4.5.1
         version: 4.5.1
@@ -451,8 +454,8 @@ importers:
   packages/tenant-nestjs:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: workspace:^
+        version: link:../tenant-core
     devDependencies:
       '@nestjs/common':
         specifier: ^10.3.0
@@ -482,8 +485,8 @@ importers:
   packages/tenant-next:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: workspace:^
+        version: link:../tenant-core
     devDependencies:
       next:
         specifier: ^14.2.0
@@ -504,8 +507,8 @@ importers:
   packages/tenant-organizations:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: workspace:^
+        version: link:../tenant-core
     devDependencies:
       rimraf:
         specifier: ^5.0.5
@@ -573,8 +576,8 @@ importers:
   packages/tenant-relations:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: workspace:^
+        version: link:../tenant-core
     devDependencies:
       rimraf:
         specifier: ^5.0.5
@@ -592,8 +595,8 @@ importers:
   packages/tenant-sequelize:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: workspace:^
+        version: link:../tenant-core
     devDependencies:
       rimraf:
         specifier: ^5.0.5
@@ -686,8 +689,8 @@ importers:
   packages/tenant-storage-sequelize:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: workspace:^
+        version: link:../tenant-core
     devDependencies:
       rimraf:
         specifier: ^5.0.5
@@ -705,8 +708,8 @@ importers:
   packages/tenant-storage-typeorm:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: workspace:^
+        version: link:../tenant-core
     devDependencies:
       rimraf:
         specifier: ^5.0.5
@@ -727,8 +730,8 @@ importers:
   packages/tenant-typeorm:
     dependencies:
       '@node-tenant/tenant-core':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: workspace:^
+        version: link:../tenant-core
     devDependencies:
       rimraf:
         specifier: ^5.0.5
@@ -1892,9 +1895,6 @@ packages:
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [win32]
-
-  '@node-tenant/tenant-core@0.2.0':
-    resolution: {integrity: sha512-r0uvhDXq2dFaAaKyJDEjG+mN60pFVUhLvhN9bQwgZt7LjzbyoLzw75IoTQv7RSg/KR01Be3Zy7n4se7tvrfMjA==}
 
   '@nodelib/fs.scandir@2.1.5':
     resolution: {integrity: sha512-vq24Bq3ym5HEQm2NKCr3yXDwjc7vTsEThRDnkp2DK9p1uqLR+DHurm/NOTo0KG7HYHU7eppKZj3MyqYuMBf62g==}
@@ -3076,6 +3076,13 @@ packages:
 
   convert-source-map@2.0.0:
     resolution: {integrity: sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==}
+
+  cookie-parser@1.4.7:
+    resolution: {integrity: sha512-nGUvgXnotP3BsjiLX2ypbQnWoGUPIIfHQNZkkC668ntrzGWEZVW70HDEB1qnNGMicPje6EttlIgzo51YSwNQGw==}
+    engines: {node: '>= 0.8.0'}
+
+  cookie-signature@1.0.6:
+    resolution: {integrity: sha512-QADzlaHc8icV8I7vbaJXJwod9HWYp8uCqf1xa4OfNu1T7JVxQIrUgOWtHdNDtPiywmFbiS12VjotIXLrKM3orQ==}
 
   cookie-signature@1.0.7:
     resolution: {integrity: sha512-NXdYc3dLr47pBkpUCHtKSwIOQXLVn8dZEuywboCOJY/osA0wFSLlSawr3KN8qXJEyX66FcONTH8EIlVuK0yyFA==}
@@ -7325,8 +7332,6 @@ snapshots:
   '@next/swc-win32-x64-msvc@16.2.10':
     optional: true
 
-  '@node-tenant/tenant-core@0.2.0': {}
-
   '@nodelib/fs.scandir@2.1.5':
     dependencies:
       '@nodelib/fs.stat': 2.0.5
@@ -8548,6 +8553,13 @@ snapshots:
   content-type@2.1.0: {}
 
   convert-source-map@2.0.0: {}
+
+  cookie-parser@1.4.7:
+    dependencies:
+      cookie: 0.7.2
+      cookie-signature: 1.0.6
+
+  cookie-signature@1.0.6: {}
 
   cookie-signature@1.0.7: {}
 

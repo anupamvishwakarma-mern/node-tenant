@@ -253,6 +253,55 @@ The docs page "MongoDB: which package?" has tested examples that use both packag
 
 ---
 
+## Organizations: one company, many websites
+
+Some customers run more than one website. Example: Acme Group runs Acme India and Acme USA. An **organization** groups those tenants under one company.
+
+**Do you need it?** Yes, if one customer has many websites, shops or branches, or one person should manage all of them. If every customer has one website, skip this section.
+
+**How to add it, in 3 steps:**
+
+1. Create the organization: `tenant.manager.createOrganization({ name, slug })`.
+2. Put tenants in it: `organizationId` in `addTenant()`, or `tenant.manager.attachTenant()` later.
+3. Optional: let a company admin switch between its websites. Add `orgAccess` to `createTenant()`. Your app tells the library who is an admin of which company.
+
+```js
+import { createTenant } from '@node-tenant/tenant-core';
+import { createMongoAdapter } from '@node-tenant/tenant-mongodb';
+
+const tenant = createTenant({ adapter: createMongoAdapter({ connection: 'mongodb://localhost:27017/myapp' }) });
+
+// One company (organization) ...
+const acme = await tenant.manager.createOrganization({ name: 'Acme Group', slug: 'acme_group' });
+// ... with two websites (tenants)
+await tenant.addTenant({ name: 'Acme India', slug: 'acme_india', organizationId: acme.id });
+await tenant.addTenant({ name: 'Acme USA', slug: 'acme_usa', organizationId: acme.id });
+
+const sites = await tenant.manager.getTenantsForOrg(acme.id);
+console.log(sites.map((t) => t.slug));
+
+// Later: find the organization by its slug
+const found = await tenant.manager.getOrganizationBySlug('acme_group');
+console.log(found.name);
+await tenant.close();
+// Output:
+// [ 'acme_india', 'acme_usa' ]
+// Acme Group
+```
+
+**What happened here?** We created Acme Group and put two websites in it. `getTenantsForOrg()` lists them, and `getOrganizationBySlug()` finds the organization again.
+
+**Rules to remember:**
+
+- An organization slug follows the tenant slug rules (`acme_group`). Each slug can be used once.
+- You can't delete an organization that still has tenants. Pass `{ detachTenants: true }` to take them out first. The tenants and their data stay.
+- A tenant belongs to one organization at most. To move it, detach it first.
+- Users and logins stay in your app. The library never stores them.
+
+The docs page **Organizations** shows admin switching step by step, with an Express example.
+
+---
+
 ## Common tasks
 
 The docs site has a "Common Tasks" page. It covers create, list and delete tenants, running code as a tenant, and permissions.
@@ -296,6 +345,7 @@ These packages are being built. They are **not ready yet**. Please don't use the
 | `@node-tenant/tenant-nestjs` | Adds tenants to NestJS apps with a module and a decorator. |
 | `@node-tenant/tenant-next` | Finds the tenant in Next.js middleware and pages. |
 | `@node-tenant/tenant-cli` | Creates, lists and deletes tenants from your terminal. |
+| `@node-tenant/tenant-organizations` | Members, invites, billing and SSO for organizations. On hold: organizations and organization admins already work in `tenant-core`. Revisited only if billing, invites or SSO become needed. |
 
 ---
 

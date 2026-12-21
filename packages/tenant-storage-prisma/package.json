@@ -1,6 +1,6 @@
 {
   "name": "@node-tenant/tenant-storage-prisma",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Prisma storage adapter for @node-tenant/tenant",
   "license": "MIT",
   "type": "module",

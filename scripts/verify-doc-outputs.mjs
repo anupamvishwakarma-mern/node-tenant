@@ -151,6 +151,17 @@ try {
     // Blocks with "// Output:" must equal a verified snippet; every other js block must at least RUN
     // (constructing an adapter does not connect, so this proves every import and factory exists).
     const verified = new Set([...snippets.map((x) => x.code)]);
+    // Root README: every js block with "// Output:" must be a verified snippet ({{snippet:NAME}} in the template).
+    {
+      const md = fs.readFileSync(path.join(root, 'README.md'), 'utf8').split('\r\n').join('\n');
+      const blocks = [...md.matchAll(/```js\n([\s\S]*?)```/g)].map((b) => b[1].replace(/\n$/, ''));
+      blocks.forEach((code, i) => {
+        if (!code.includes('// Output:')) return;
+        const ok = verified.has(code);
+        console.log(`${ok ? 'PASS' : 'FAIL'}  readme    README.md block ${i + 1} (identical to a verified snippet)`);
+        if (!ok) failures++;
+      });
+    }
     for (const pkg of ['tenant-mongodb', 'tenant-postgres', 'tenant-mysql', 'tenant-sqlserver']) {
       const md = fs.readFileSync(path.join(root, 'packages', pkg, 'README.md'), 'utf8').split('\r\n').join('\n');
       const blocks = [...md.matchAll(/```js\n([\s\S]*?)```/g)].map((b) => b[1].replace(/\n$/, ''));

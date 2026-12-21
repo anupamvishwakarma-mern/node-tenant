@@ -85,6 +85,17 @@ export interface TenantContext {
   strategy: TenantStrategy;
   organizationId?: string;
   config: Record<string, unknown>;
+  /** Set only for an organization admin who switched into this tenant (createTenant({ orgAccess })). */
+  orgAdmin?: OrgAdminSession;
+}
+
+/** A verified organization-admin switch (see createTenant({ orgAccess }) and switchTenant()). */
+export interface OrgAdminSession {
+  userId: string;
+  organizationId: string;
+  /** Random id of this switch (a new one on every switchTenant() call). */
+  sessionId: string;
+  expiresAt: Date;
 }
 
 // ─── Resolution ───────────────────────────────────────────────────────────────
@@ -105,8 +116,10 @@ export interface StorageAdapter {
   createTenant(data: Omit<Tenant, 'id' | 'createdAt' | 'updatedAt'>): Promise<Tenant>;
   getTenant(id: string): Promise<Tenant | null>;
   getTenantBySlug(slug: string): Promise<Tenant | null>;
+  /** `{ organizationId: null }` must CLEAR the field (used by detachTenant). */
   updateTenant(id: string, data: Partial<Tenant>): Promise<Tenant>;
   deleteTenant(id: string): Promise<void>;
+  /** Must support `{ organizationId }` as a filter. */
   listTenants(filter?: Partial<Tenant>): Promise<Tenant[]>;
 
   // Organizations
@@ -184,6 +197,22 @@ export type TenantEventMap = {
   'organization.created': Organization;
   'organization.updated': Organization;
   'organization.deleted': { organizationId: string };
+  'organization.tenant.attached': { organizationId: string; tenantId: string };
+  'organization.tenant.detached': { organizationId: string; tenantId: string };
+  /** An organization admin switched to another tenant (see createTenant({ orgAccess })). */
+  'organization.tenant.switched': {
+    userId: string;
+    organizationId: string;
+    fromTenantId: string | null;
+    toTenantId: string;
+  };
+  /** An organization admin was refused (switch or request). */
+  'organization.access.denied': {
+    userId: string | null;
+    organizationId: string | null;
+    tenantId: string | null;
+    reason: string;
+  };
 };
 
 export type TenantEventName = keyof TenantEventMap;

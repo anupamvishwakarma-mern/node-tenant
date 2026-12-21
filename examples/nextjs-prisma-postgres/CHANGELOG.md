@@ -1,5 +1,15 @@
 # example-nextjs-prisma-postgres
 
+## 0.0.4
+
+### Patch Changes
+
+- Updated dependencies [a772f0b]
+  - @node-tenant/tenant-core@0.3.0
+  - @node-tenant/tenant-next@0.1.1
+  - @node-tenant/tenant-prisma@0.2.1
+  - @node-tenant/tenant-storage-prisma@0.2.1
+
 ## 0.0.3
 
 ### Patch Changes

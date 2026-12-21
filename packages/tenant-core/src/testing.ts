@@ -27,6 +27,12 @@ import {
   assertFieldName,
   matchesFilter,
   compareValues,
+  TenantManager,
+  OrganizationNotFoundError,
+  OrganizationNotEmptyError,
+  TenantInOtherOrganizationError,
+  InvalidOrganizationSlugError,
+  OrganizationSlugTakenError,
 } from '@node-tenant/tenant-core';
 
 // Shared data-API helpers live in ./data.ts (main entry); re-exported here for convenience.
@@ -65,7 +71,8 @@ function memoryStorage(): StorageAdapter {
     async updateTenant(id, data) {
       const t = tenants.get(id);
       if (!t) throw new Error(`Tenant ${id} not found`);
-      const u = { ...t, ...data, updatedAt: now() };
+      const u: Tenant = { ...t, ...data, updatedAt: now() };
+      if ((u.organizationId as unknown) === null) delete u.organizationId;
       tenants.set(id, u);
       return { ...u };
     },
@@ -75,9 +82,22 @@ function memoryStorage(): StorageAdapter {
         .filter((t) => Object.entries(filter ?? {}).every(([k, v]) => (t as unknown as Record<string, unknown>)[k] === v))
         .map((t) => ({ ...t }));
     },
-    async createOrganization(data) { const o = { id: randomUUID(), ...data, createdAt: now(), updatedAt: now() }; orgs.set(o.id, o); return o; },
-    async getOrganization(id) { return orgs.get(id) ?? null; },
-    async updateOrganization(id, data) { const o = { ...orgs.get(id)!, ...data }; orgs.set(id, o); return o; },
+    async createOrganization(data) {
+      if ([...orgs.values()].some((o) => o.slug === data.slug)) {
+        throw new Error(`[tenant-memory] Organization slug "${data.slug}" already exists`);
+      }
+      const o = { id: randomUUID(), ...data, createdAt: now(), updatedAt: now() };
+      orgs.set(o.id, o);
+      return { ...o };
+    },
+    async getOrganization(id) { const o = orgs.get(id); return o ? { ...o } : null; },
+    async updateOrganization(id, data) {
+      const o = orgs.get(id);
+      if (!o) throw new Error(`Organization ${id} not found`);
+      const u = { ...o, ...data, id, updatedAt: now() };
+      orgs.set(id, u);
+      return { ...u };
+    },
     async deleteOrganization(id) { orgs.delete(id); },
     async listOrganizations() { return [...orgs.values()]; },
     async createDomain(data) {
@@ -455,6 +475,9 @@ export function defineAdapterContractTests(t: ContractTestApi, o: AdapterContrac
       await expect(tenant.migrateAll(o.migrationsFolder)).resolves.toBeUndefined();
     }, timeout * 2);
 
+    // ── organizations (same cases as defineOrganizationContractTests) ──
+    organizationCases(t, () => tenant.manager, slug, timeout, (id) => created.push(id));
+
     // ── delete ──
     it('delete tenant → get returns null', async () => {
       const bye = await add('bye');
@@ -463,4 +486,203 @@ export function defineAdapterContractTests(t: ContractTestApi, o: AdapterContrac
       expect(await tenant.getTenant(slug('bye'))).toBeNull();
     }, timeout);
   });
+}
+
+// ─── organizations: shared contract for every StorageAdapter ────────────────
+
+export interface OrganizationContractOptions {
+  /** Shown in test names, e.g. 'prisma-postgres'. */
+  name: string;
+  /** Build the storage under test (called once, in beforeAll). */
+  createStorage: () => StorageAdapter | Promise<StorageAdapter>;
+  /** Skip the whole suite (e.g. no database available). */
+  skip?: boolean;
+  /** Close connections / drop the throwaway database (called once, in afterAll). */
+  close?: () => Promise<void> | void;
+  /** Per-test timeout in ms. Default 30 000. */
+  timeout?: number;
+}
+
+/**
+ * Organization rules every storage adapter must follow (also part of defineAdapterContractTests):
+ * create / update / list, attach / detach, list tenants for an organization, delete rules.
+ */
+export function defineOrganizationContractTests(t: ContractTestApi, o: OrganizationContractOptions): void {
+  const describe = o.skip && t.describe.skip ? t.describe.skip : t.describe;
+  const run = Math.random().toString(36).slice(2, 8);
+  const slug = (s: string) => `${s}_${run}`;
+  const timeout = o.timeout ?? 30_000;
+  describe(`Organization contract: ${o.name}`, () => {
+    let manager: TenantManager;
+    const created: string[] = [];
+    t.beforeAll(async () => {
+      manager = new TenantManager({ storage: await o.createStorage() });
+    }, timeout);
+    t.afterAll(async () => {
+      for (const id of created) {
+        try { await manager.deleteTenant(id); } catch { /* already deleted */ }
+      }
+      await o.close?.();
+    }, timeout);
+    organizationCases(t, () => manager, slug, timeout, (id) => created.push(id));
+  });
+}
+
+function organizationCases(
+  t: ContractTestApi,
+  getManager: () => TenantManager,
+  slug: (s: string) => string,
+  timeout: number,
+  track: (tenantId: string) => void,
+): void {
+  const { it, expect } = t;
+  const orgSlugs: string[] = [];
+  const newOrg = async (s: string) => {
+    orgSlugs.push(slug(`org_${s}`));
+    return getManager().createOrganization({ name: `Org ${s}`, slug: slug(`org_${s}`) });
+  };
+  const newTenant = async (s: string, organizationId?: string) => {
+    const tn = await getManager().createTenant({
+      name: s, slug: slug(`ot_${s}`), strategy: 'tenantId', status: 'active', config: {}, organizationId,
+    });
+    track(tn.id);
+    return tn;
+  };
+  const ids = (list: Tenant[]) => list.map((x) => x.id).sort();
+  const orgIdOf = async (tenantId: string) => (await getManager().getTenant(tenantId))?.organizationId ?? undefined;
+
+  it('organizations: create → get → update → list', async () => {
+    const m = getManager();
+    const org = await newOrg('crud');
+    expect(org).toMatchObject({ name: 'Org crud', slug: slug('org_crud') });
+    expect(typeof org.id).toBe('string');
+    expect((await m.getOrganization(org.id))?.slug).toBe(slug('org_crud'));
+    const renamed = await m.updateOrganization(org.id, { name: 'Renamed', id: 'hijack' } as Partial<Organization>);
+    expect(renamed.id).toBe(org.id);
+    expect(renamed.name).toBe('Renamed');
+    expect((await m.getOrganization(org.id))?.name).toBe('Renamed');
+    expect((await m.listOrganizations()).map((x) => x.id)).toContain(org.id);
+    await expect(m.updateOrganization('no-such-org', { name: 'x' })).rejects.toThrow(OrganizationNotFoundError);
+    expect(await m.getOrganization('no-such-org')).toBeNull();
+  }, timeout);
+
+  it('organizations: slug rules, unique slugs (also under concurrency), find by slug', async () => {
+    const m = getManager();
+    for (const bad of ['Acme Group', 'acme-group', '', 'x'.repeat(51), "a'; DROP TABLE x; --"]) {
+      await expect(m.createOrganization({ name: 'Bad', slug: bad })).rejects.toThrow(InvalidOrganizationSlugError);
+    }
+    const org = await newOrg('unique');
+    await expect(m.createOrganization({ name: 'Copy', slug: org.slug })).rejects.toThrow(OrganizationSlugTakenError);
+    orgSlugs.push(slug('org_race'));
+    const results = await Promise.allSettled(
+      [0, 1, 2].map(() => m.createOrganization({ name: 'Race', slug: slug('org_race') })),
+    );
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    for (const r of results) if (r.status === 'rejected') expect(r.reason).toBeInstanceOf(OrganizationSlugTakenError);
+    expect((await m.listOrganizations()).filter((o) => o.slug === slug('org_race'))).toHaveLength(1);
+
+    expect((await m.getOrganizationBySlug(org.slug))?.id).toBe(org.id);
+    expect(await m.getOrganizationBySlug('no_such_org')).toBeNull();
+    const other = await newOrg('unique_other');
+    await expect(m.updateOrganization(other.id, { slug: org.slug })).rejects.toThrow(OrganizationSlugTakenError);
+    await expect(m.updateOrganization(other.id, { slug: 'Bad Slug' })).rejects.toThrow(InvalidOrganizationSlugError);
+    orgSlugs.push(slug('org_renamed'));
+    expect((await m.updateOrganization(other.id, { slug: slug('org_renamed') })).slug).toBe(slug('org_renamed'));
+  }, timeout);
+
+  it('organizations: attach / detach / list tenants for an organization', async () => {
+    const m = getManager();
+    const org = await newOrg('attach');
+    const other = await newOrg('attach_other');
+    const a = await newTenant('att_a');
+    const b = await newTenant('att_b');
+    const loose = await newTenant('att_loose');
+    const attached: string[] = [];
+    const detached: string[] = [];
+    m.on('organization.tenant.attached', (e) => { attached.push(`${e.organizationId}:${e.tenantId}`); });
+    m.on('organization.tenant.detached', (e) => { detached.push(`${e.organizationId}:${e.tenantId}`); });
+
+    expect((await m.attachTenant(a.id, org.id)).organizationId).toBe(org.id);
+    await m.attachTenant(b.id, org.id);
+    await m.attachTenant(b.id, org.id); // same organization again: no-op
+    expect(ids(await m.getTenantsForOrg(org.id))).toEqual([a.id, b.id].sort());
+    expect(await m.getTenantsForOrg(other.id)).toEqual([]);
+    expect(await orgIdOf(loose.id)).toBeUndefined();
+
+    // never moved silently to another organization
+    await expect(m.attachTenant(a.id, other.id)).rejects.toThrow(TenantInOtherOrganizationError);
+    await expect(m.updateTenant(a.id, { organizationId: other.id })).rejects.toThrow(TenantInOtherOrganizationError);
+    expect(await orgIdOf(a.id)).toBe(org.id);
+    // both sides must exist
+    await expect(m.attachTenant('no-such-tenant', org.id)).rejects.toThrow(/not found/);
+    await expect(m.attachTenant(loose.id, 'no-such-org')).rejects.toThrow(OrganizationNotFoundError);
+    await expect(m.getTenantsForOrg('no-such-org')).rejects.toThrow(OrganizationNotFoundError);
+
+    const out = await m.detachTenant(a.id);
+    expect(out.organizationId ?? undefined).toBeUndefined();
+    expect(await orgIdOf(a.id)).toBeUndefined();
+    expect(ids(await m.getTenantsForOrg(org.id))).toEqual([b.id]);
+    expect(ids(await m.listTenants({ organizationId: org.id }))).toEqual([b.id]);
+    await m.detachTenant(a.id); // not attached: no-op
+    // a detached tenant can join another organization
+    await m.attachTenant(a.id, other.id);
+    expect(ids(await m.getTenantsForOrg(other.id))).toEqual([a.id]);
+
+    await new Promise((r) => setTimeout(r, 0)); // events are delivered asynchronously
+    expect(attached).toEqual([`${org.id}:${a.id}`, `${org.id}:${b.id}`, `${other.id}:${a.id}`]);
+    expect(detached).toEqual([`${org.id}:${a.id}`]);
+    expect((await m.storage.listAuditLogs(a.id)).map((l) => l.action)).toEqual(
+      expect.arrayContaining(['organization.tenant.attached', 'organization.tenant.detached']),
+    );
+  }, timeout);
+
+  it('organizations: a new tenant can only join an existing organization', async () => {
+    const m = getManager();
+    const org = await newOrg('create');
+    const tn = await newTenant('created_in', org.id);
+    expect(ids(await m.getTenantsForOrg(org.id))).toEqual([tn.id]);
+    await expect(
+      m.createTenant({ name: 'x', slug: slug('ot_ghost'), strategy: 'tenantId', status: 'active', config: {}, organizationId: 'no-such-org' }),
+    ).rejects.toThrow(OrganizationNotFoundError);
+    expect(await m.getTenantBySlug(slug('ot_ghost'))).toBeNull();
+  }, timeout);
+
+  it('organizations: delete is refused while tenants remain; detachTenants clears them', async () => {
+    const m = getManager();
+    const org = await newOrg('del');
+    const a = await newTenant('del_a', org.id);
+    const b = await newTenant('del_b', org.id);
+
+    const err = await m.deleteOrganization(org.id).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(OrganizationNotEmptyError);
+    expect((err as OrganizationNotEmptyError).tenantIds.sort()).toEqual([a.id, b.id].sort());
+    expect(await m.getOrganization(org.id)).not.toBeNull();
+    expect(await orgIdOf(a.id)).toBe(org.id);
+
+    const deleted: string[] = [];
+    m.on('organization.deleted', (e) => { deleted.push(e.organizationId); });
+    await m.deleteOrganization(org.id, { detachTenants: true });
+    expect(await m.getOrganization(org.id)).toBeNull();
+    expect(await m.getTenant(a.id)).not.toBeNull(); // tenants stay
+    expect(await orgIdOf(a.id)).toBeUndefined();
+    expect(await orgIdOf(b.id)).toBeUndefined();
+    expect(await m.listTenants({ organizationId: org.id })).toEqual([]);
+
+    const empty = await newOrg('del_empty');
+    await m.deleteOrganization(empty.id);
+    expect(await m.getOrganization(empty.id)).toBeNull();
+    await expect(m.deleteOrganization(empty.id)).rejects.toThrow(OrganizationNotFoundError);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(deleted).toEqual([org.id, empty.id]);
+  }, timeout);
+
+  t.afterAll(async () => {
+    // remove organizations this run created (tenants are removed by the caller)
+    const m = getManager();
+    for (const org of await m.listOrganizations().catch(() => [] as Organization[])) {
+      if (orgSlugs.includes(org.slug)) {
+        try { await m.deleteOrganization(org.id, { detachTenants: true }); } catch { /* ignore */ }
+      }
+    }
+  }, timeout);
 }
