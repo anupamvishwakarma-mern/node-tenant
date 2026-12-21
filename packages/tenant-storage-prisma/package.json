@@ -23,6 +23,7 @@
     "build": "tsup",
     "dev": "tsup --watch",
     "test": "vitest run",
+    "posttest": "node ../../scripts/clean-test-artifacts.mjs",
     "clean": "rimraf dist",
     "pretest": "prisma generate --schema test/schema.prisma",
     "typecheck": "tsc --noEmit"
