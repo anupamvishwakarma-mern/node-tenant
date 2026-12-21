@@ -1,4 +1,5 @@
-/** Errors for organizations (one company that owns many tenants). */
+/** Errors and slug rules for organizations (one company that owns many tenants). */
+import { TENANT_SLUG_MAX_LENGTH, TENANT_SLUG_PATTERN } from './slug.js';
 
 /** Thrown when an organization id does not exist. */
 export class OrganizationNotFoundError extends Error {
@@ -47,4 +48,41 @@ export interface DeleteOrganizationOptions {
    * tenant of the organization first. The tenants and their data are NOT deleted.
    */
   detachTenants?: boolean;
+}
+
+/** Thrown when an organization slug is not allowed (same rules as tenant slugs). */
+export class InvalidOrganizationSlugError extends Error {
+  readonly slug: unknown;
+  constructor(slug: unknown, reason: string) {
+    super(`[tenant-core] Invalid organization slug ${JSON.stringify(slug)}: ${reason}`);
+    this.name = 'InvalidOrganizationSlugError';
+    this.slug = slug;
+  }
+}
+
+/** Thrown when another organization already uses this slug. */
+export class OrganizationSlugTakenError extends Error {
+  readonly slug: string;
+  constructor(slug: string) {
+    super(`[tenant-core] Organization slug "${slug}" already exists`);
+    this.name = 'OrganizationSlugTakenError';
+    this.slug = slug;
+  }
+}
+
+/**
+ * Organization slugs follow the tenant slug rules: lowercase letters, digits and
+ * underscore, 1–50 characters (e.g. `acme_group`). Returns the slug or throws.
+ */
+export function assertValidOrganizationSlug(slug: unknown): string {
+  if (typeof slug !== 'string' || slug.length === 0) {
+    throw new InvalidOrganizationSlugError(slug, 'slug must be a non-empty string');
+  }
+  if (slug.length > TENANT_SLUG_MAX_LENGTH) {
+    throw new InvalidOrganizationSlugError(slug, `slug must be at most ${TENANT_SLUG_MAX_LENGTH} characters (got ${slug.length})`);
+  }
+  if (!TENANT_SLUG_PATTERN.test(slug)) {
+    throw new InvalidOrganizationSlugError(slug, 'only lowercase letters, digits and underscore are allowed (pattern ^[a-z0-9_]+$)');
+  }
+  return slug;
 }

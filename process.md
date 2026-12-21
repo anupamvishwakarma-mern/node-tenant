@@ -77,11 +77,12 @@ packageinstallation.md  Release guide (maintainer)
 
 ## 3c. Organizations and organization admins (design rules)
 
-**What exists (tenant-core).** `Organization` + `Tenant.organizationId`; `TenantManager`: `create/get/update/delete/listOrganizations`, `getTenantsForOrg`, `attachTenant`, `detachTenant`; events `organization.*`; `createTenant({ orgAccess })` → `listMyTenants`, `switchTenant`, `verifySwitch`, `orgAdminMiddleware`; `tenantCacheKey()`; `ctx.orgAdmin`. Code: `manager.ts`, `organizations.ts` (errors), `org-access.ts`, `cache-key.ts`. Docs: `/docs/organizations`.
+**What exists (tenant-core).** `Organization` + `Tenant.organizationId`; `TenantManager`: `create/get/update/delete/listOrganizations`, `getOrganizationBySlug`, `getTenantsForOrg`, `attachTenant`, `detachTenant`; events `organization.*`; `createTenant({ orgAccess })` → `listMyTenants`, `switchTenant`, `verifySwitch`, `orgAdminMiddleware`; `tenantCacheKey()`; `ctx.orgAdmin`. Code: `manager.ts`, `organizations.ts` (errors), `org-access.ts`, `cache-key.ts`. Docs: `/docs/organizations`.
 
 **Rules — never weaken one to make a test pass**
 - The library never stores users and never handles login. The app answers `orgAccess.getRole(userId, organizationId)`; only the exact string `'orgAdmin'` allows.
 - Fail closed: callback throws, times out (`roleTimeoutMs`, default 3 s), storage error, unknown tenant/org → deny.
+- Organization slugs: same rules as tenant slugs (`assertValidOrganizationSlug`), unique. Core checks first (clear `OrganizationSlugTakenError`); the database's unique index (SQL, Prisma, Mongo `tenant_organizations.slug`, memory) stops concurrent duplicates, and core maps that failure to the same error.
 - `deleteOrganization` refuses while tenants remain unless `{ detachTenants: true }`. A tenant never moves between organizations silently (detach first) — also through `updateTenant` / `createTenant`.
 - Clearing `organizationId` uses `null` (Prisma ignores `undefined`, the Mongo driver drops it). Every storage must treat `null` as "remove the field" (contract suite checks it).
 - Switch state = HMAC-SHA256 signed token (`secret` ≥ 32 chars), bound to user + organization + tenant, with expiry. Never trust a plain header: `orgAdminMiddleware()` deletes `FORGEABLE_TENANT_HEADERS` (+ the resolver header) after reading the token.
@@ -157,6 +158,7 @@ VERIFICATION RULE:
 |---|---|
 | Docs code lives in ONE place | `docs/src/content/snippets.ts` (site) — never paste code into a page |
 | Quick start identical everywhere | `examples/express-mongodb-mongoose/*.js` is the source. `node docs/scripts/sync-quickstart.mjs` (site) and `node scripts/build-readme.mjs` (README, from `scripts/README.template.md`) |
+| README code = tested code | In `scripts/README.template.md` write `{{snippet:NAME}}` to include a snippet from `snippets.ts`. `verify-doc-outputs.mjs` fails if a root-README block with `// Output:` is not a verified snippet |
 | Every import exists | `node scripts/check-doc-snippets.mjs <consumer-app>` type-checks all README + site snippets against the packed packages |
 | Every `// Output:` is true | `TENANT_TEST_MONGO_URI=… node scripts/verify-doc-outputs.mjs` runs `@snippet js run` / `run-alone` examples on a real MongoDB |
 | Quick start works end-to-end | `TENANT_TEST_MONGO_URI=… pnpm --filter example-express-mongodb-mongoose test` |
@@ -218,7 +220,7 @@ node <repo>/scripts/check-doc-snippets.mjs /tmp/my-tenant-app
 | 12 | Common data API (`tenant.db()`) supports equality filters, one sort field and limit only — no ranges, `$in`, joins or nested fields | `tenant-core/src/adapter.ts` | By design for now (portable across 4 databases). Use the native connection (`switchTo`) or an ORM for complex queries |
 | 13 | SQL Server migration files must not contain `GO` (one batch per file) | `tenant-sqlserver` | Documented |
 | 14 | `migrateAll()` fails if any tenant in the list has no schema/database for this adapter's `dbPrefix` (e.g. tenants created by another app config) | `tenant-core/src/sql.ts` | By design (fail loudly); contract tests use a per-run database |
-| 15 | Organization slugs are unique on SQL storages but NOT on MongoDB storage (no unique index) | `tenant-storage-mongodb` | Open — not needed by any rule yet (ids are used everywhere) |
+| 15 | Organization slugs were unique on SQL storages but NOT on MongoDB storage, and never validated | `tenant-storage-mongodb`, core `manager.ts` | **Fixed 2026-12-21** — slug rules + unique check in core, unique index on MongoDB; contract suite checks it (also concurrent creates) |
 | 16 | `orgAccess.getRole()` runs on every org-admin request; a slow auth service slows every admin request | `org-access.ts` | By design (fresh checks). Apps may cache roles for a few seconds themselves |
 | 17 | Every invalid switch token writes one `organization.access.denied` audit row → a client can grow `audit_logs` | `org-access.ts` | Accepted (audit is required); rate-limit admin routes in the app |
 | 18 | B7 for tenant-ai: on `main`, tenant-ai is still docs-only (the real `@node-tenant/ai` is on branch `tenant-ai`, PR #4). Core already gives it what it needs (context per call, `onTenantSwitch`, `ctx.orgAdmin`) | `packages/tenant-ai` | `[!]` Blocked until PR #4 is merged — then add a switch test there |

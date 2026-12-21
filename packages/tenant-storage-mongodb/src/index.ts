@@ -35,6 +35,7 @@ export const MONGO_STORAGE_INDEXES: ReadonlyArray<{
   unique?: boolean;
 }> = [
   { collection: 'tenants', keys: { slug: 1 }, unique: true },
+  { collection: 'tenant_organizations', keys: { slug: 1 }, unique: true },
   { collection: 'tenant_domains', keys: { domain: 1 }, unique: true },
   { collection: 'resource_shares', keys: { resourceType: 1, resourceId: 1, targetTenantId: 1 } },
   { collection: 'audit_logs', keys: { tenantId: 1, createdAt: -1 } },
@@ -80,7 +81,7 @@ export function createMongoStorage(source: DbSource, options: MongoStorageOption
       autoIndexPromise ??= buildIndexes(db).catch((err: unknown) => {
         process.emitWarning(
           `Could not create indexes (${(err as Error)?.message ?? String(err)}). ` +
-            'Duplicate tenant slugs are NOT prevented. Fix the data, then call storage.ensureIndexes().',
+            'Duplicate tenant and organization slugs are NOT prevented. Fix the data, then call storage.ensureIndexes().',
           { code: 'NODE_TENANT_INDEX', type: 'TenantStorageWarning' },
         );
       });

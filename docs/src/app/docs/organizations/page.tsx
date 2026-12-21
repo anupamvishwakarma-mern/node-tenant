@@ -19,6 +19,18 @@ const terms: Array<[string, string]> = [
   ["Audit log", "A record of who did what. Every switch and every refused attempt is saved."],
 ];
 
+const needIt = [
+  "One customer runs many websites, shops or branches, and you want them grouped.",
+  "One person at that company should manage all of those websites.",
+  "You want to list or report on all websites of one company.",
+];
+
+const steps: Array<[string, string]> = [
+  ["Create the organization.", "tenant.manager.createOrganization({ name, slug })"],
+  ["Put tenants in it.", "addTenant({ ..., organizationId }) or tenant.manager.attachTenant()"],
+  ["Optional: let a company admin switch between its websites.", "createTenant({ orgAccess }) + tenant.switchTenant()"],
+];
+
 const rules = [
   "The library never stores users and never handles login. Your app gives it the user id.",
   "Every request is checked again: same user, still orgAdmin, tenant still in the organization, tenant active.",
@@ -38,12 +50,44 @@ export default function OrganizationsPage() {
       </p>
       <TermsBox terms={terms} />
 
+      <h2 id="in-short">In short</h2>
+      <p>
+        <strong>Do you need it?</strong> Use organizations if:
+      </p>
+      <ul>
+        {needIt.map((n) => (
+          <li key={n}>{n}</li>
+        ))}
+      </ul>
+      <p>
+        Every customer has one website? Then you don&apos;t need organizations. Skip this page.
+      </p>
+      <p>
+        <strong>How to add it, in 3 steps:</strong>
+      </p>
+      <ol>
+        {steps.map(([what, how]) => (
+          <li key={what}>
+            {what} <code>{how}</code>
+          </li>
+        ))}
+      </ol>
+      <p>
+        Steps 1 and 2 need no extra setup. Step 3 needs two things from your app: who is logged in, and who is an admin
+        of which company. The library never stores users.
+      </p>
+
       <h2 id="create">Create an organization with two tenants</h2>
       <CodeBlock title="org.js" code={orgCreate} />
       <Explain>
         We created one organization and gave both tenants its <code>organizationId</code>.{" "}
-        <code>getTenantsForOrg()</code> lists them.
+        <code>getTenantsForOrg()</code> lists them. <code>getOrganizationBySlug()</code> finds the organization again.
       </Explain>
+      <p>
+        An organization slug follows the tenant slug rules: lowercase letters, digits and underscore, like{" "}
+        <code>acme_group</code>. Each slug can be used once. A second <code>acme_group</code> throws{" "}
+        <code>OrganizationSlugTakenError</code>.
+      </p>
 
       <h2 id="attach">Add or remove a tenant later</h2>
       <CodeBlock title="attach.js" code={orgAttach} />

@@ -22,7 +22,9 @@ import { getTenantDataCleaners, type TenantDataCleaner } from './cleanup.js';
 import {
   OrganizationNotEmptyError,
   OrganizationNotFoundError,
+  OrganizationSlugTakenError,
   TenantInOtherOrganizationError,
+  assertValidOrganizationSlug,
   type DeleteOrganizationOptions,
 } from './organizations.js';
 
@@ -248,10 +250,23 @@ export class TenantManager implements TenantManagerInterface {
 
   // ─── Organizations ──────────────────────────────────────────────────────────
 
+  /**
+   * Create an organization. The slug follows the tenant slug rules (`acme_group`)
+   * and must be unique (OrganizationSlugTakenError).
+   */
   async createOrganization(
     data: Omit<Organization, 'id' | 'createdAt' | 'updatedAt'>,
   ): Promise<Organization> {
-    const org = await this.storage.createOrganization(data);
+    assertValidOrganizationSlug(data.slug);
+    if (await this.getOrganizationBySlug(data.slug)) throw new OrganizationSlugTakenError(data.slug);
+    let org: Organization;
+    try {
+      org = await this.storage.createOrganization(data);
+    } catch (err) {
+      // Two requests at once: the database's unique index stops the second one.
+      if (await this.getOrganizationBySlug(data.slug)) throw new OrganizationSlugTakenError(data.slug);
+      throw err;
+    }
     this.emitter.emit('organization.created', org);
     return org;
   }
@@ -260,11 +275,29 @@ export class TenantManager implements TenantManagerInterface {
     return this.storage.getOrganization(id);
   }
 
+  /** Find an organization by its slug (`null` if there is none). */
+  async getOrganizationBySlug(slug: string): Promise<Organization | null> {
+    if (typeof slug !== 'string' || !slug) return null;
+    return (await this.storage.listOrganizations()).find((o) => o.slug === slug) ?? null;
+  }
+
   async updateOrganization(id: string, data: Partial<Organization>): Promise<Organization> {
     await this.requireOrganization(id);
     const { id: _id, createdAt: _c, updatedAt: _u, ...patch } = data;
     void _id; void _c; void _u;
-    const org = await this.storage.updateOrganization(id, patch);
+    if (patch.slug !== undefined) {
+      assertValidOrganizationSlug(patch.slug);
+      const other = await this.getOrganizationBySlug(patch.slug);
+      if (other && other.id !== id) throw new OrganizationSlugTakenError(patch.slug);
+    }
+    let org: Organization;
+    try {
+      org = await this.storage.updateOrganization(id, patch);
+    } catch (err) {
+      const other = patch.slug ? await this.getOrganizationBySlug(patch.slug) : null;
+      if (other && other.id !== id) throw new OrganizationSlugTakenError(patch.slug!);
+      throw err;
+    }
     this.emitter.emit('organization.updated', org);
     return org;
   }

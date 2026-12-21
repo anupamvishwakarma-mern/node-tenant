@@ -134,6 +134,7 @@ describe('indexes (duplicate slug / domain protection)', () => {
     await storage.listTenants();
     expect(fake.indexes).toEqual([
       { collection: 'tenants', keys: { slug: 1 }, unique: true },
+      { collection: 'tenant_organizations', keys: { slug: 1 }, unique: true },
       { collection: 'tenant_domains', keys: { domain: 1 }, unique: true },
       { collection: 'resource_shares', keys: { resourceType: 1, resourceId: 1, targetTenantId: 1 }, unique: false },
       { collection: 'audit_logs', keys: { tenantId: 1, createdAt: -1 }, unique: false },
@@ -146,7 +147,7 @@ describe('indexes (duplicate slug / domain protection)', () => {
     await storage.listTenants();
     expect(fake.indexes).toEqual([]);
     await storage.ensureIndexes();
-    expect(fake.indexes).toHaveLength(4);
+    expect(fake.indexes).toHaveLength(5);
   });
 
   it('a duplicate slug that slips past the core check becomes a clear error', async () => {
@@ -177,7 +178,7 @@ describe('indexes (duplicate slug / domain protection)', () => {
       expect(await storage.listTenants()).toHaveLength(1);
       await new Promise((r) => setTimeout(r, 0)); // warnings are emitted on next tick
       expect(warnings).toHaveLength(1);
-      expect(warnings[0]!.message).toMatch(/Duplicate tenant slugs are NOT prevented/);
+      expect(warnings[0]!.message).toMatch(/Duplicate tenant and organization slugs are NOT prevented/);
       await expect(storage.ensureIndexes()).rejects.toThrow(/E11000/);
     } finally {
       process.off('warning', onWarning);

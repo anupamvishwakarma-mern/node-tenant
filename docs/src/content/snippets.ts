@@ -821,8 +821,14 @@ await tenant.addTenant({ name: 'Acme USA', slug: 'acme_usa', organizationId: acm
 
 const sites = await tenant.manager.getTenantsForOrg(acme.id);
 console.log(sites.map((t) => t.slug));
+
+// Later: find the organization by its slug
+const found = await tenant.manager.getOrganizationBySlug('acme_group');
+console.log(found.name);
 await tenant.close();
-// Output: [ 'acme_india', 'acme_usa' ]`;
+// Output:
+// [ 'acme_india', 'acme_usa' ]
+// Acme Group`;
 
 /** @snippet js adapter-run */
 export const orgAttach = `import { createTenant } from '@node-tenant/tenant-core';

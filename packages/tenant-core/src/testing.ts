@@ -31,6 +31,8 @@ import {
   OrganizationNotFoundError,
   OrganizationNotEmptyError,
   TenantInOtherOrganizationError,
+  InvalidOrganizationSlugError,
+  OrganizationSlugTakenError,
 } from '@node-tenant/tenant-core';
 
 // Shared data-API helpers live in ./data.ts (main entry); re-exported here for convenience.
@@ -80,7 +82,14 @@ function memoryStorage(): StorageAdapter {
         .filter((t) => Object.entries(filter ?? {}).every(([k, v]) => (t as unknown as Record<string, unknown>)[k] === v))
         .map((t) => ({ ...t }));
     },
-    async createOrganization(data) { const o = { id: randomUUID(), ...data, createdAt: now(), updatedAt: now() }; orgs.set(o.id, o); return o; },
+    async createOrganization(data) {
+      if ([...orgs.values()].some((o) => o.slug === data.slug)) {
+        throw new Error(`[tenant-memory] Organization slug "${data.slug}" already exists`);
+      }
+      const o = { id: randomUUID(), ...data, createdAt: now(), updatedAt: now() };
+      orgs.set(o.id, o);
+      return { ...o };
+    },
     async getOrganization(id) { const o = orgs.get(id); return o ? { ...o } : null; },
     async updateOrganization(id, data) {
       const o = orgs.get(id);
@@ -555,6 +564,30 @@ function organizationCases(
     expect((await m.listOrganizations()).map((x) => x.id)).toContain(org.id);
     await expect(m.updateOrganization('no-such-org', { name: 'x' })).rejects.toThrow(OrganizationNotFoundError);
     expect(await m.getOrganization('no-such-org')).toBeNull();
+  }, timeout);
+
+  it('organizations: slug rules, unique slugs (also under concurrency), find by slug', async () => {
+    const m = getManager();
+    for (const bad of ['Acme Group', 'acme-group', '', 'x'.repeat(51), "a'; DROP TABLE x; --"]) {
+      await expect(m.createOrganization({ name: 'Bad', slug: bad })).rejects.toThrow(InvalidOrganizationSlugError);
+    }
+    const org = await newOrg('unique');
+    await expect(m.createOrganization({ name: 'Copy', slug: org.slug })).rejects.toThrow(OrganizationSlugTakenError);
+    orgSlugs.push(slug('org_race'));
+    const results = await Promise.allSettled(
+      [0, 1, 2].map(() => m.createOrganization({ name: 'Race', slug: slug('org_race') })),
+    );
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    for (const r of results) if (r.status === 'rejected') expect(r.reason).toBeInstanceOf(OrganizationSlugTakenError);
+    expect((await m.listOrganizations()).filter((o) => o.slug === slug('org_race'))).toHaveLength(1);
+
+    expect((await m.getOrganizationBySlug(org.slug))?.id).toBe(org.id);
+    expect(await m.getOrganizationBySlug('no_such_org')).toBeNull();
+    const other = await newOrg('unique_other');
+    await expect(m.updateOrganization(other.id, { slug: org.slug })).rejects.toThrow(OrganizationSlugTakenError);
+    await expect(m.updateOrganization(other.id, { slug: 'Bad Slug' })).rejects.toThrow(InvalidOrganizationSlugError);
+    orgSlugs.push(slug('org_renamed'));
+    expect((await m.updateOrganization(other.id, { slug: slug('org_renamed') })).slug).toBe(slug('org_renamed'));
   }, timeout);
 
   it('organizations: attach / detach / list tenants for an organization', async () => {
