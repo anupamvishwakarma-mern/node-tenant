@@ -45,6 +45,7 @@ packageinstallation.md  Release guide (maintainer)
 - **Mongoose hooks that need arguments must declare them** (`function (a0, a1, a2)`), never `(...args)`: Mongoose 8's Kareem passes arguments based on `fn.length`.
 - **No `require()` in source** (packages are `"type": "module"`; a dynamic `require` crashes the ESM build). For an *optional* peer, use `await import(name)` with the name in a variable (see `mongooseStorage()`).
 - **Vitest**, tests in `src/__tests__/*.test.ts`. Every package has `test` and `typecheck` scripts.
+  - Test OUTPUT never goes to git: the root `.gitignore` lists it (`test/generated*`, `test/*.db`, doc-verify files). The Prisma packages' `posttest` deletes the test databases; generated Prisma clients stay because `typecheck` needs them (`pnpm clean:test` removes everything). Never delete or ignore test SOURCE files.
   - Unit tests need no database: use fakes (`tenant-storage-mongodb/src/__tests__/fake-db.ts`) or `bufferCommands=false` (`tenant-mongoose/src/__tests__/tenant-id-plugin.test.ts`).
   - Real-database tests are opt-in: `describe.skipIf(!process.env.TENANT_TEST_MONGO_URI)`, throwaway DB name, dropped in `afterAll`.
 - **Changesets** for every user-visible change (`.changeset/*.md`). Publishing is the maintainer's call — never publish from an AI session. Release with `pnpm release` or `publish-all.ps1` — both publish ONLY the 5 REQUIRED + 2 PRISMA packages. Never run `changeset publish` or `pnpm -r publish` directly (they publish every scaffold).
@@ -189,6 +190,7 @@ pnpm --filter @node-tenant/tenant-storage-mongodb test       # + real MongoDB (r
 pnpm --filter example-express-mongodb-mongoose test          # quick start e2e
 node scripts/verify-doc-outputs.mjs                          # every // Output: (adapter-run snippets also need TENANT_TEST_PG_URL / _MYSQL_URL / _MSSQL_URL)
 pnpm --filter docs lint && pnpm --filter docs build          # docs site
+pnpm clean:test                                              # delete ALL test output (generated Prisma clients, test DBs, doc-verify files); `pnpm test` recreates it
 ```
 
 ### Verify the quick start like a new user would
