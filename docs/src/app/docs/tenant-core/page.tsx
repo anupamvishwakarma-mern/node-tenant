@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { About, Theory } from "@/components/About";
+import { PackagePages } from "@/components/PackagePages";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Explain, TermsBox } from "@/components/Explain";
 import { coreContext, coreManager, coreOptions, coreSlug, orgCreate, tenantJs } from "@/content/snippets";
@@ -56,6 +58,8 @@ export default function Page() {
       <h1>@node-tenant/tenant-core</h1>
       <p>The engine. It finds the tenant of each request and keeps it for you.</p>
       <CodeBlock title="terminal" code="npm install @node-tenant/tenant-core" />
+
+      <About page="tenant-core" />
 
       <h2 id="setup">The 3-line setup</h2>
       <CodeBlock title="tenant.js" code={tenantJs} />
@@ -174,6 +178,10 @@ export default function Page() {
       </p>
       <CodeBlock title="manager.ts" code={coreManager} />
       <Explain>You listened to the <code>tenant.created</code> event. It fired when Acme was created.</Explain>
+
+      <Theory page="tenant-core" />
+
+      <PackagePages pkg="tenant-core" />
     </>
   );
 }

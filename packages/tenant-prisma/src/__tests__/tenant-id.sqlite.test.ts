@@ -52,9 +52,19 @@ describe('reads', () => {
     });
   });
 
-  it('gap 1: a caller-supplied where.tenantId is overridden by the current tenant (same rule as tenantIdPlugin)', async () => {
-    const rows = await as('A', () => db.user.findMany({ where: { tenantId: 'B' } }));
-    expect(rows.map((r) => [r.tenantId, r.name])).toEqual([['A', 'Rahul']]); // never B's rows
+  it('gap 1: a filter on another tenant is refused, and changes nothing (same rule as tenantIdPlugin)', async () => {
+    const before = await base.user.count();
+    await as('A', async () => {
+      for (const tenantId of ['B', '', { not: 'A' }, { in: ['A', 'B'] }, { in: [] }, { equals: 'B' }] as any[]) {
+        await expect(db.user.findMany({ where: { tenantId } })).rejects.toThrow(/Refusing a filter/);
+        await expect(db.user.deleteMany({ where: { tenantId } })).rejects.toThrow(/Refusing a filter/);
+        await expect(db.user.updateMany({ where: { tenantId }, data: { name: 'x' } })).rejects.toThrow(/Refusing a filter/);
+      }
+      for (const tenantId of ['A', undefined, { equals: 'A' }, { in: ['A'] }] as any[]) {
+        expect((await db.user.findMany({ where: { tenantId } })).map((r) => r.name)).toEqual(['Rahul']);
+      }
+    });
+    expect(await base.user.count()).toBe(before);
   });
 
   it('gap 2: findUnique / findUniqueOrThrow / findFirstOrThrow cannot read another tenant', async () => {

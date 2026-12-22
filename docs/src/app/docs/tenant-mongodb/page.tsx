@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { About, Theory } from "@/components/About";
+import { PackagePages } from "@/components/PackagePages";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Explain } from "@/components/Explain";
 import { VideoWalkthrough } from "@/components/VideoWalkthrough";
@@ -26,6 +28,8 @@ export default function Page() {
           MongoDB: which package?
         </Link>
       </div>
+
+      <About page="tenant-mongodb" />
 
       <h2 id="video">Video walkthrough</h2>
       <p>
@@ -60,6 +64,10 @@ export default function Page() {
           </tbody>
         </table>
       </div>
+
+      <Theory page="tenant-mongodb" />
+
+      <PackagePages pkg="tenant-mongodb" />
     </>
   );
 }

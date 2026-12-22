@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { NavGroup } from "@/content/nav";
+import { packagePages } from "@/content/package-nav";
 
 /** The docs page list, shared by the desktop sidebar and the mobile menu. Highlights the current page. */
 export function DocsNav({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () => void }) {
@@ -16,6 +17,8 @@ export function DocsNav({ groups, onNavigate }: { groups: NavGroup[]; onNavigate
           <ul className="space-y-1">
             {group.items.map((item) => {
               const current = item.href === pathname;
+              // The detail pages of a package show only while you read that package.
+              const open = group.title === "Packages" && (current || pathname.startsWith(`${item.href}/`));
               return (
                 <li key={item.href}>
                   <Link
@@ -34,6 +37,29 @@ export function DocsNav({ groups, onNavigate }: { groups: NavGroup[]; onNavigate
                       </span>
                     )}
                   </Link>
+                  {open && (
+                    <ul className="ml-3 mt-1 space-y-1 border-l border-gray-200 pl-2">
+                      {packagePages.map(({ slug, label }) => {
+                        const href = `${item.href}/${slug}`;
+                        const here = href === pathname;
+                        return (
+                          <li key={slug}>
+                            <Link
+                              href={href}
+                              onClick={onNavigate}
+                              aria-current={here ? "page" : undefined}
+                              className={
+                                "block rounded px-2 py-1.5 hover:bg-[#e6f6fc] hover:text-[#087ea4] lg:py-1 " +
+                                (here ? "bg-[#e6f6fc] font-semibold text-[#087ea4]" : "text-gray-600")
+                              }
+                            >
+                              {label}
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
                 </li>
               );
             })}

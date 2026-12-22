@@ -9,6 +9,13 @@ export type HttpLikeRequest = {
   path?: string;
 };
 
+/** Host names are not case-sensitive. Lower case, without the port and without a final dot. */
+function requestHost(req: HttpLikeRequest): string | null {
+  const host = req.hostname ?? req.headers?.['host'];
+  if (!host || typeof host !== 'string') return null;
+  return host.toLowerCase().replace(/:\d*$/, '').replace(/\.$/, '') || null;
+}
+
 /**
  * Resolves tenant from subdomain: acme.example.com → slug "acme"
  */
@@ -16,9 +23,7 @@ export function subdomainResolver(
   storage: StorageAdapter,
 ): TenantResolverFn<HttpLikeRequest> {
   return async (req) => {
-    const hostname = req.hostname ?? req.headers?.['host'];
-    if (!hostname || typeof hostname !== 'string') return null;
-    const subdomain = hostname.split('.')[0];
+    const subdomain = requestHost(req)?.split('.')[0];
     if (!subdomain) return null;
     const tenant = await storage.getTenantBySlug(subdomain);
     return tenant ? { tenantId: tenant.id, strategy: tenant.strategy } : null;
@@ -32,9 +37,9 @@ export function domainResolver(
   storage: StorageAdapter,
 ): TenantResolverFn<HttpLikeRequest> {
   return async (req) => {
-    const host = req.hostname ?? req.headers?.['host'];
-    if (!host || typeof host !== 'string') return null;
-    const domain = await storage.getDomainByHost(host.split(':')[0] ?? host);
+    const host = requestHost(req);
+    if (!host) return null;
+    const domain = await storage.getDomainByHost(host);
     return domain ? { tenantId: domain.tenantId } : null;
   };
 }
@@ -48,7 +53,8 @@ export function pathResolver(
 ): TenantResolverFn<HttpLikeRequest> {
   return async (req) => {
     const url = req.url ?? req.path ?? '';
-    const segments = url.split('/').filter(Boolean);
+    // without the query string: /acme?page=2 is the tenant "acme"
+    const segments = (url.split(/[?#]/)[0] ?? '').split('/').filter(Boolean);
     const slug = segments[position - 1];
     if (!slug) return null;
     const tenant = await storage.getTenantBySlug(slug);

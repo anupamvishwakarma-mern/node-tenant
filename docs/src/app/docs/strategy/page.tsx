@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { About, Theory } from "@/components/About";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Explain } from "@/components/Explain";
 import { strategyExample } from "@/content/snippets";
@@ -17,6 +18,9 @@ export default function StrategyPage() {
     <>
       <h1>Which strategy should I choose?</h1>
       <p>A strategy decides how tenant data is kept apart.</p>
+      <About page="strategy" />
+
+      <h2 id="compare">The three strategies</h2>
       <div className="table-wrap">
         <table>
           <thead>
@@ -41,6 +45,8 @@ export default function StrategyPage() {
         Which strategies you can use depends on your database. MySQL and MongoDB have no <code>schema</code> strategy.
         See the <Link href="/docs/database-support">Database Support</Link> table.
       </p>
+
+      <Theory page="strategy" />
 
       <p className="!text-lg"><strong>Not sure? Use tenantId. You can change later.</strong></p>
     </>

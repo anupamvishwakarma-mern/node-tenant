@@ -1,6 +1,6 @@
 {
   "name": "@node-tenant/tenant-storage-mongodb",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "MongoDB storage adapter for @node-tenant/tenant (native driver or Mongoose)",
   "license": "MIT",
   "type": "module",

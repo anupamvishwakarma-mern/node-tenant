@@ -1,5 +1,22 @@
 # @node-tenant/tenant-mongoose
 
+## 0.3.0
+
+### Minor Changes
+
+- **Security fix.** An update can no longer take the new `tenantId` from another field of the document: `$rename` to `tenantId`, and `$replaceRoot` / `$replaceWith` in an update pipeline, are refused, and so is a `$project` list. `save()` also checks the tenant in the database (security): before, a document loaded without `tenantId` could be saved in another tenant.
+
+  `save({ validateBeforeSave: false })` now sets `tenantId`, throws without a tenant, and refuses another tenant's document. Before, it saved new documents without `tenantId`.
+
+  **A filter on another tenant's id throws.** Before, the value was replaced by the current tenant, so `deleteMany({ tenantId: otherId })` deleted the current tenant's own data. A filter on the current tenant still works.
+
+  This is a minor version because some queries that ran before now throw.
+
+### Patch Changes
+
+- Updated dependencies
+  - @node-tenant/tenant-core@0.3.1
+
 ## 0.2.1
 
 ### Patch Changes

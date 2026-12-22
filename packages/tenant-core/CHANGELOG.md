@@ -1,5 +1,15 @@
 # @node-tenant/tenant-core
 
+## 0.3.1
+
+### Patch Changes
+
+- Fixes for production.
+
+  `addTenant()` leaves no tenant behind when its schema or database cannot be created. `deleteTenant()` stops the tenant, drops its schema or database, then removes the record. It also removes domains, shares and relationships. `ensureTenant()` is safe under concurrency and creates a missing schema or database. The built-in resolvers accept a query string, capital letters and a port. The tenant stays known in the events of the request, so upload middleware such as multer works after `tenant.middleware()`. A tenant can never use the main database or schema. `migrate()` runs each file once when several servers start together. Share checks compare resource ids exactly. `tenant.db()` keeps working when another server deleted the tenant and created it again. The adapter contract suite has six new tests. `SqlDialect` has the new optional methods `isMissingTable`, `mainNames` and `migrationLock`.
+
+  `adapter.scope()` throws when the filter has another tenant. New export `scopeFilter()` does this for your own adapter. In the memory adapter, an `undefined` filter value matches nothing.
+
 ## 0.3.0
 
 ### Minor Changes

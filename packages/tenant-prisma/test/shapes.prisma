@@ -1,0 +1,137 @@
+// Test-only schema (SQLite): unusual relation shapes. Generated client goes to test/generated-shapes (git-ignored).
+generator client {
+  provider = "prisma-client-js"
+  output   = "./generated-shapes"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./shapes.db"
+}
+
+model Tenant {
+  id       String    @id
+  name     String
+  accounts Account[]
+}
+model Account {
+  id       Int    @id @default(autoincrement())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  name     String
+  notes    Note[]
+}
+model Note {
+  id        Int     @id @default(autoincrement())
+  tenantId  String
+  text      String
+  accountId Int
+  account   Account @relation(fields: [accountId], references: [id])
+}
+model User {
+  id        String   @id @default(uuid())
+  tenantId  String   @map("tenant_id")
+  name      String
+  email     String?
+  salary    Int      @default(0)
+  posts     Post[]   @relation("Author")
+  reviews   Post[]   @relation("Reviewer")
+  managerId String?
+  manager   User?    @relation("Manager", fields: [managerId], references: [id])
+  reports   User[]   @relation("Manager")
+  badges    Badge[]
+  profile   Profile?
+  lockerId  Int?     @unique
+  locker    Locker?  @relation(fields: [lockerId], references: [id])
+  owned     Weird[]  @relation("Owner (main)")
+  countryId Int?
+  country   Country? @relation(fields: [countryId], references: [id])
+  @@map("users")
+}
+model Profile {
+  id       Int    @id @default(autoincrement())
+  tenantId String
+  bio      String
+  userId   String? @unique
+  user     User?   @relation(fields: [userId], references: [id])
+}
+model Weird {
+  id       Int    @id @default(autoincrement())
+  tenantId String
+  ownerId  String
+  owner    User   @relation("Owner (main)", fields: [ownerId], references: [id])
+}
+model Locker {
+  id   Int    @id @default(autoincrement())
+  code String
+  user User?
+}
+model Post {
+  id         String  @id @default(uuid())
+  tenantId   String
+  title      String
+  authorId   String
+  author     User    @relation("Author", fields: [authorId], references: [id])
+  reviewerId String?
+  reviewer   User?   @relation("Reviewer", fields: [reviewerId], references: [id])
+  tags       Tag[]
+  labels     Label[]
+}
+model Tag {
+  id       Int    @id @default(autoincrement())
+  tenantId String
+  name     String
+  posts    Post[]
+}
+model Label {
+  id    Int    @id @default(autoincrement())
+  name  String
+  posts Post[]
+}
+model Badge {
+  id        Int     @id @default(autoincrement())
+  label     String
+  userId    String?
+  user      User?   @relation(fields: [userId], references: [id])
+  countryId Int?
+  country   Country? @relation(fields: [countryId], references: [id])
+}
+model Country {
+  id     Int     @id @default(autoincrement())
+  name   String
+  users  User[]
+  badges Badge[]
+}
+model Doc {
+  tenantId String
+  no       Int
+  title    String
+  parentNo Int?
+  parent   Doc?   @relation("P", fields: [tenantId, parentNo], references: [tenantId, no], onDelete: NoAction, onUpdate: NoAction)
+  children Doc[]  @relation("P")
+  lines    Line[]
+  @@id([tenantId, no])
+}
+model Line {
+  id       Int    @id @default(autoincrement())
+  tenantId String
+  text     String
+  docNo    Int
+  doc      Doc    @relation(fields: [tenantId, docNo], references: [tenantId, no])
+}
+model Seat {
+  id       Int       @id @default(autoincrement())
+  tenantId String
+  room     String
+  num      Int
+  secret   String    @default("")
+  bookings Booking[]
+  @@unique([room, num])
+}
+model Booking {
+  id       Int     @id @default(autoincrement())
+  tenantId String
+  room     String?
+  num      Int?
+  seat     Seat?   @relation(fields: [room, num], references: [room, num])
+}

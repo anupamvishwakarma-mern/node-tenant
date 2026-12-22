@@ -1,5 +1,18 @@
 # example-express-mongodb-mongoose
 
+## 0.0.4
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @node-tenant/tenant-core@0.3.1
+  - @node-tenant/tenant-mongodb@0.2.2
+  - @node-tenant/tenant-mongoose@0.3.0
+  - @node-tenant/tenant-storage-mongodb@0.2.2
+
 ## 0.0.3
 
 ### Patch Changes

@@ -1,5 +1,20 @@
 # @node-tenant/tenant-prisma
 
+## 0.3.0
+
+### Minor Changes
+
+- **Security fix.** Relations no longer cross tenants. A foreign key written as a plain column must belong to the current tenant, `include` / `select` / `_count` return only its rows, and nested writes through a model without `tenantId` are checked. `updateManyAndReturn` is filtered. Inside `$transaction(async (tx) => ...)`, `connect` accepts rows created in the same transaction. A query on a model without `tenantId` now needs a tenant context when it touches tenant rows. A row cannot move to another tenant through the relation that owns `tenantId`. Compound keys, one-to-one links, cursors, sorting, nested filters and the fluent API are checked too. `findRaw` and `aggregateRaw` are refused. Schemas with composite types or views work.
+
+  **A filter on another tenant's id throws.** Before, the value was replaced by the current tenant, so `deleteMany({ where: { tenantId: otherId } })` deleted the current tenant's own data. A filter on the current tenant still works.
+
+  This is a minor version because some queries that ran before now throw.
+
+### Patch Changes
+
+- Updated dependencies
+  - @node-tenant/tenant-core@0.3.1
+
 ## 0.2.1
 
 ### Patch Changes

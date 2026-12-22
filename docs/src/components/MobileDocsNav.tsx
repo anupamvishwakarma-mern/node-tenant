@@ -13,7 +13,7 @@ export function MobileDocsNav({ groups }: { groups: NavGroup[] }) {
   const pathname = usePathname();
   const openButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
-  const current = groups.flatMap((g) => g.items).find((i) => i.href === pathname);
+  const current = groups.flatMap((g) => g.items).find((i) => i.href === pathname || (i.href !== "/docs" && pathname.startsWith(`${i.href}/`)));
 
   useEffect(() => {
     if (!open) return;

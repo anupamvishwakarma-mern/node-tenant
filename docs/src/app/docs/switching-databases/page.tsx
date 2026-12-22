@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { About, Theory } from "@/components/About";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Explain } from "@/components/Explain";
 import { anyAppJs, anyTenantDiff, anyTenantMongo, switchingTry } from "@/content/snippets";
@@ -17,6 +18,8 @@ export default function SwitchingDatabasesPage() {
         You can move your app from one database to another. Only <code>tenant.js</code> changes. Your routes stay the
         same.
       </p>
+
+      <About page="switching-databases" />
 
       <h2 id="what-changes">The 3 things that can change</h2>
       <ol>
@@ -58,6 +61,8 @@ export default function SwitchingDatabasesPage() {
         Mongoose models only work on MongoDB. Prisma models only work on SQL databases. To switch with one file change, use{" "}
         <code>tenant.db()</code> for your app data. Then only <code>tenant.js</code> changes.
       </p>
+
+      <Theory page="switching-databases" />
     </>
   );
 }

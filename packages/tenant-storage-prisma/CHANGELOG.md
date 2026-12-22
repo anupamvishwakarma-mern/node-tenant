@@ -1,5 +1,13 @@
 # @node-tenant/tenant-storage-prisma
 
+## 0.2.2
+
+### Patch Changes
+
+- Domains are saved and found in lower case.
+- Updated dependencies
+  - @node-tenant/tenant-core@0.3.1
+
 ## 0.2.1
 
 ### Patch Changes

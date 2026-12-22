@@ -18,11 +18,13 @@
   --text-light: #64748b;
   
   --code-bg: #f1f5f9;
+  --code-block-bg: #f8fcfe;
   --code-text: #0f172a;
   --code-keyword: #087ea4;
-  --code-string: #417e38;
-  --code-comment: #94a3b8;
+  --code-string: #34702b;
+  --code-comment: #5f6f84;
   --code-number: #b45309;
+  --code-fn: #6d4bb8;
 }
 
 /* Base resets & fonts */
@@ -120,7 +122,9 @@ pre code {
 .hl-string { color: var(--code-string); }
 .hl-comment { color: var(--code-comment); font-style: italic; }
 .hl-number { color: var(--code-number); }
-.hl-fn { color: #0f172a; font-weight: 600; }
+.hl-fn { color: var(--code-fn); }
+.hl-add { color: #2c6124; background-color: #e3f3e0; }
+.hl-remove { color: #a1260d; background-color: #fdeae6; }
 
 /* Alert Boxes */
 .alert {
@@ -170,6 +174,7 @@ pre code {
 
 /* ── Code block component ─────────────────────────────── */
 .codeblock pre {
+  background-color: var(--code-block-bg);
   border: 0;
   border-radius: 0;
   margin: 0;

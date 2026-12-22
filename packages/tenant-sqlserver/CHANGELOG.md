@@ -1,5 +1,13 @@
 # @node-tenant/tenant-sqlserver
 
+## 0.2.2
+
+### Patch Changes
+
+- Two servers can create the same tenant database at the same time, and a migration file runs once when two servers migrate together. A tenant can never use the main database or schema. A schema or database that exists needs no `CREATE` rights. Migrations, and creating or dropping a tenant database, have no time limit; before, `mssql` stopped them after 15 seconds. `limit: 0` returns no rows instead of an error. In the old `createSQLServerDatabaseAdapter()`, `database` tenants without `getTenantPool` now use their own database; before, `migrateTenant()`, `seedTenant()` and `switchTenant()` used the admin database. `migrateTenant()` works for `schema` tenants, and `deleteTenantDatabase()` removes a schema that has tables.
+- Updated dependencies
+  - @node-tenant/tenant-core@0.3.1
+
 ## 0.2.1
 
 ### Patch Changes

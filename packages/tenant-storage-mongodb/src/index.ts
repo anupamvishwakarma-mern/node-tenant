@@ -148,6 +148,10 @@ export function createMongoStorage(source: DbSource, options: MongoStorageOption
       return strip(doc!) as unknown as Tenant;
     },
     async deleteTenant(tenantId) {
+      // Everything that points to the tenant goes first. The audit log stays.
+      await (await domains()).deleteMany({ tenantId });
+      await (await shares()).deleteMany({ $or: [{ ownerTenantId: tenantId }, { targetTenantId: tenantId }] });
+      await (await rels()).deleteMany({ $or: [{ sourceTenantId: tenantId }, { targetTenantId: tenantId }] });
       await (await tenants()).deleteOne({ id: tenantId });
     },
     async listTenants(filter) {
@@ -178,7 +182,7 @@ export function createMongoStorage(source: DbSource, options: MongoStorageOption
     },
 
     async createDomain(data) {
-      const doc = { id: id(), ...data, createdAt: new Date() };
+      const doc = { id: id(), ...data, domain: data.domain.toLowerCase(), createdAt: new Date() };
       try {
         await (await domains()).insertOne({ _id: doc.id as any, ...doc });
       } catch (err) {
@@ -188,7 +192,7 @@ export function createMongoStorage(source: DbSource, options: MongoStorageOption
       return strip(doc) as unknown as TenantDomain;
     },
     async getDomainByHost(host) {
-      const doc = await (await domains()).findOne({ domain: host });
+      const doc = await (await domains()).findOne({ domain: host.toLowerCase() });
       return doc ? strip(doc) as unknown as TenantDomain : null;
     },
     async deleteDomain(domainId) {

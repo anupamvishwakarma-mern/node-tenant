@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { About, Theory } from "@/components/About";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Explain, TermsBox } from "@/components/Explain";
 import { FlowDiagram } from "@/components/FlowDiagram";
@@ -28,6 +29,8 @@ export default function WhatIsThisPage() {
 
       <TermsBox />
 
+      <About page="what-is-this" />
+
       <h2 id="example">What it looks like</h2>
       <p>This file is the whole multi-tenant setup:</p>
       <CodeBlock title="tenant.js" code={tenantJs} />
@@ -35,6 +38,8 @@ export default function WhatIsThisPage() {
         You told the library three things. Keep data in one database (<code>tenantId</code>). Find the tenant from the
         subdomain. Save tenants in MongoDB.
       </Explain>
+      <Theory page="what-is-this" />
+
       <p>
         Next: build a working app in the <Link href="/docs/quick-start">5-Minute Quick Start</Link>.
       </p>

@@ -124,12 +124,12 @@ export function createPrismaStorage(prisma: PrismaClient): StorageAdapter {
     // ── Domains ───────────────────────────────────────────────────────────────
     async createDomain(data) {
       return (prisma as any).tenantDomain
-        .create({ data })
+        .create({ data: { ...data, domain: data.domain.toLowerCase() } })
         .catch(rethrowUnique(`Domain "${data.domain}" already exists`)) as Promise<TenantDomain>;
     },
 
     async getDomainByHost(host) {
-      return (prisma as any).tenantDomain.findUnique({ where: { domain: host } }) as Promise<TenantDomain | null>;
+      return (prisma as any).tenantDomain.findUnique({ where: { domain: host.toLowerCase() } }) as Promise<TenantDomain | null>;
     },
 
     async deleteDomain(id) {

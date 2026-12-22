@@ -13,7 +13,7 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { OrgAdminSession, Tenant, TenantContext } from './types.js';
 import type { TenantManager } from './manager.js';
-import { TenantContextManager } from './context.js';
+import { runRequestInContext } from './request-context.js';
 import type { ConnectMiddleware, MiddlewareResponse, NextFunction } from './middleware.js';
 
 export type OrgRole = 'orgAdmin';
@@ -408,7 +408,7 @@ export function createOrgAccess(
           return;
         }
         // A fresh single-tenant context for this request only.
-        TenantContextManager.run(result.context, () => next());
+        runRequestInContext(req, result.context, () => next());
       };
     },
   };

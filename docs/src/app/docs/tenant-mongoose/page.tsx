@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { About, Theory } from "@/components/About";
+import { PackagePages } from "@/components/PackagePages";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Explain } from "@/components/Explain";
 import { VideoWalkthrough } from "@/components/VideoWalkthrough";
@@ -50,6 +52,8 @@ export default function Page() {
         There is <strong>no</strong> <code>tenantMongoosePlugin</code> export. Old docs showed it by mistake. Use{" "}
         <code>tenantIdPlugin</code> on each schema.
       </p>
+
+      <About page="tenant-mongoose" />
 
       <h2 id="video">Video walkthrough</h2>
       <p>
@@ -117,6 +121,10 @@ export default function Page() {
       <Explain>
         Each request used its own tenant&apos;s database. The slug is checked before it becomes a database name.
       </Explain>
+
+      <Theory page="tenant-mongoose" />
+
+      <PackagePages pkg="tenant-mongoose" />
     </>
   );
 }

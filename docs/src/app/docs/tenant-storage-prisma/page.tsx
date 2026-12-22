@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { About, Theory } from "@/components/About";
+import { PackagePages } from "@/components/PackagePages";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Explain } from "@/components/Explain";
 import {
@@ -30,6 +32,8 @@ export default function TenantStoragePrismaPage() {
         Saves the list of tenants in your SQL database, through Prisma. Use it together with{" "}
         <Link href="/docs/tenant-prisma">tenant-prisma</Link>.
       </p>
+
+      <About page="tenant-storage-prisma" />
 
       <h2 id="what-it-does">What it does</h2>
       <p>
@@ -160,6 +164,10 @@ export default function TenantStoragePrismaPage() {
           </tbody>
         </table>
       </div>
+
+      <Theory page="tenant-storage-prisma" />
+
+      <PackagePages pkg="tenant-storage-prisma" />
 
       <h2 id="status">Status</h2>
       <p>Released from version 0.2.0. Tested on PostgreSQL 16 with Prisma 5, 6 and 7.</p>

@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { About, Theory } from "@/components/About";
+import { PackagePages } from "@/components/PackagePages";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Explain } from "@/components/Explain";
 import { expressManual } from "@/content/snippets";
@@ -19,6 +21,8 @@ export default function Page() {
         Use this package for <code>getCurrentTenant()</code>, or when you build the <code>TenantManager</code> yourself.
       </p>
       <CodeBlock title="terminal" code="npm install @node-tenant/tenant-core @node-tenant/tenant-express express" />
+
+      <About page="tenant-express" />
 
       <h2 id="usage">Usage</h2>
       <CodeBlock title="server.js" code={expressManual} />
@@ -52,6 +56,10 @@ export default function Page() {
           </tbody>
         </table>
       </div>
+
+      <Theory page="tenant-express" />
+
+      <PackagePages pkg="tenant-express" />
     </>
   );
 }
