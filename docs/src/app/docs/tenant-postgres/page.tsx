@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { About, Theory } from "@/components/About";
+import { PackagePages } from "@/components/PackagePages";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Explain } from "@/components/Explain";
 import { VideoWalkthrough } from "@/components/VideoWalkthrough";
@@ -21,6 +23,8 @@ export default function Page() {
       </p>
       <CodeBlock title="terminal" code={installPostgres} />
       <Explain>Install the core, this adapter and the <code>pg</code> driver.</Explain>
+
+      <About page="tenant-postgres" />
 
       <h2 id="video">Video walkthrough</h2>
       <p>
@@ -95,6 +99,10 @@ export default function Page() {
         <code>createTenant(&#123; storage, database &#125;)</code>. Most apps should use{" "}
         <code>createPostgresAdapter</code> instead.
       </p>
+
+      <Theory page="tenant-postgres" />
+
+      <PackagePages pkg="tenant-postgres" />
     </>
   );
 }

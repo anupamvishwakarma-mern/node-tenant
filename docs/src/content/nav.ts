@@ -38,8 +38,9 @@ export const docsNav: NavGroup[] = [
     ],
   },
   {
-    title: "Roadmap",
+    title: "Releases and roadmap",
     items: [
+      { href: "/docs/changelog", label: "Changelog" },
       { href: "/docs/roadmap", label: "Coming soon" },
       { href: "/docs/tenant-ai", label: "tenant-ai ✨", badge: "soon" },
       ...comingSoon

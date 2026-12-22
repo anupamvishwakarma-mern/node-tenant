@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { About, Theory } from "@/components/About";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Explain, TermsBox } from "@/components/Explain";
 import {
@@ -57,6 +58,8 @@ export default function MongodbPackagesPage() {
         <strong>tenant-mongodb</strong> is the database adapter. Many apps use both.
       </p>
       <TermsBox terms={terms} />
+
+      <About page="mongodb-packages" />
 
       <h2 id="quick-answer">Quick answer</h2>
       <div className="table-wrap">
@@ -133,6 +136,8 @@ export default function MongodbPackagesPage() {
         <code>tenant.db()</code>. Then only <code>tenant.js</code> changes. See{" "}
         <Link href="/docs/switching-databases">Switching Databases</Link>.
       </p>
+
+      <Theory page="mongodb-packages" />
     </>
   );
 }

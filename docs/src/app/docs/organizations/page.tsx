@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { About, Theory } from "@/components/About";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Explain, TermsBox } from "@/components/Explain";
 import { orgAdminJs, orgAttach, orgCreate, orgDelete, orgSwitch, orgSwitchDenied } from "@/content/snippets";
@@ -49,6 +50,8 @@ export default function OrganizationsPage() {
         <strong>organization</strong> groups those tenants. One Acme admin can then switch between them.
       </p>
       <TermsBox terms={terms} />
+
+      <About page="organizations" />
 
       <h2 id="in-short">In short</h2>
       <p>
@@ -156,6 +159,8 @@ export default function OrganizationsPage() {
         users and roles in your own app, and answer <code>getRole()</code> from there. See the{" "}
         <Link href="/docs/roadmap">roadmap</Link>.
       </p>
+
+      <Theory page="organizations" />
     </>
   );
 }

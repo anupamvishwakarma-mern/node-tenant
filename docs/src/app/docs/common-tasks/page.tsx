@@ -24,6 +24,10 @@ export default function CommonTasksPage() {
       </p>
 
       <h2 id="create">Create a tenant</h2>
+      <p>
+        <strong>When?</strong> A new customer signs up. <strong>Where?</strong> In your sign-up route or an admin script.{" "}
+        <strong>Why first?</strong> Until the tenant is in the list, every request for it gets 401.
+      </p>
       <CodeBlock title="create.js" code={taskCreate} />
       <Explain>Initech now exists. New tenants start as <code>active</code>.</Explain>
       <p>A slug may only use lowercase letters, digits and <code>_</code>:</p>
@@ -31,15 +35,27 @@ export default function CommonTasksPage() {
       <Explain>The dash in <code>bad-corp</code> is not allowed. Nothing was saved.</Explain>
 
       <h2 id="list">List tenants</h2>
+      <p>
+        <strong>When?</strong> You build an admin page, or a nightly job that visits every customer. <strong>Careful:</strong>{" "}
+        this list names all your customers. Show it to your own staff only.
+      </p>
       <CodeBlock title="list.js" code={taskList} />
       <Explain>You read every tenant from the <code>tenants</code> collection.</Explain>
 
       <h2 id="run-as">Run code as a tenant</h2>
+      <p>
+        <strong>Why?</strong> In a request, the address says which tenant it is. A script has no address, so the library
+        can&apos;t guess. Without a tenant, queries throw.
+      </p>
       <p>Scripts and cron jobs have no request. Pick the tenant yourself:</p>
       <CodeBlock title="run-as.js" code={taskRunAs} />
       <Explain>Inside <code>runAsTenant</code>, every query belongs to Initech. Always use <code>await</code> inside it.</Explain>
 
       <h2 id="permissions">Check permissions</h2>
+      <p>
+        <strong>Why?</strong> Tenants are fully apart by default. Sometimes two customers work together, for example a shop
+        and its accountant. A share opens one thing, for one tenant, at one level.
+      </p>
       <p>One tenant can share a resource with another tenant. First, share it:</p>
       <CodeBlock title="share.js" code={taskShare} />
       <Explain>Acme gave Initech <code>read</code> access to one report.</Explain>
@@ -57,6 +73,11 @@ export default function CommonTasksPage() {
       </Explain>
 
       <h2 id="delete">Delete a tenant</h2>
+      <p>
+        <strong>When?</strong> A customer leaves for good. <strong>Only a pause?</strong> Set the status to{" "}
+        <code>suspended</code>. The customer then gets 403, and the data stays. A delete can&apos;t be undone, so make a
+        backup first.
+      </p>
       <CodeBlock title="delete.js" code={taskDelete} />
       <Explain>
         Initech had one user, Priya. <code>deleteData: true</code> deleted her, then the tenant. Acme and Globex were not
