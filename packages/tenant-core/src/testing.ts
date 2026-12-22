@@ -23,7 +23,7 @@ import {
   assertValidTenantSlug,
   InvalidTenantSlugError,
   createTenant,
-  assertCollectionName,
+  assertCollectionName, scopeFilter,
   assertFieldName,
   matchesFilter,
   compareValues,
@@ -76,7 +76,12 @@ function memoryStorage(): StorageAdapter {
       tenants.set(id, u);
       return { ...u };
     },
-    async deleteTenant(id) { tenants.delete(id); },
+    async deleteTenant(id) {
+      for (const d of domains.values()) if (d.tenantId === id) domains.delete(d.id);
+      for (const s of shares.values()) if (s.ownerTenantId === id || s.targetTenantId === id) shares.delete(s.id);
+      for (const r of rels.values()) if (r.sourceTenantId === id || r.targetTenantId === id) rels.delete(r.id);
+      tenants.delete(id);
+    },
     async listTenants(filter) {
       return [...tenants.values()]
         .filter((t) => Object.entries(filter ?? {}).every(([k, v]) => (t as unknown as Record<string, unknown>)[k] === v))
@@ -101,10 +106,11 @@ function memoryStorage(): StorageAdapter {
     async deleteOrganization(id) { orgs.delete(id); },
     async listOrganizations() { return [...orgs.values()]; },
     async createDomain(data) {
-      if ([...domains.values()].some((d) => d.domain === data.domain)) throw new Error(`[tenant-memory] Domain "${data.domain}" already exists`);
-      const d = { id: randomUUID(), ...data, createdAt: now() }; domains.set(d.id, d); return d;
+      const domain = data.domain.toLowerCase();
+      if ([...domains.values()].some((d) => d.domain === domain)) throw new Error(`[tenant-memory] Domain "${data.domain}" already exists`);
+      const d = { id: randomUUID(), ...data, domain, createdAt: now() }; domains.set(d.id, d); return d;
     },
-    async getDomainByHost(host) { return [...domains.values()].find((d) => d.domain === host) ?? null; },
+    async getDomainByHost(host) { return [...domains.values()].find((d) => d.domain === host.toLowerCase()) ?? null; },
     async deleteDomain(id) { domains.delete(id); },
     async createRelationship(data) { const r = { id: randomUUID(), ...data, createdAt: now() }; rels.set(r.id, r); return r; },
     async getRelationships(tenantId) { return [...rels.values()].filter((r) => r.sourceTenantId === tenantId || r.targetTenantId === tenantId); },
@@ -160,7 +166,7 @@ export function createMemoryAdapter(options: MemoryAdapterOptions = {}): TenantD
     capabilities,
     unsupportedReason: options.unsupportedReason,
     storage,
-    scope: (query, tenantId) => ({ ...query, tenantId }),
+    scope: (query, tenantId) => scopeFilter(query, 'tenantId', tenantId),
     async switchTo(tenant) {
       const ns = nsOf(tenant);
       space(ns);
@@ -184,7 +190,7 @@ export function createMemoryAdapter(options: MemoryAdapterOptions = {}): TenantD
       const select = (filter: TenantDataFilter | undefined) => {
         for (const k of Object.keys(filter ?? {})) assertFieldName(k); // validate even if nothing is stored
         const { all, mine } = scoped();
-        return all.filter((d) => mine(d) && matchesFilter(d.data, filter));
+        return all.filter((d) => mine(d) && matchesFilter({ ...d.data, id: d.id }, filter));
       };
       return {
         async insert(doc) {
@@ -208,13 +214,11 @@ export function createMemoryAdapter(options: MemoryAdapterOptions = {}): TenantD
           return rows.map((d) => out<T>(d));
         },
         async findOne(filter) {
-          const { id, ...rest } = filter;
-          const rows = select(rest).filter((d) => id === undefined || d.id === id).sort((a, b) => a.seq - b.seq);
+          const rows = select(filter).sort((a, b) => a.seq - b.seq);
           return rows[0] ? out<T>(rows[0]) : null;
         },
         async update(filter, patch) {
-          const { id, ...rest } = filter;
-          const rows = select(rest).filter((d) => id === undefined || d.id === id);
+          const rows = select(filter);
           const { id: _x, ...p } = patch as Record<string, unknown>;
           void _x;
           for (const k of Object.keys(p)) assertFieldName(k);
@@ -222,15 +226,13 @@ export function createMemoryAdapter(options: MemoryAdapterOptions = {}): TenantD
           return rows.length;
         },
         async delete(filter) {
-          const { id, ...rest } = filter;
           const { all } = scoped();
-          const rows = new Set(select(rest).filter((d) => id === undefined || d.id === id));
+          const rows = new Set(select(filter));
           for (let i = all.length - 1; i >= 0; i--) if (rows.has(all[i]!)) all.splice(i, 1);
           return rows.size;
         },
         async count(filter) {
-          const { id, ...rest } = filter ?? {};
-          return select(rest).filter((d) => id === undefined || d.id === id).length;
+          return select(filter).length;
         },
       };
     },
@@ -360,6 +362,8 @@ export function defineAdapterContractTests(t: ContractTestApi, o: AdapterContrac
     // ── data layer: tenantId strategy ──
     it('scope(query, tenantId) adds the tenant to a native query', () => {
       const scoped = adapter.scope({} as never, 'tenant-123');
+      expect(adapter.scope(scoped, 'tenant-123')).toEqual(scoped);
+      expect(() => adapter.scope(scoped, 'tenant-456')).toThrow(/another tenant/);
       expect(JSON.stringify(scoped)).toContain('tenant-123');
     });
 
@@ -484,6 +488,100 @@ export function defineAdapterContractTests(t: ContractTestApi, o: AdapterContrac
       await tenant.deleteTenant(bye.id);
       expect(await tenant.getTenant(bye.id)).toBeNull();
       expect(await tenant.getTenant(slug('bye'))).toBeNull();
+    }, timeout);
+
+    it('data API: limit 0 returns nothing', async () => {
+      const u = await add('limit0');
+      await tenant.runAsTenant(u.id, async () => {
+        await tenant.db('limit_notes').insert({ a: 1 });
+        expect(await tenant.db('limit_notes').find({}, { limit: 0 })).toEqual([]);
+        expect((await tenant.db('limit_notes').find({}, { limit: 1 })).length).toBe(1);
+      });
+    }, timeout);
+
+    it('a share is only valid for exactly this resource id (case and accents count)', async () => {
+      const a = await add('share_a');
+      const b = await add('share_b');
+      await tenant.manager.shareResource({ resourceType: 'doc', resourceId: 'aBcD', ownerTenantId: a.id, targetTenantId: b.id, permission: 'read' });
+      const can = (resourceId: string) => tenant.manager.canAccessResource({ tenantId: b.id, resourceType: 'doc', resourceId, required: 'read' });
+      expect([await can('aBcD'), await can('AbCd'), await can('àBcD')]).toEqual([true, false, false]);
+    }, timeout);
+
+    it('two servers: a tenant that is deleted and created again works on both, and migrations run once', async () => {
+      const second = o.createAdapter({ dbPrefix });
+      const other = createTenant({ strategy: 'tenantId', resolver: 'header', adapter: second });
+      try {
+        for (const strategy of ['database', 'schema'] as const) {
+          if (!adapter.capabilities[strategy]) continue;
+          const old = await add(`again_${strategy}`, strategy);
+          if (!(await other.getTenant(old.id))) return; // an in-memory adapter: every instance is its own world
+          await other.runAsTenant(old.slug, () => other.db('again_notes').insert({ old: true }));
+          await tenant.deleteTenant(old.id);
+          const fresh = await add(`again_${strategy}`, strategy);
+          await other.runAsTenant(fresh.slug, () => other.db('again_notes').insert({ old: false }));
+          expect(await tenant.runAsTenant(fresh.slug, () => tenant.db('again_notes').find())).toHaveLength(1);
+          if (o.migrationsFolder && adapter.capabilities.migrations === true) {
+            await Promise.all([tenant, other, tenant, other].map((x) => x.migrate(fresh.id, o.migrationsFolder)));
+          }
+        }
+      } finally {
+        await other.close();
+      }
+    }, timeout);
+
+    it('data API: an undefined filter value matches nothing (it never deletes or changes rows)', async () => {
+      const u = await add('undef');
+      await tenant.runAsTenant(u.id, async () => {
+        const c = tenant.db('undef_notes');
+        const saved = await c.insert({ title: 'no email here' });
+        await c.insert({ title: 'null email', email: null });
+        for (const field of ['email', 'id']) {
+          const filter = { [field]: undefined } as unknown as TenantDataFilter;
+          expect([field, 'delete', await c.delete(filter)]).toEqual([field, 'delete', 0]);
+          expect([field, 'update', await c.update(filter, { changed: true })]).toEqual([field, 'update', 0]);
+          expect([field, 'find', await c.find(filter)]).toEqual([field, 'find', []]);
+          expect([field, 'findOne', await c.findOne(filter)]).toEqual([field, 'findOne', null]);
+          expect([field, 'count', await c.count(filter)]).toEqual([field, 'count', 0]);
+        }
+        expect(await c.count()).toBe(2);
+        expect(await c.count({ email: null })).toBe(2); // null still matches missing or null
+        expect((await c.find({ id: saved.id })).map((d) => d['title'])).toEqual(['no email here']);
+      });
+    }, timeout);
+
+    it('delete tenant → its domains, shares and relationships go too', async () => {
+      const gone = await add('gone_links');
+      const stays = await add('links_stay');
+      const host = `www.${slug('links').replace(/_/g, '-')}.com`;
+      await tenant.storage.createDomain({ tenantId: gone.id, domain: host.toUpperCase(), isPrimary: true });
+      expect((await tenant.storage.getDomainByHost(host))?.tenantId).toBe(gone.id); // saved in lower case
+      const doc = { resourceType: 'doc', resourceId: slug('d'), permission: 'read' as const };
+      await tenant.manager.shareResource({ ...doc, ownerTenantId: gone.id, targetTenantId: stays.id });
+      await tenant.manager.createRelationship(gone.id, stays.id, 'partner');
+      const canRead = () => tenant.manager.canAccessResource({ tenantId: stays.id, resourceType: 'doc', resourceId: slug('d'), required: 'read' });
+      expect(await canRead()).toBe(true);
+
+      await tenant.deleteTenant(gone.id);
+      expect(await canRead()).toBe(false);
+      expect(await tenant.manager.getRelationships(stays.id)).toEqual([]);
+      await tenant.storage.createDomain({ tenantId: stays.id, domain: host, isPrimary: true }); // free again
+      expect((await tenant.storage.getDomainByHost(host))?.tenantId).toBe(stays.id);
+    }, timeout);
+
+    it('ensureTenant() is safe under concurrency: every call returns the same, ready tenant', async () => {
+      const strategy = adapter.capabilities.schema ? 'schema' : 'database';
+      // two setups = two servers starting at the same time
+      const other = createTenant({ strategy: 'tenantId', resolver: 'header', adapter });
+      const all = await Promise.all(
+        Array.from({ length: 8 }, (_, i) => (i % 2 ? tenant : other).ensureTenant({ name: 'ens', slug: slug('ens'), strategy })),
+      );
+      created.push(all[0]!.id);
+      expect(new Set(all.map((x) => x.id)).size).toBe(1);
+      const n = await tenant.runAsTenant(all[0]!.id, async () => {
+        await tenant.db('ens_notes').insert({ ok: true });
+        return tenant.db('ens_notes').count();
+      });
+      expect(n).toBe(1);
     }, timeout);
   });
 }

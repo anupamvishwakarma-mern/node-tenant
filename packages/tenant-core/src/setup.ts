@@ -8,6 +8,7 @@ import type {
   TenantStrategy,
 } from './types.js';
 import { TenantManager, type DeleteTenantOptions, type DeleteTenantResult } from './manager.js';
+import { assertNotBeingDeleted } from './deleting.js';
 import { TenantContextManager } from './context.js';
 import {
   domainResolver,
@@ -248,7 +249,7 @@ export function createTenant<TRequest = HttpLikeRequest>(
     return orgAccess;
   };
 
-  const addTenant = async (input: AddTenantInput): Promise<Tenant> => {
+  const addTenant = async (input: AddTenantInput, internal?: Parameters<TenantManager['createTenant']>[1]): Promise<Tenant> => {
     if (adapter && input.strategy) assertAdapterSupports(adapter, input.strategy);
     return manager.createTenant({
       name: input.name,
@@ -258,7 +259,34 @@ export function createTenant<TRequest = HttpLikeRequest>(
       config: input.config ?? {},
       organizationId: input.organizationId,
       metadata: input.metadata,
-    });
+    }, internal);
+  };
+
+  const ensuring = new Map<string, Promise<Tenant>>();
+  const provisioned = new Set<string>(); // tenant ids checked by this process
+  const ensureTenant = async (input: AddTenantInput): Promise<Tenant> => {
+    let tenant = await manager.getTenantBySlug(input.slug);
+    if (!tenant) {
+      try {
+        return await addTenant(input, {
+          keepRecordOnFailure: !!adapter && !options.database, // the next call creates what is missing (below)
+          onReady: (t) => provisioned.add(t.id),
+        });
+      } catch (err) {
+        // Another server created it at the same moment: use that one. Any other error is a real one.
+        if (!/slug .*already exists/i.test((err as Error | null)?.message ?? '')) throw err;
+        tenant = await manager.getTenantBySlug(input.slug);
+        if (!tenant) throw err;
+      }
+    }
+    assertNotBeingDeleted(tenant);
+    // The record can exist before its schema / database does (another server is still creating it, or the
+    // process stopped in between). provision() creates only what is missing. Once per process.
+    if (adapter && !options.database && tenant.strategy !== 'tenantId' && !provisioned.has(tenant.id)) {
+      await adapter.provision(tenant);
+      provisioned.add(tenant.id);
+    }
+    return tenant;
   };
 
   const getTenant = async (idOrSlug: string): Promise<Tenant | null> =>
@@ -269,10 +297,21 @@ export function createTenant<TRequest = HttpLikeRequest>(
     storage,
     strategy,
     resolver,
-    addTenant,
+    addTenant: (input) => addTenant(input),
     async ensureTenant(input) {
-      const existing = await manager.getTenantBySlug(input.slug);
-      return existing ?? addTenant(input);
+      // Calls in this process share one attempt.
+      let running = ensuring.get(input.slug);
+      if (running) {
+        // Called from a plugin's onTenantCreate, waiting for that attempt would wait forever. It is ready already.
+        const t = await manager.getTenantBySlug(input.slug);
+        if (t && provisioned.has(t.id)) return t;
+        running = ensuring.get(input.slug);
+      }
+      if (!running) {
+        running = ensureTenant(input).finally(() => ensuring.delete(input.slug));
+        ensuring.set(input.slug, running);
+      }
+      return running;
     },
     current: () => TenantContextManager.current(),
     currentOrThrow: () => TenantContextManager.currentOrThrow(),

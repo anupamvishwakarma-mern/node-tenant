@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import mysql from 'mysql2/promise';
 import type { Pool, PoolOptions, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { TenantAdapterOptions, TenantDBAdapter } from '@node-tenant/tenant-core';
@@ -124,7 +125,10 @@ export function createMysqlDialect(connection: string): SqlDialect<Pool> {
     createSchema: noSchemas,
     dropSchema: noSchemas,
     async createDatabase(name) {
-      await main.query(`CREATE DATABASE IF NOT EXISTS ${qi(assertSafeSqlName(name))}`);
+      assertSafeSqlName(name);
+      // Look first: CREATE DATABASE IF NOT EXISTS needs the CREATE right even when the database exists.
+      const [rows] = await main.query('SELECT 1 FROM information_schema.schemata WHERE SCHEMA_NAME = ?', [name]);
+      if (!(rows as RowDataPacket[]).length) await main.query(`CREATE DATABASE IF NOT EXISTS ${qi(name)}`);
     },
     async dropDatabase(name) {
       assertSafeSqlName(name);
@@ -158,6 +162,28 @@ export function createMysqlDialect(connection: string): SqlDialect<Pool> {
 
     connection: async (target) => poolFor(target),
     isUniqueViolation: (err) => (err as { code?: string })?.code === 'ER_DUP_ENTRY',
+    isMissingTable: (err) => (err as { code?: string } | null)?.code === 'ER_NO_SUCH_TABLE',
+    async mainNames() {
+      const [rows] = await main.query('SELECT DATABASE() AS db');
+      return { database: (rows as RowDataPacket[])[0]?.['db'] ?? undefined };
+    },
+    async migrationLock(key, fn) {
+      const conn = await main.getConnection();
+      const name = `node_tenant_${createHash('sha1').update(key).digest('hex')}`; // at most 64 characters
+      let unlocked = false;
+      try {
+        const [rows] = await conn.query('SELECT GET_LOCK(?, 3600) AS ok', [name]);
+        if ((rows as RowDataPacket[])[0]?.['ok'] !== 1) throw new Error('[tenant-mysql] Another server is still running migrations.');
+        try {
+          return await fn();
+        } finally {
+          unlocked = await conn.query('SELECT RELEASE_LOCK(?)', [name]).then(() => true, () => false);
+        }
+      } finally {
+        if (unlocked) conn.release();
+        else conn.destroy(); // closing the connection also frees the lock
+      }
+    },
     async close() {
       for (const p of tenantPools.values()) await p.end();
       tenantPools.clear();

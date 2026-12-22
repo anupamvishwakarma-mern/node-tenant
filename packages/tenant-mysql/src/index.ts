@@ -1,4 +1,4 @@
-import type { Pool } from 'mysql2/promise';
+import type { Pool, PoolConnection } from 'mysql2/promise';
 import { assertValidTenantSlug, type DatabaseAdapter, type Tenant } from '@node-tenant/tenant-core';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -20,6 +20,23 @@ export interface MySQLDatabaseAdapterOptions {
 export function createMySQLDatabaseAdapter(options: MySQLDatabaseAdapterOptions): DatabaseAdapter {
   const { adminPool, getTenantPool } = options;
 
+  /** One connection on the tenant's database. The slug must be validated first. */
+  async function tenantConnection(slug: string): Promise<PoolConnection> {
+    const tenantPool = getTenantPool?.(slug);
+    const conn = await (tenantPool ?? adminPool).getConnection();
+    try {
+      // query(), not execute(): MySQL does not support USE in prepared statements.
+      await conn.query(`USE \`tenant_${slug}\``);
+    } catch (err) {
+      conn.release(); // USE failed, so the connection still points at its original database
+      throw err;
+    }
+    // A released connection stays on the tenant's database. In the shared admin pool, the next user
+    // would then read this tenant's data, so close it there instead of reusing it.
+    if (!tenantPool) conn.release = () => conn.destroy();
+    return conn;
+  }
+
   return {
     async createTenantDatabase(tenant: Tenant): Promise<void> {
       assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
@@ -33,24 +50,19 @@ export function createMySQLDatabaseAdapter(options: MySQLDatabaseAdapterOptions)
 
     async switchTenant(tenant: Tenant) {
       assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
-      const pool = getTenantPool?.(tenant.slug) ?? adminPool;
-      const conn = await pool.getConnection();
-      await conn.execute(`USE \`tenant_${tenant.slug}\``);
-      return conn;
+      return tenantConnection(tenant.slug);
     },
 
     async migrateTenant(tenant: Tenant, migrationPath?: string): Promise<void> {
       assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
       if (!migrationPath) throw new Error('migrationPath required');
-      const pool = getTenantPool?.(tenant.slug) ?? adminPool;
-      const conn = await pool.getConnection();
+      const conn = await tenantConnection(tenant.slug);
       try {
-        await conn.execute(`USE \`tenant_${tenant.slug}\``);
         const files = (await readdir(migrationPath)).filter((f) => f.endsWith('.sql')).sort();
         for (const file of files) {
           const sql = await readFile(join(migrationPath, file), 'utf-8');
           for (const stmt of sql.split(';').filter((s) => s.trim())) {
-            await conn.execute(stmt);
+            await conn.query(stmt);
           }
         }
       } finally {
@@ -65,10 +77,8 @@ export function createMySQLDatabaseAdapter(options: MySQLDatabaseAdapterOptions)
     async seedTenant(tenant: Tenant, seedFn?: (conn: unknown) => Promise<void>): Promise<void> {
       assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
       if (!seedFn) throw new Error('seedFn required');
-      const pool = getTenantPool?.(tenant.slug) ?? adminPool;
-      const conn = await pool.getConnection();
+      const conn = await tenantConnection(tenant.slug);
       try {
-        await conn.execute(`USE \`tenant_${tenant.slug}\``);
         await seedFn(conn);
       } finally {
         conn.release();

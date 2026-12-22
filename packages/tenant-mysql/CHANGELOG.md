@@ -1,5 +1,16 @@
 # @node-tenant/tenant-mysql
 
+## 0.2.2
+
+### Patch Changes
+
+- `switchTenant()`, `migrateTenant()` and `seedTenant()` of `createMySQLDatabaseAdapter()` now work on MySQL. Before, they failed with "This command is not supported in the prepared statement protocol yet". Without `getTenantPool`, a released tenant connection is closed, so the admin pool never hands out a connection that still points at a tenant.
+
+  Each migration file runs once when several servers migrate together. A tenant can never use the main database. A database that exists needs no `CREATE` right.
+
+- Updated dependencies
+  - @node-tenant/tenant-core@0.3.1
+
 ## 0.2.1
 
 ### Patch Changes

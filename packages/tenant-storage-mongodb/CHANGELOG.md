@@ -1,5 +1,13 @@
 # @node-tenant/tenant-storage-mongodb
 
+## 0.2.2
+
+### Patch Changes
+
+- Domains are saved and found in lower case. Deleting a tenant removes its domains, shares and relationships.
+- Updated dependencies
+  - @node-tenant/tenant-core@0.3.1
+
 ## 0.2.1
 
 ### Patch Changes

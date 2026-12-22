@@ -1,5 +1,13 @@
 # @node-tenant/tenant-postgres
 
+## 0.2.2
+
+### Patch Changes
+
+- A connection closed by the server (restart, failover) no longer stops the Node.js process. In the old `createPostgresDatabaseAdapter()` (security): `switchTenant()`, `migrateTenant()` and `seedTenant()` no longer leave the shared pool on the tenant's schema, and a `database` tenant without `getTenantPool` throws instead of using the main database. Each migration file runs once when several servers migrate together. A tenant can never use the main database or schema. A schema or database that exists needs no `CREATE` right.
+- Updated dependencies
+  - @node-tenant/tenant-core@0.3.1
+
 ## 0.2.1
 
 ### Patch Changes

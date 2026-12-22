@@ -19,16 +19,30 @@ export function assertFieldName(name: string): string {
   if (name === 'tenantId') {
     throw new Error('[tenant] "tenantId" is reserved — the adapter sets it for you.');
   }
-  if (!FIELD.test(name)) {
+  if (!FIELD.test(name) || name === '__proto__') {
     throw new Error(`[tenant] Invalid field name ${JSON.stringify(name)} (letters, digits, _).`);
   }
   return name;
 }
 
-/** Does `doc` match an equality filter? Type-strict; `null` matches missing or null. */
+/**
+ * Add the tenant to a native filter: the `scope()` of an adapter.
+ * Throws when the filter already asks for another tenant. Replacing that value would run the query,
+ * for example a delete, on the current tenant's rows.
+ */
+export function scopeFilter<Q extends object>(query: Q, field: string, tenantId: string): Q {
+  const given = (query as Record<string, unknown>)[field];
+  if (given !== undefined && (given === null || String(given) !== tenantId)) {
+    throw new Error(`[tenant] scope(): the filter has another ${field} than "${tenantId}". Remove ${field} from the filter.`);
+  }
+  return { ...query, [field]: tenantId };
+}
+
+/** Does `doc` match an equality filter? Type-strict; `null` matches missing or null, `undefined` matches nothing. */
 export function matchesFilter(doc: Record<string, unknown>, filter: TenantDataFilter = {}): boolean {
   return Object.entries(filter).every(([k, v]) => {
     assertFieldName(k);
+    if (v === undefined) return false; // a missing variable must not select rows
     const actual = doc[k];
     if (v === null) return actual === null || actual === undefined;
     return actual === v;

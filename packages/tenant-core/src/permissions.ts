@@ -58,6 +58,9 @@ export const PermissionEngine = {
   ): Promise<boolean> {
     const { tenantId, resourceType, resourceId, required } = opts;
 
+    // MySQL and SQL Server compare text without case and accents by default. Ids must match exactly.
+    const isSame = (s: ResourceShare) => s.resourceType === resourceType && s.resourceId === resourceId;
+
     const shares = await storage.getResourceShares({
       resourceType,
       resourceId,
@@ -66,6 +69,7 @@ export const PermissionEngine = {
 
     const now = new Date();
     for (const share of shares) {
+      if (!isSame(share)) continue;
       if (isShareExpired(share, now)) continue;
       if (PermissionEngine.satisfies(share.permission, required)) return true;
     }
@@ -76,6 +80,6 @@ export const PermissionEngine = {
       ownerTenantId: tenantId,
     });
 
-    return owned.length > 0;
+    return owned.some(isSame);
   },
 };

@@ -18,6 +18,7 @@ import { TenantEventEmitter } from './events.js';
 import { TenantContextManager } from './context.js';
 import { PermissionEngine } from './permissions.js';
 import { assertValidTenantSlug } from './slug.js';
+import { DELETING, assertNotBeingDeleted } from './deleting.js';
 import { getTenantDataCleaners, type TenantDataCleaner } from './cleanup.js';
 import {
   OrganizationNotEmptyError,
@@ -89,7 +90,11 @@ export class TenantManager implements TenantManagerInterface {
 
   // ─── Tenant CRUD ────────────────────────────────────────────────────────────
 
-  async createTenant(data: Omit<Tenant, 'id' | 'createdAt' | 'updatedAt'>): Promise<Tenant> {
+  async createTenant(
+    data: Omit<Tenant, 'id' | 'createdAt' | 'updatedAt'>,
+    /** For ensureTenant(), which repairs a tenant without a database on the next call. */
+    internal: { keepRecordOnFailure?: boolean; onReady?: (tenant: Tenant) => void } = {},
+  ): Promise<Tenant> {
     // Validate BEFORE the slug touches storage or any database/SQL name.
     assertValidTenantSlug(data.slug);
 
@@ -102,8 +107,20 @@ export class TenantManager implements TenantManagerInterface {
     const tenant = await this.storage.createTenant(data);
 
     if (this.database && (tenant.strategy === 'database' || tenant.strategy === 'schema')) {
-      await this.database.createTenantDatabase(tenant);
+      try {
+        await this.database.createTenantDatabase(tenant);
+      } catch (err) {
+        // addTenant(): a tenant without its database must not stay in the list. ensureTenant() keeps it, because
+        // another server may already use this record and have created the database.
+        // The database itself is not dropped: it may have existed before.
+        const keep = internal.keepRecordOnFailure && (err as { code?: string } | null)?.code !== 'TENANT_NAME_RESERVED';
+        if (!keep) await this.storage.deleteTenant(tenant.id).catch((cleanupErr: unknown) => {
+          console.error(`[tenant-core] Could not remove tenant "${tenant.slug}" after its database failed:`, cleanupErr);
+        });
+        throw err;
+      }
     }
+    internal.onReady?.(tenant);
 
     for (const plugin of this.plugins) {
       await plugin.onTenantCreate?.(tenant);
@@ -147,6 +164,18 @@ export class TenantManager implements TenantManagerInterface {
     const tenant = await this.storage.getTenant(id);
     if (!tenant) throw new Error(`Tenant ${id} not found`);
 
+    const ownDatabase = this.database && (tenant.strategy === 'database' || tenant.strategy === 'schema');
+    if (ownDatabase) {
+      // Stop the tenant first: a request that still writes would create its database again (MongoDB).
+      // If a later step fails, the tenant stays stopped, and deleteTenant() can be called again.
+      try {
+        await this.storage.updateTenant(id, { status: 'inactive', metadata: { ...tenant.metadata, [DELETING]: true } });
+      } catch (err) {
+        if (await this.storage.getTenant(id)) throw err;
+        return { tenantId: id, deletedDocuments: 0 }; // another server deleted it at the same moment
+      }
+    }
+
     let deletedDocuments = 0;
     if (options.deleteData) {
       const ctx = {
@@ -162,11 +191,13 @@ export class TenantManager implements TenantManagerInterface {
       }
     }
 
-    await this.storage.deleteTenant(id);
-
-    if (this.database && (tenant.strategy === 'database' || tenant.strategy === 'schema')) {
+    // The database first, the record last. If the drop fails, the record stays and you can try again.
+    // The other way round, a new tenant with the same slug would get the old tenant's database.
+    if (this.database && ownDatabase) {
       await this.database.deleteTenantDatabase(tenant);
     }
+
+    await this.storage.deleteTenant(id);
 
     for (const plugin of this.plugins) {
       await plugin.onTenantDelete?.(id);
@@ -204,6 +235,7 @@ export class TenantManager implements TenantManagerInterface {
       (await this.storage.getTenantBySlug(tenantIdOrSlug));
 
     if (!tenant) throw new Error(`Tenant "${tenantIdOrSlug}" not found`);
+    assertNotBeingDeleted(tenant);
 
     const prevCtx = TenantContextManager.current() ?? null;
     const ctx = {
