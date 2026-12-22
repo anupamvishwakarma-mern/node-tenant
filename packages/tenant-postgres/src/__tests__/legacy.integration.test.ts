@@ -28,6 +28,8 @@ describe.skipIf(!URL_ENV)('PostgreSQL: names, rights and the older adapter', () 
     await admin.connect();
     await admin.query(`CREATE DATABASE ${name}`);
     pool = new pg.Pool({ connectionString: url(), max: 1 });
+    // pool.end() does not wait until the server closed the connection, so DROP … WITH (FORCE) can still hit it.
+    pool.on('error', () => undefined);
     await pool.query(`CREATE TABLE users (n text); INSERT INTO users VALUES ('app-row')`);
   }, 30_000);
   afterAll(async () => {
