@@ -18,7 +18,7 @@
 | `Refusing to sort ... by ...` | The order of a shared table would depend on every tenant's rows | Sort by a column of the table itself. |
 | `another tenant's row already uses it` | A one-to-one link to a shared row is taken | Choose another row. |
 | `Refusing to connect` in `$transaction([...])` | The row is created in the same array, so the check cannot see it | Use `$transaction(async (tx) => …)`, or write the id as a column. |
-| A required relation is `null` | Old data points to another tenant's row | [Find and repair the rows](production.md#advanced-notes). |
+| A required relation is `null` | Old data points to another tenant's row | [Find and repair the rows](production.md#advanced-notes-2). |
 | `P2003` in `deleteTenant()` | A global table points to the tenant's rows | Delete those rows first. |
 | `P2025` in `update` or `delete` | The row does not exist **for this tenant** | Check the tenant. Return 404. |
 | npm `ERESOLVE` with `@prisma/client` | Prisma 8 | Install `@prisma/client@6 prisma@6`. |
@@ -84,7 +84,7 @@ npm ls @node-tenant/tenant-core
 
 | Version | What changed |
 |---|---|
-| 0.3.0 | **Security update** for 0.2.1 and older. Relations stay inside one tenant, also with plain ids such as `authorId`: see [Relations](concepts.md#relations-between-tables), and [check your existing links once](production.md#advanced-notes). `updateManyAndReturn` is filtered. `connect` works for rows created in the same transaction. `findRaw`, `aggregateRaw`, and sorting a shared table by tenant rows are refused. A filter with another `tenantId` throws. Older versions ran it for the current tenant, so remove `tenantId` from your filters. |
+| 0.3.0 | **Security update** for 0.2.1 and older. Relations stay inside one tenant, also with plain ids such as `authorId`: see [Relations](concepts.md#relations-between-tables), and [check your existing links once](production.md#advanced-notes-2). `updateManyAndReturn` is filtered. `connect` works for rows created in the same transaction. `findRaw`, `aggregateRaw`, and sorting a shared table by tenant rows are refused. A filter with another `tenantId` throws. Older versions ran it for the current tenant, so remove `tenantId` from your filters. |
 | 0.2.0 | First full release. `deleteTenant(..., { deleteData: true })` works on Prisma 7. |
 
 **To get 0.3.0**, run `npm install @node-tenant/tenant-prisma@latest`. `npm update` does not install it, because `^0.2.1` does not accept `0.3.0`. Run your tests after the update: filters on another tenant, and links to its rows, throw.

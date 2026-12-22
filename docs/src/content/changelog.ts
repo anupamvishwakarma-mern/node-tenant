@@ -18,6 +18,39 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    id: "2026-12-22",
+    date: "22 December 2026",
+    title: "Stronger tenant isolation",
+    versions: [
+      ["tenant-core", "0.3.1"],
+      ["tenant-prisma", "0.3.0"],
+      ["tenant-mongoose", "0.3.0"],
+      ["tenant-mongodb", "0.2.2"],
+      ["tenant-postgres", "0.2.2"],
+      ["tenant-mysql", "0.2.2"],
+      ["tenant-sqlserver", "0.2.2"],
+      ["tenant-storage-mongodb", "0.2.2"],
+      ["tenant-storage-prisma", "0.2.2"],
+    ],
+    added: [
+      "Several servers can start and migrate together. Each migration file runs once.",
+      "Deleting a tenant also removes its domains, shares and relationships.",
+      "Upload middleware such as `multer` works after `tenant.middleware()`.",
+      "Your app keeps running when PostgreSQL restarts, and connects by itself when MongoDB starts late.",
+    ],
+    fixed: [
+      "**Security update, tenant-prisma 0.2.1 and older:** relations now stay inside one tenant.",
+      "**Security update, tenant-mongoose 0.2.1 and older:** a document now always stays in its tenant when you save or update it.",
+      "**Security update, tenant-postgres and tenant-sqlserver 0.2.1 and older:** the older `createPostgresDatabaseAdapter()` and `createSQLServerDatabaseAdapter()` now keep tenant work out of the main database.",
+    ],
+    update: [
+      "A filter that names another tenant now throws. Remove `tenantId` from your filters: the current tenant is added for you.",
+      "tenant-prisma: [check your existing links once](/docs/tenant-prisma/production#advanced-notes-2).",
+      "Do you use one of the two older functions with `database` tenants, without `getTenantPool`? Look for tenant tables in your main database. See the notes for [PostgreSQL](/docs/tenant-postgres/troubleshooting#upgrading) and [SQL Server](/docs/tenant-sqlserver/troubleshooting#upgrading).",
+      "tenant-mongodb: an `undefined` filter value now matches nothing. Use `null` to find documents without a field.",
+    ],
+  },
+  {
     id: "2026-12-21",
     date: "21 December 2026",
     title: "Organizations",
@@ -39,7 +72,7 @@ export const releases: Release[] = [
       "`tenantCacheKey()` puts the tenant into your cache keys, so cached data never mixes.",
     ],
     fixed: [
-      "tenant-postgres: deleting a tenant with its own database could crash the app. It now waits until all connections are closed.",
+      "tenant-postgres: deleting a tenant with its own database now waits until all connections are closed.",
       "tenant-storage-mongodb: `updateTenant()` with `null` now removes the field.",
     ],
     update: [
@@ -107,7 +140,7 @@ export const releases: Release[] = [
     fixed: [
       "**Security:** a share that has expired no longer gives access. Update if you share data between tenants.",
       "tenant-storage-mongodb: two requests at the same time could create the same slug twice. A unique index now stops this.",
-      "tenant-mongoose: `createConnectionPool` crashed in projects that use `import`.",
+      "tenant-mongoose: `createConnectionPool` now works in projects that use `import`.",
     ],
     update: [
       "Tenant slugs are now checked. Only `a-z`, `0-9` and `_` are allowed, up to 50 characters. Slugs with dashes or capital letters are refused on create and update.",
