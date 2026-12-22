@@ -1,5 +1,6 @@
 /** Needs TENANT_TEST_PG_URL. The older createPostgresDatabaseAdapter(): a tenant must not leak into the shared pool. */
 import { describe, it, expect, afterAll, beforeAll } from 'vitest';
+import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { createTenant, type Tenant } from '@node-tenant/tenant-core';
 import { createPostgresAdapter, createPostgresDatabaseAdapter } from '../index.js';
@@ -9,10 +10,14 @@ const URL_ENV = process.env['TENANT_TEST_PG_URL'];
 describe.skipIf(!URL_ENV)('PostgreSQL: names, rights and the older adapter', () => {
   const name = `legacy_${Date.now().toString(36)}`;
   const role = `${name}_app`;
+  const password = randomUUID(); // servers such as the one in CI refuse a login without a password
   const url = (user?: string) => {
     const u = new URL(URL_ENV!);
     u.pathname = `/${name}`;
-    if (user) u.username = user;
+    if (user) {
+      u.username = user;
+      u.password = password;
+    }
     return u.toString();
   };
   const t = (slug: string, strategy: Tenant['strategy']) => ({ id: slug, slug, name: slug, strategy, status: 'active', config: {} }) as Tenant;
@@ -69,7 +74,7 @@ describe.skipIf(!URL_ENV)('PostgreSQL: names, rights and the older adapter', () 
     const owner = createTenant({ strategy: 'schema', adapter: createPostgresAdapter({ connection: url() }) });
     const one = await owner.ensureTenant({ name: 'x', slug: 'rights' });
     await owner.close();
-    await admin.query(`CREATE ROLE ${role} LOGIN`);
+    await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}'`);
     await pool.query(`GRANT SELECT ON ALL TABLES IN SCHEMA public TO ${role}; GRANT CREATE ON SCHEMA public TO ${role}`);
     const adapter = createPostgresAdapter({ connection: url(role) });
     await adapter.provision(one);
