@@ -21,9 +21,25 @@ export function AiNotice() {
       @node-tenant/ai is a <strong>beta</strong>: install it with <code>npm install @node-tenant/ai@beta</code>. The API can
       still change before 1.0, so pin the exact version in production. The code on this page runs in our test suite on a
       real MongoDB.
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-semibold">
+        {betaLinks.map((l) => (
+          <a key={l.href} href={l.href} className="text-amber-900 underline hover:text-amber-700">
+            {l.label}
+          </a>
+        ))}
+      </div>
     </div>
   );
 }
+
+const repo = "https://github.com/anupamvishwakarma-mern/node-tenant";
+
+/** Where beta users send feedback. Also linked from packages/tenant-ai/README.md and .github/ISSUE_TEMPLATE/config.yml. */
+export const betaLinks = [
+  { label: "💬 Tried it? Share feedback (3 min)", href: `${repo}/discussions/new?category=beta-feedback` },
+  { label: "🐞 Report a bug", href: `${repo}/issues/new?template=ai-beta-bug.yml` },
+  { label: "🔒 Security problem? Report privately", href: `${repo}/security/advisories/new` },
+];
 
 /** "Next page" link at the bottom of a @node-tenant/ai page. */
 export function AiNext({ current }: { current: string }) {

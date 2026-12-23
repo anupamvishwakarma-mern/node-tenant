@@ -1,0 +1,76 @@
+name: "🐞 @node-tenant/ai beta: bug"
+description: Something in @node-tenant/ai does not work as the docs say.
+title: "[ai-beta] "
+labels: ["bug", "ai-beta"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying the beta! 🙏
+        **Security problems go to a private report, not here:** if one tenant can see or change another tenant's data, or a check can be bypassed, use **Report a vulnerability** on the Security tab (see SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: "@node-tenant/ai version"
+      description: "Run: npm ls @node-tenant/ai @node-tenant/tenant-core"
+      placeholder: "@node-tenant/ai 0.1.0-beta.0, @node-tenant/tenant-core 0.3.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: orm
+    attributes:
+      label: Database and ORM
+      options:
+        - Mongoose + MongoDB
+        - Prisma + PostgreSQL
+        - Prisma + MySQL
+        - Prisma + SQL Server
+        - Prisma + SQLite
+        - Other (write it below)
+    validations:
+      required: true
+  - type: dropdown
+    id: provider
+    attributes:
+      label: AI provider
+      options:
+        - OpenAI (@node-tenant/ai/openai)
+        - Anthropic (@node-tenant/ai/anthropic)
+        - Gemini (@node-tenant/ai/gemini)
+        - Local model (Ollama, vLLM, LM Studio)
+        - MCP client (@node-tenant/ai/mcp)
+        - My own llm function
+        - Not relevant
+    validations:
+      required: true
+  - type: input
+    id: node
+    attributes:
+      label: Node.js version
+      placeholder: "22.12.0"
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include the error code (INVALID_PLAN, NO_TENANT, ...) and the message.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Smallest code that shows it
+      description: Your createTenantAI() call and the question or plan. Remove API keys, connection strings and real customer data.
+      render: js
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send
+      options:
+        - label: I removed API keys, passwords, connection strings and real customer data.
+          required: true

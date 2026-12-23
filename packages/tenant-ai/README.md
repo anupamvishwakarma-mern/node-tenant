@@ -195,6 +195,14 @@ export const ai = createTenantAI({
 });
 ```
 
+## Beta feedback
+
+Tried it? It helps a lot, even if it did not work for you:
+
+- 💬 **Feedback (3 minutes):** https://github.com/anupamvishwakarma-mern/node-tenant/discussions/new?category=beta-feedback
+- 🐞 **Bug:** https://github.com/anupamvishwakarma-mern/node-tenant/issues/new?template=ai-beta-bug.yml
+- 🔒 **Security problem** (one tenant sees another tenant's data, a check can be bypassed): report it privately, never in a public issue: https://github.com/anupamvishwakarma-mern/node-tenant/security/advisories/new
+
 ## More
 
 - Docs: https://node-tenant-docs.vercel.app/docs/tenant-ai (security model, redaction, business definitions, knowledge base, write approvals, MCP)

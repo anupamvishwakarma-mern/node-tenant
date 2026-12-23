@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "🔒 Security problem (one tenant can see another tenant's data, a check can be bypassed)"
+    url: https://github.com/anupamvishwakarma-mern/node-tenant/security/advisories/new
+    about: Report it privately, never in a public issue. See SECURITY.md.
+  - name: "💬 @node-tenant/ai beta: questions and feedback"
+    url: https://github.com/anupamvishwakarma-mern/node-tenant/discussions/categories/beta-feedback
+    about: Tried the beta? Tell us how it went. Questions are welcome too.
+  - name: "📚 Docs"
+    url: https://node-tenant-docs.vercel.app/docs
+    about: Guides and API for every package.

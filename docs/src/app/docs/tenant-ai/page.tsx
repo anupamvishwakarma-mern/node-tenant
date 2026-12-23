@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { ArrowDown } from "lucide-react";
 import { BetaBadge } from "@/components/ComingSoon";
 import { tenantAi } from "@/content/tenant-ai";
-import { aiPages } from "@/components/AiDocs";
+import { aiPages, betaLinks } from "@/components/AiDocs";
 
 export const metadata: Metadata = {
   title: "@node-tenant/ai (beta) — node-tenant",
@@ -73,6 +73,15 @@ export default function TenantAiPage() {
         {aiPages.slice(1).map((p) => (
           <li key={p.href}>
             <Link href={p.href}>{p.label}</Link>
+          </li>
+        ))}
+      </ul>
+      <h2 id="feedback">Beta feedback</h2>
+      <p>Tried it? Your feedback shapes 1.0, even if it did not work for you:</p>
+      <ul>
+        {betaLinks.map((l) => (
+          <li key={l.href}>
+            <a href={l.href}>{l.label}</a>
           </li>
         ))}
       </ul>

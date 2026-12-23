@@ -1,0 +1,94 @@
+title: "[Feedback] "
+labels: ["ai-beta"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying the **@node-tenant/ai** beta! 🙏 This takes about 3 minutes. Short answers are fine.
+        Found a security problem? Please report it privately (Security tab → Report a vulnerability), not here.
+  - type: textarea
+    id: use-case
+    attributes:
+      label: 1. What did you try @node-tenant/ai for?
+      placeholder: "e.g. a support chat that answers questions about a customer's own orders"
+    validations:
+      required: true
+  - type: dropdown
+    id: orm
+    attributes:
+      label: 2. Database and ORM
+      multiple: true
+      options:
+        - Mongoose + MongoDB
+        - Prisma + PostgreSQL
+        - Prisma + MySQL
+        - Prisma + SQL Server
+        - Prisma + SQLite
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: provider
+    attributes:
+      label: 3. AI provider
+      multiple: true
+      options:
+        - OpenAI
+        - Anthropic
+        - Gemini
+        - Local model (Ollama, vLLM, LM Studio)
+        - MCP client
+        - Only the pretend AI from the Quick Start
+    validations:
+      required: true
+  - type: dropdown
+    id: setup-time
+    attributes:
+      label: 4. How long did the AI Quick Start take?
+      options:
+        - Under 5 minutes
+        - 5 to 15 minutes
+        - 15 to 60 minutes
+        - More than an hour
+        - I did not finish it
+    validations:
+      required: true
+  - type: textarea
+    id: stuck
+    attributes:
+      label: 5. Where did you get stuck, or what in the docs was unclear?
+  - type: textarea
+    id: answers
+    attributes:
+      label: 6. Were the AI's answers right? Any wrong or strange answer?
+      description: The question, what you got, and what you expected. No real customer data, please.
+  - type: dropdown
+    id: production
+    attributes:
+      label: 7. Would you use it in production?
+      options:
+        - Yes, as it is
+        - Yes, after a stable (non-beta) release
+        - Not yet (please say why below)
+        - No
+    validations:
+      required: true
+  - type: textarea
+    id: blocker
+    attributes:
+      label: 8. What stops you from using it in production today?
+  - type: textarea
+    id: wish
+    attributes:
+      label: 9. Which feature do you need most?
+  - type: dropdown
+    id: recommend
+    attributes:
+      label: 10. How likely are you to recommend it to another developer? (0 = not at all, 10 = very likely)
+      options: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+    validations:
+      required: true
+  - type: textarea
+    id: other
+    attributes:
+      label: Anything else?
