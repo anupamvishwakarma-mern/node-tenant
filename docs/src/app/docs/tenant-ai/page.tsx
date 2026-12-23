@@ -1,30 +1,31 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowDown } from "lucide-react";
-import { ComingSoonBadge } from "@/components/ComingSoon";
+import { BetaBadge } from "@/components/ComingSoon";
 import { tenantAi } from "@/content/tenant-ai";
+import { aiPages, betaLinks } from "@/components/AiDocs";
 
 export const metadata: Metadata = {
-  title: "tenant-ai (coming soon) — node-tenant",
-  description: "A tenant-aware AI chat layer: every AI tool call and retrieval is automatically isolated per tenant.",
+  title: "@node-tenant/ai (beta) — node-tenant",
+  description: "A secure data gateway: your own AI answers questions about one tenant's data, without database access.",
 };
 
 const flow = [
-  { title: "User asks", detail: "\"How many open orders do we have?\" (x-tenant-id: acme)" },
-  { title: "tenant.middleware()", detail: "Finds the tenant → acme" },
-  { title: "tenant-ai", detail: "Chat runs inside acme's tenant context" },
-  { title: "Tools + search", detail: "Every query is filtered to acme, e.g. by tenantIdPlugin" },
-  { title: "Answer", detail: "Built only from acme's data" },
+  { title: "User asks", detail: "\"How many open orders do we have?\" (tenant acme, found by tenant.middleware())" },
+  { title: "Your AI", detail: "Sends a structured question. It has no database access." },
+  { title: "@node-tenant/ai gateway", detail: "Checks fields, limits and permissions. Adds tenant acme from the request." },
+  { title: "Your database", detail: "Runs a read-only query for acme only" },
+  { title: "Answer", detail: "Built only from acme's allowed fields" },
 ];
 
 export default function TenantAiPage() {
   return (
     <>
       <div className="mb-2 flex flex-wrap gap-2">
-        <ComingSoonBadge />
+        <BetaBadge />
         <span className="rounded-full bg-[#087ea4] px-2.5 py-0.5 text-xs font-semibold text-white">Flagship</span>
       </div>
-      <h1>@node-tenant/tenant-ai</h1>
+      <h1>@node-tenant/ai</h1>
       <p>
         <strong>{tenantAi.tagline}</strong> {tenantAi.pitch}
       </p>
@@ -36,7 +37,8 @@ export default function TenantAiPage() {
       <p>
         Soon almost every SaaS will want an AI chatbot on its customers&apos; data. Calling an AI model is the small
         part. The hard part: Company A&apos;s chatbot must <strong>never</strong>{" "}see Company B&apos;s data. One
-        mistake is a data leak. tenant-ai uses the same tenant isolation that already protects your API.
+        mistake is a data leak. With @node-tenant/ai, the AI never gets your database. Plain code checks every request, so
+        isolation never depends on what the AI says.
       </p>
 
       <h2 id="how">How it will work</h2>
@@ -52,7 +54,7 @@ export default function TenantAiPage() {
         ))}
       </div>
 
-      <h2 id="features">Planned features</h2>
+      <h2 id="features">What it does</h2>
       <ul>
         {tenantAi.points.map((p) => (
           <li key={p.title}>
@@ -63,9 +65,29 @@ export default function TenantAiPage() {
 
       <h2 id="status">Status</h2>
       <p>
-        tenant-ai is <strong>not released</strong>. Its API is not final, so there is no code to copy yet. It will build
-        on the stable packages. Start with the <Link href="/docs/quick-start">5-Minute Quick Start</Link>{" "}
-        today. Your app will be ready for tenant-ai when it arrives.
+        @node-tenant/ai is a <strong>beta</strong> on npm: <code>npm install @node-tenant/ai@beta</code>. All parts are
+        built and tested on MongoDB, SQLite, PostgreSQL, MySQL and SQL Server. The API can still change before 1.0, so
+        pin the exact version in production. Read on:
+      </p>
+      <ul>
+        {aiPages.slice(1).map((p) => (
+          <li key={p.href}>
+            <Link href={p.href}>{p.label}</Link>
+          </li>
+        ))}
+      </ul>
+      <h2 id="feedback">Beta feedback</h2>
+      <p>Tried it? Your feedback shapes 1.0, even if it did not work for you:</p>
+      <ul>
+        {betaLinks.map((l) => (
+          <li key={l.href}>
+            <a href={l.href}>{l.label}</a>
+          </li>
+        ))}
+      </ul>
+      <p>
+        New to node-tenant? Start with the <Link href="/docs/quick-start">5-Minute Quick Start</Link>. The AI Quick Start
+        builds on it.
       </p>
     </>
   );

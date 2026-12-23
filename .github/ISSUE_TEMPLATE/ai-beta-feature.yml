@@ -1,0 +1,33 @@
+name: "✨ @node-tenant/ai beta: feature request"
+description: Something you need before you can use @node-tenant/ai in your app.
+title: "[ai-beta] "
+labels: ["enhancement", "ai-beta"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: The question your users want to ask, or the job you want the AI to do.
+    validations:
+      required: true
+  - type: textarea
+    id: blocker
+    attributes:
+      label: What stops you today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How do you imagine it? (optional)
+      render: js
+  - type: dropdown
+    id: importance
+    attributes:
+      label: How important is it for you?
+      options:
+        - Nice to have
+        - I need it to use @node-tenant/ai in production
+        - I need it to try @node-tenant/ai at all
+    validations:
+      required: true

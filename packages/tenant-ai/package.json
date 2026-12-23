@@ -1,41 +1,116 @@
 {
-  "name": "@node-tenant/tenant-ai",
-  "version": "0.1.1",
-  "description": "AI plugin for @node-tenant/tenant â€” tenant-aware LLM tools",
+  "name": "@node-tenant/ai",
+  "version": "0.1.0-beta.0",
+  "description": "Secure, bring-your-own-AI data gateway for @node-tenant: lets any LLM answer questions about the current tenant's data without database access",
   "license": "MIT",
+  "homepage": "https://node-tenant-docs.vercel.app/docs/tenant-ai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anupamvishwakarma-mern/node-tenant.git",
+    "directory": "packages/tenant-ai"
+  },
+  "bugs": {
+    "url": "https://github.com/anupamvishwakarma-mern/node-tenant/issues/new?template=ai-beta-bug.yml"
+  },
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
-    }
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./openai": {
+      "import": {
+        "types": "./dist/openai.d.ts",
+        "default": "./dist/openai.js"
+      },
+      "require": {
+        "types": "./dist/openai.d.cts",
+        "default": "./dist/openai.cjs"
+      }
+    },
+    "./anthropic": {
+      "import": {
+        "types": "./dist/anthropic.d.ts",
+        "default": "./dist/anthropic.js"
+      },
+      "require": {
+        "types": "./dist/anthropic.d.cts",
+        "default": "./dist/anthropic.cjs"
+      }
+    },
+    "./gemini": {
+      "import": {
+        "types": "./dist/gemini.d.ts",
+        "default": "./dist/gemini.js"
+      },
+      "require": {
+        "types": "./dist/gemini.d.cts",
+        "default": "./dist/gemini.cjs"
+      }
+    },
+    "./mcp": {
+      "import": {
+        "types": "./dist/mcp.d.ts",
+        "default": "./dist/mcp.js"
+      },
+      "require": {
+        "types": "./dist/mcp.d.cts",
+        "default": "./dist/mcp.cjs"
+      }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist"
   ],
   "scripts": {
     "build": "tsup",
+    "prepublishOnly": "pnpm run build",
     "dev": "tsup --watch",
+    "pretest": "node test/prepare-db.mjs",
     "test": "vitest run",
-    "clean": "rimraf dist"
+    "typecheck": "tsc --noEmit",
+    "clean": "rimraf dist",
+    "check:imports": "node ../../scripts/check-ai-imports.mjs"
   },
   "dependencies": {
     "@node-tenant/tenant-core": "workspace:^"
   },
   "peerDependencies": {
-    "@anthropic-ai/sdk": ">=0.20.0"
+    "@modelcontextprotocol/sdk": ">=1.12.0",
+    "@prisma/client": ">=5.0.0 <8",
+    "mongoose": ">=7.0.0"
   },
   "peerDependenciesMeta": {
-    "@anthropic-ai/sdk": {
+    "@modelcontextprotocol/sdk": {
+      "optional": true
+    },
+    "@prisma/client": {
+      "optional": true
+    },
+    "mongoose": {
       "optional": true
     }
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "^0.24.0",
+    "@anthropic-ai/sdk": "^1.18.0",
+    "@google/genai": "^3.8.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@node-tenant/tenant-mongoose": "workspace:^",
+    "@node-tenant/tenant-storage-mongodb": "workspace:^",
+    "@prisma/client": "^5.22.0",
+    "mongoose": "^8.2.0",
+    "openai": "^7.71.0",
+    "prisma": "^5.22.0",
     "rimraf": "^5.0.5",
     "tsup": "^8.0.0",
     "typescript": "^5.4.0",
@@ -46,16 +121,33 @@
     "tenant-ai",
     "ai",
     "llm",
-    "openai",
-    "tenant-management",
+    "ai-gateway",
+    "tool-calling",
+    "tenant-isolation",
     "saas",
-    "ai-integration",
     "nodejs",
     "typescript",
-    "tenant-isolation",
-    "prompt-engineering",
-    "ai-agent",
-    "multi-tenancy"
+    "multi-tenancy",
+    "openai",
+    "anthropic",
+    "gemini",
+    "mcp"
   ],
-  "author": "Anupam Vishwakarma"
+  "author": "Anupam Vishwakarma",
+  "typesVersions": {
+    "*": {
+      "openai": [
+        "./dist/openai.d.ts"
+      ],
+      "anthropic": [
+        "./dist/anthropic.d.ts"
+      ],
+      "gemini": [
+        "./dist/gemini.d.ts"
+      ],
+      "mcp": [
+        "./dist/mcp.d.ts"
+      ]
+    }
+  }
 }

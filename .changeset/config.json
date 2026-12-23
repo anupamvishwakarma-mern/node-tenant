@@ -8,7 +8,7 @@
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
   "ignore": [
-    "@node-tenant/tenant-ai",
+    "@node-tenant/ai",
     "@node-tenant/tenant-cli",
     "@node-tenant/tenant-fastify",
     "@node-tenant/tenant-nestjs",

@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowRight } from "lucide-react";
 
-const steps = [
+const defaultSteps = [
   { title: "Request", detail: "acme.myapp.com/users" },
   { title: "Find tenant", detail: "slug \"acme\" → Acme" },
   { title: "Filter data", detail: "User.find() + { tenantId }" },
@@ -8,7 +8,7 @@ const steps = [
 ];
 
 /** request → find tenant → filter data → response */
-export function FlowDiagram() {
+export function FlowDiagram({ steps = defaultSteps }: { steps?: Array<{ title: string; detail: string }> }) {
   return (
     <div className="my-6 flex flex-col items-stretch gap-2 md:flex-row md:items-center">
       {steps.map((s, i) => (

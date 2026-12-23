@@ -1,0 +1,80 @@
+// Test-only schema for tenant-ai (SQLite, no server needed). Generated client: test/generated (git-ignored).
+generator client {
+  provider = "prisma-client-js"
+  output   = "./generated"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./test.db"
+}
+
+model User {
+  id           String   @id @default(uuid())
+  tenantId     String
+  name         String
+  email        String?
+  age          Int
+  phone        String?
+  passwordHash String?
+  apiKey       String?
+  createdAt    DateTime @default(now())
+  orders       Order[]
+
+  @@index([tenantId])
+}
+
+model Order {
+  id        String      @id @default(uuid())
+  tenantId  String
+  amount    Float
+  status    String
+  createdAt DateTime    @default(now())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id])
+  items     OrderItem[]
+
+  @@index([tenantId])
+}
+
+model Product {
+  id       String      @id @default(uuid())
+  tenantId String
+  name     String
+  price    Float
+  notes    String?
+  items    OrderItem[]
+
+  @@index([tenantId])
+}
+
+model OrderItem {
+  id        String  @id @default(uuid())
+  tenantId  String
+  qty       Int
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id])
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  @@index([tenantId])
+}
+
+// Global table without tenantId: createTenantAI must refuse it.
+model Country {
+  id   Int    @id @default(autoincrement())
+  name String
+}
+
+// Phase 5: knowledge chunks (createPrismaKnowledgeStore). Long text columns get a
+// provider-specific type in the other schemas (MySQL @db.Text, SQL Server @db.NVarChar(Max)).
+model KnowledgeChunk {
+  id         String   @id @default(uuid())
+  tenantId   String
+  source     String
+  permission String
+  tags       String
+  text       String // long text
+  vector     String // long text
+  createdAt  DateTime @default(now())
+}
