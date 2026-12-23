@@ -2,12 +2,21 @@
 # publish-all.ps1
 # Run from the project root: .\publish-all.ps1
 # Before: npm login, then `pnpm changeset version`, `pnpm install`, `pnpm build`
-# With 2FA on npm, the script asks for a fresh authenticator code before each package.
+# 2FA on npm:
+#   - Security key / passkey: press Enter at the code prompt. npm prints
+#     "Authenticate your account at: https://www.npmjs.com/auth/cli/..." —
+#     open it (or press ENTER when npm asks), approve with your security key,
+#     and the publish continues.
+#   - Authenticator app: type the 6-digit code.
 
 $ErrorActionPreference = "Continue"
 $Root = $PSScriptRoot
 
-# Only the REQUIRED packages (5) and the PRISMA packages (2) are published (see process.md §2).
+# Only packages that are already on npm are published: the REQUIRED packages (5),
+# the PRISMA packages (2) and the SQL adapters (3) (see process.md §2).
+# Keep this list, the root "release" script and the "ignore" list in
+# .changeset/config.json in step: a package that depends on tenant-core must be
+# republished whenever tenant-core gets a new minor version (0.x caret ranges).
 # OPTIONAL / DELAYED packages are scaffolds — do NOT add them here until they
 # have tests + verified docs. Order matters: tenant-core first.
 # Uses `pnpm publish`, which rewrites "workspace:^" dependencies to real versions.
@@ -17,6 +26,9 @@ $packages = @(
     "tenant-express",
     "tenant-mongoose",
     "tenant-mongodb",
+    "tenant-postgres",
+    "tenant-mysql",
+    "tenant-sqlserver",
     "tenant-storage-mongodb",
     "tenant-storage-prisma",
     "tenant-prisma"
@@ -52,14 +64,19 @@ foreach ($pkg in $packages) {
 
     Write-Host "Publishing $name@$version ..." -ForegroundColor Cyan
 
-    # npm accounts with 2FA need a fresh one-time password (6 digits, ~30 s) for EACH publish.
-    $otp = Read-Host "   Enter the 6-digit code from your authenticator app (Enter = no 2FA)"
+    # Each publish needs a fresh 2FA approval.
+    $otp = Read-Host "   Authenticator app: type the 6-digit code. Security key: press Enter"
+    if (-not $otp) {
+        Write-Host "   npm will print a link. Open it and approve with your security key." -ForegroundColor Cyan
+    }
 
     Push-Location $pkgPath
+    # Output is NOT captured: npm must be able to show the security-key link and
+    # read ENTER from this terminal. Capturing it hid the link and failed with EOTP.
     if ($otp) {
-        $result = pnpm publish --access public --no-git-checks --otp $otp 2>&1
+        pnpm publish --access public --no-git-checks --otp $otp
     } else {
-        $result = pnpm publish --access public --no-git-checks 2>&1
+        pnpm publish --access public --no-git-checks
     }
     $exitCode = $LASTEXITCODE
     Pop-Location
@@ -68,7 +85,7 @@ foreach ($pkg in $packages) {
         Write-Host "   OK: $pkg published successfully`n" -ForegroundColor Green
         $success += $pkg
     } else {
-        Write-Host "   FAILED: $pkg`n$result`n" -ForegroundColor Red
+        Write-Host "   FAILED: $pkg (see the npm output above)`n" -ForegroundColor Red
         $failed += $pkg
     }
 }

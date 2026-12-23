@@ -106,6 +106,16 @@ app.get('/whoami', (req, res) => {
 
 **What happened here?** The middleware stored the tenant for this request. You read it without passing it around.
 
+## Organizations
+
+An **organization** groups the tenants of one company. Example: Acme Group runs Acme India and Acme USA.
+
+1. Create one: `tenant.manager.createOrganization({ name: 'Acme Group', slug: 'acme_group' })`.
+2. Put tenants in it: `organizationId` in `addTenant()`, or `tenant.manager.attachTenant(tenantId, orgId)`.
+3. List them: `tenant.manager.getTenantsForOrg(orgId)`.
+
+Optional: let a company admin switch between its websites with `createTenant({ orgAccess })`. See the main README section "Organizations: one company, many websites" and the docs page **Organizations**.
+
 ## Advanced: `TenantManager`
 
 `createTenant()` builds a `TenantManager` for you. You can also use it directly.

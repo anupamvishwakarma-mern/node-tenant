@@ -1,7 +1,10 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { About, Theory } from "@/components/About";
+import { PackagePages } from "@/components/PackagePages";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Explain } from "@/components/Explain";
+import { VideoWalkthrough } from "@/components/VideoWalkthrough";
 import { SqlAdapterReference } from "@/components/SqlAdapterReference";
 import { anyMigration, capsPostgres, dataApi, installPostgres, migrateSchema, rawPostgres, setupPostgres } from "@/content/snippets";
 
@@ -20,6 +23,19 @@ export default function Page() {
       </p>
       <CodeBlock title="terminal" code={installPostgres} />
       <Explain>Install the core, this adapter and the <code>pg</code> driver.</Explain>
+
+      <About page="tenant-postgres" />
+
+      <h2 id="video">Video walkthrough</h2>
+      <p>
+        Watch a full tenant-postgres setup in VS Code, step by step. Available in English and Hindi.
+      </p>
+      <VideoWalkthrough
+        videos={[
+          { label: "English", id: "T5Pnk-FGFEc", title: "tenant-postgres setup (English)", lang: "en" },
+          { label: "हिंदी (Hindi)", id: "_ggQPFpq79c", title: "tenant-postgres setup (Hindi)", lang: "hi" },
+        ]}
+      />
 
       <h2 id="setup">Setup</h2>
       <CodeBlock title="tenant.js" code={setupPostgres} />
@@ -83,6 +99,10 @@ export default function Page() {
         <code>createTenant(&#123; storage, database &#125;)</code>. Most apps should use{" "}
         <code>createPostgresAdapter</code> instead.
       </p>
+
+      <Theory page="tenant-postgres" />
+
+      <PackagePages pkg="tenant-postgres" />
     </>
   );
 }

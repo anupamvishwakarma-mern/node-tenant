@@ -146,6 +146,52 @@ Use `tenant.db('users')` for your data, and the rest of your app stays the same.
 
 ---
 
+## MongoDB: which package?
+
+There are two MongoDB packages. **tenant-mongoose** is for Mongoose models. **tenant-mongodb** is the database adapter. Many apps use both.
+
+| Your situation | Use |
+|---|---|
+| You already use Mongoose models (schemas, validation, populate). | **tenant-mongoose** — `tenantIdPlugin` on each schema |
+| You don't use Mongoose, or you might move to PostgreSQL / MySQL / SQL Server later. | **tenant-mongodb** — `createMongoAdapter()` + `tenant.db()` |
+| You want one database per tenant, created and dropped for you. | **tenant-mongodb** — `createMongoAdapter()` with strategy `'database'` |
+| One database per tenant **and** Mongoose models. | **both** — `createMongoAdapter()` + `useTenantModel()`, with the same `dbPrefix` |
+| You only need the list of tenants (no adapter). | **tenant-storage-mongodb** — `mongooseStorage()` (already inside `createMongoAdapter()`) |
+
+**Not sure? Starting a new app with Mongoose? Use tenant-mongoose**, like the quick start. Add tenant-mongodb when you need one database per tenant.
+
+The docs page "MongoDB: which package?" has tested examples that use both packages together.
+
+---
+
+## Organizations: one company, many websites
+
+Some customers run more than one website. Example: Acme Group runs Acme India and Acme USA. An **organization** groups those tenants under one company.
+
+**Do you need it?** Yes, if one customer has many websites, shops or branches, or one person should manage all of them. If every customer has one website, skip this section.
+
+**How to add it, in 3 steps:**
+
+1. Create the organization: `tenant.manager.createOrganization({ name, slug })`.
+2. Put tenants in it: `organizationId` in `addTenant()`, or `tenant.manager.attachTenant()` later.
+3. Optional: let a company admin switch between its websites. Add `orgAccess` to `createTenant()`. Your app tells the library who is an admin of which company.
+
+```js
+{{snippet:orgCreate}}```
+
+**What happened here?** We created Acme Group and put two websites in it. `getTenantsForOrg()` lists them, and `getOrganizationBySlug()` finds the organization again.
+
+**Rules to remember:**
+
+- An organization slug follows the tenant slug rules (`acme_group`). Each slug can be used once.
+- You can't delete an organization that still has tenants. Pass `{ detachTenants: true }` to take them out first. The tenants and their data stay.
+- A tenant belongs to one organization at most. To move it, detach it first.
+- Users and logins stay in your app. The library never stores them.
+
+The docs page **Organizations** shows admin switching step by step, with an Express example.
+
+---
+
 ## Common tasks
 
 The docs site has a "Common Tasks" page. It covers create, list and delete tenants, running code as a tenant, and permissions.
@@ -176,9 +222,9 @@ These packages are on npm:
 
 These packages are being built. They are **not ready yet**. Please don't use them in production.
 
-### ✨ Flagship: `@node-tenant/ai` — coming soon
+### ✨ Flagship: `@node-tenant/ai` — beta
 
-> **tenant-ai — A secure data gateway for your own AI.** Bring your own AI. tenant-ai lets it answer questions about one tenant's data. The AI never gets your database. It can only ask the gateway, and the gateway checks every request. Coming soon.
+> **@node-tenant/ai — A secure data gateway for your own AI.** Bring your own AI. @node-tenant/ai lets it answer questions about one tenant's data. The AI never gets your database. It can only ask the gateway, and the gateway checks every request. **Beta:** `npm install @node-tenant/ai@beta` (the API can still change before 1.0).
 >
 > **The vision:** Your AI sends a small, structured question to the gateway. The gateway checks it and runs it, read-only, for the current tenant only. The tenant comes from the request, never from the AI. You list your models once. You write no query code.
 
@@ -189,6 +235,7 @@ These packages are being built. They are **not ready yet**. Please don't use the
 | `@node-tenant/tenant-nestjs` | Adds tenants to NestJS apps with a module and a decorator. |
 | `@node-tenant/tenant-next` | Finds the tenant in Next.js middleware and pages. |
 | `@node-tenant/tenant-cli` | Creates, lists and deletes tenants from your terminal. |
+| `@node-tenant/tenant-organizations` | Members, invites, billing and SSO for organizations. On hold: organizations and organization admins already work in `tenant-core`. Revisited only if billing, invites or SSO become needed. |
 
 ---
 

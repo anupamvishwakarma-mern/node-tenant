@@ -68,7 +68,7 @@ describe.skipIf(!URI)('createMongoStorage — real MongoDB', () => {
       const storage = createMongoStorage(db);
       expect(await storage.listTenants()).toHaveLength(2);
       await new Promise((r) => setTimeout(r, 0));
-      expect(warnings.map((w) => w.message).join()).toMatch(/Duplicate tenant slugs are NOT prevented/);
+      expect(warnings.map((w) => w.message).join()).toMatch(/Duplicate tenant and organization slugs are NOT prevented/);
       await expect(storage.ensureIndexes()).rejects.toThrow(/E11000|duplicate/i);
     } finally {
       process.off('warning', onWarning);

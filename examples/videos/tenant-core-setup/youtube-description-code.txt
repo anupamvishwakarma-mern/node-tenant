@@ -1,0 +1,18 @@
+💻 CODE FROM THIS VIDEO
+
+📦 Install:
+npm install express @node-tenant/tenant-core
+
+tenant.js (your whole multi-tenant setup):
+
+import { createTenant } from '@node-tenant/tenant-core';
+import { createMemoryAdapter } from '@node-tenant/tenant-core/testing';
+
+// Demo: everything in memory. Your app: createMongoAdapter(), createPostgresAdapter(), ...
+export const tenant = createTenant({
+  adapter: createMemoryAdapter(),
+  strategy: 'tenantId',   // 'tenantId' | 'schema' | 'database'
+  resolver: 'subdomain',  // 'subdomain' | 'domain' | 'path' | 'header'
+});
+
+👉 All 14 files, with the steps: https://github.com/anupamvishwakarma-mern/node-tenant/tree/main/examples/videos/tenant-core-setup

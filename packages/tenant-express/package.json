@@ -1,6 +1,6 @@
 {
   "name": "@node-tenant/tenant-express",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Express.js middleware for @node-tenant/tenant",
   "license": "MIT",
   "type": "module",

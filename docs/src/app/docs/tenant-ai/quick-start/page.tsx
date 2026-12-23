@@ -16,7 +16,7 @@ import {
   aiTree,
 } from "@/content/snippets";
 
-export const metadata: Metadata = { title: "AI Quick Start — tenant-ai — node-tenant" };
+export const metadata: Metadata = { title: "AI Quick Start — @node-tenant/ai — node-tenant" };
 
 export default function AiQuickStartPage() {
   return (
@@ -35,12 +35,12 @@ export default function AiQuickStartPage() {
 
       <h2 id="install">1. Install</h2>
       <CodeBlock code={aiInstall} />
-      <Explain>tenant-ai has no AI library inside. You pick your own AI later.</Explain>
+      <Explain>@node-tenant/ai has no AI library inside. You pick your own AI later.</Explain>
 
       <h2 id="gateway">2. Create the gateway</h2>
       <CodeBlock title="ai.js" code={aiJs} />
       <Explain>
-        The AI may read the <code>User</code> model, and nothing else. tenant-ai reads its fields from your Mongoose
+        The AI may read the <code>User</code> model, and nothing else. @node-tenant/ai reads its fields from your Mongoose
         schema.
       </Explain>
 
@@ -77,7 +77,7 @@ export default function AiQuickStartPage() {
       </Explain>
 
       <h2 id="real-ai">6. Use a real AI in your Express app</h2>
-      <p>Install the OpenAI library. The OpenAI connector is already inside tenant-ai:</p>
+      <p>Install the OpenAI library. The OpenAI connector is already inside @node-tenant/ai:</p>
       <CodeBlock code={aiInstallOpenai} />
       <CodeBlock title="server.js (add this)" code={aiServerRoute} />
       <Explain>
@@ -90,7 +90,7 @@ export default function AiQuickStartPage() {
       </p>
       <p>
         <code>req.user</code>{" "}comes from your login code (for example Passport or a session). Store each user&apos;s
-        tenant id on the user. tenant-ai never takes the user from the question. Try it:
+        tenant id on the user. @node-tenant/ai never takes the user from the question. Try it:
       </p>
       <CodeBlock code={aiCurl} />
       <p>
@@ -100,7 +100,7 @@ export default function AiQuickStartPage() {
 
       <h2 id="what-happened">What happened?</h2>
       <ul>
-        <li>You listed one model. tenant-ai built a safe tool for the AI from it.</li>
+        <li>You listed one model. @node-tenant/ai built a safe tool for the AI from it.</li>
         <li>The AI sent a query plan. The gateway checked it and ran it for Acme only.</li>
         <li>The tenant came from the request, never from the AI. Every query went to your audit log.</li>
       </ul>

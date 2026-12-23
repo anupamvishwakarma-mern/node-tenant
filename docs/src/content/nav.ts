@@ -11,6 +11,7 @@ export const docsNav: NavGroup[] = [
       { href: "/docs/quick-start", label: "2. 5-Minute Quick Start" },
       { href: "/docs/strategy", label: "3. Which strategy?" },
       { href: "/docs/common-tasks", label: "4. Common Tasks" },
+      { href: "/docs/organizations", label: "Organizations" },
     ],
   },
   {
@@ -18,6 +19,7 @@ export const docsNav: NavGroup[] = [
     items: [
       { href: "/docs/database-support", label: "Database Support" },
       { href: "/docs/switching-databases", label: "Switching Databases" },
+      { href: "/docs/mongodb-packages", label: "MongoDB: which package?" },
     ],
   },
   {
@@ -36,10 +38,11 @@ export const docsNav: NavGroup[] = [
     ],
   },
   {
-    title: "Roadmap",
+    title: "Releases and roadmap",
     items: [
+      { href: "/docs/changelog", label: "Changelog" },
       { href: "/docs/roadmap", label: "Coming soon" },
-      { href: "/docs/tenant-ai", label: "tenant-ai ✨", badge: "soon" },
+      { href: "/docs/tenant-ai", label: "@node-tenant/ai ✨", badge: "beta" },
       { href: "/docs/tenant-ai/quick-start", label: "↳ AI Quick Start" },
       { href: "/docs/tenant-ai/security", label: "↳ AI Security Model" },
       { href: "/docs/tenant-ai/features", label: "↳ Redact, definitions, …" },

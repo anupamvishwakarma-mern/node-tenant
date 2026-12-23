@@ -1,6 +1,10 @@
+import Link from "next/link";
 import type { Metadata } from "next";
+import { About, Theory } from "@/components/About";
+import { PackagePages } from "@/components/PackagePages";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Explain } from "@/components/Explain";
+import { VideoWalkthrough } from "@/components/VideoWalkthrough";
 import {
   modelsJs,
   mongooseBulkWrite,
@@ -28,6 +32,12 @@ export default function Page() {
     <>
       <h1>@node-tenant/tenant-mongoose</h1>
       <p>Mongoose support. It filters your Mongoose queries by tenant. Tested with Mongoose 8 and 9.</p>
+      <div className="not-prose my-4 rounded-lg border border-[#087ea4]/40 bg-[#e6f6fc] p-4 text-sm text-gray-800">
+        <strong>tenant-mongoose or tenant-mongodb?</strong> Use this package when your app uses Mongoose models. Use tenant-mongodb for the adapter (tenant list, tenant.db(), one database per tenant). Many apps use both. See{" "}
+        <Link href="/docs/mongodb-packages" className="font-semibold text-[#087ea4] hover:underline">
+          MongoDB: which package?
+        </Link>
+      </div>
       <CodeBlock title="terminal" code="npm install @node-tenant/tenant-core @node-tenant/tenant-mongoose mongoose" />
       <ul>
         <li>
@@ -42,6 +52,19 @@ export default function Page() {
         There is <strong>no</strong> <code>tenantMongoosePlugin</code> export. Old docs showed it by mistake. Use{" "}
         <code>tenantIdPlugin</code> on each schema.
       </p>
+
+      <About page="tenant-mongoose" />
+
+      <h2 id="video">Video walkthrough</h2>
+      <p>
+        Watch a full tenant-mongoose setup in VS Code, step by step. Available in English and Hindi.
+      </p>
+      <VideoWalkthrough
+        videos={[
+          { label: "English", id: "8L-Eb7Fx_2E", title: "tenant-mongoose setup (English)", lang: "en" },
+          { label: "हिंदी (Hindi)", id: "JYpsH5uDlxs", title: "tenant-mongoose setup (Hindi)", lang: "hi" },
+        ]}
+      />
 
       <h2 id="tenant-id-plugin">tenantIdPlugin — one shared database</h2>
       <CodeBlock title="models.js" code={modelsJs} />
@@ -98,6 +121,10 @@ export default function Page() {
       <Explain>
         Each request used its own tenant&apos;s database. The slug is checked before it becomes a database name.
       </Explain>
+
+      <Theory page="tenant-mongoose" />
+
+      <PackagePages pkg="tenant-mongoose" />
     </>
   );
 }

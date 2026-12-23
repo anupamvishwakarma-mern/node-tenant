@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { About, Theory } from "@/components/About";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Explain } from "@/components/Explain";
 import {
@@ -44,6 +45,8 @@ export default function DatabaseSupportPage() {
         node-tenant works with 4 databases. Each database has an <strong>adapter</strong>. An adapter is one line that
         connects node-tenant to your database. Every adapter works the same way.
       </p>
+
+      <About page="database-support" />
 
       <h2 id="table">What each database supports</h2>
       <div className="table-wrap">
@@ -119,6 +122,8 @@ export default function DatabaseSupportPage() {
         <code>createMySQLDatabaseAdapter</code> and <code>createSQLServerDatabaseAdapter</code>. Pass them to{" "}
         <code>createTenant(&#123; storage, database &#125;)</code>. Most apps should use an adapter instead.
       </p>
+
+      <Theory page="database-support" />
     </>
   );
 }

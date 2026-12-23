@@ -23,7 +23,7 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@node-tenant/tenant-core": "^0.2.0"
+    "@node-tenant/tenant-core": "workspace:^"
   },
   "peerDependencies": {
     "sequelize": ">=6.0.0"

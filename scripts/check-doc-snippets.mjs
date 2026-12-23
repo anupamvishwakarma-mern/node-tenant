@@ -3,7 +3,7 @@
  * Type-checks every doc code sample against the REAL package exports.
  *
  * Sources:
- *   - ```js / ```ts blocks in README.md + the 5 required package READMEs
+ *   - ```js / ```ts blocks in README.md + the 5 required package READMEs + every .md file in docs/src/content/packages
  *   - `@snippet js|ts` strings in docs/src/content/snippets.ts
  *   - the README quick start must equal examples/express-mongodb-mongoose/index.js
  *
@@ -11,7 +11,7 @@
  * (exactly what a user gets from npm). See process.md → "Verify doc snippets".
  *
  * Usage: node scripts/check-doc-snippets.mjs <consumerAppDir>
- * A block starting with `// no-check` is skipped.
+ * A block starting with `// no-check` is skipped. So is a block after `<!-- run-only -->` (run by verify-package-docs.mjs).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,6 +32,10 @@ const MD_FILES = [
   'packages/tenant-mongoose/README.md',
   'packages/tenant-mongodb/README.md',
   'packages/tenant-storage-mongodb/README.md',
+  // The package pages of the docs site.
+  ...fs.readdirSync(path.join(root, 'docs/src/content/packages')).flatMap((name) =>
+    fs.readdirSync(path.join(root, 'docs/src/content/packages', name)).map((f) => `docs/src/content/packages/${name}/${f}`),
+  ),
 ];
 const SNIPPETS_TS = 'docs/src/content/snippets.ts';
 const EXAMPLE_DIR = 'examples/express-mongodb-mongoose';
@@ -55,7 +59,12 @@ for (const f of MD_FILES) {
   const re = /```(js|ts|javascript|typescript)\n([\s\S]*?)```/g;
   let m;
   while ((m = re.exec(md))) {
-    blocks.push({ src: `${f}:${md.slice(0, m.index).split('\n').length}`, lang: m[1], code: m[2] });
+    // Valid JavaScript that TypeScript reads too strictly. verify-package-docs.mjs RUNS these blocks.
+    if (md.slice(0, m.index).endsWith('<!-- run-only -->\n')) continue;
+    // Prisma's types always ask for tenantId in create(). These blocks are RUN by verify-package-docs.mjs instead.
+    const prisma = /packages\/tenant-(storage-)?prisma\//.test(f);
+    if (prisma && (m[2].includes('// Output:') || md.slice(0, m.index).endsWith('<!-- serve -->\n'))) continue;
+    blocks.push({ src: `${f}:${md.slice(0, m.index).split('\n').length}`, lang: m[1], code: m[2], prisma });
   }
 }
 
@@ -85,8 +94,9 @@ for (const file of EXAMPLE_FILES) {
 }
 
 const out = path.join(appDir, 'snippets');
+const PRISMA_EXAMPLE = 'examples/express-prisma-postgres';
 fs.rmSync(out, { recursive: true, force: true });
-fs.mkdirSync(out, { recursive: true });
+fs.mkdirSync(path.join(out, 'prisma'), { recursive: true });
 const index = [];
 blocks.forEach((b, i) => {
   if (/^\s*\/\/ no-check/.test(b.code)) return;
@@ -94,18 +104,26 @@ blocks.forEach((b, i) => {
     .filter(
       ([name]) =>
         new RegExp('\\b' + name + '\\b').test(b.code) &&
-        !new RegExp('(const|let|var|function|class)\\s+' + name + '\\b').test(b.code) &&
+        !new RegExp('(const|let|var|function|class)\\s+(\\{[^}]*\\b)?' + name + '\\b').test(b.code) &&
         !new RegExp('^import[^\\n]*\\b' + name + '\\b', 'm').test(b.code),
     )
     .map(([, p]) => p);
-  const name = `s${String(i + 1).padStart(2, '0')}.${/ts/.test(b.lang) ? 'ts' : 'mts'}`;
+  const name = `${b.prisma ? 'prisma/' : ''}s${String(i + 1).padStart(2, '0')}.${/ts/.test(b.lang) ? 'ts' : 'mts'}`;
   index.push(`${name}  ${b.src}`);
   fs.writeFileSync(path.join(out, name), pre.join('\n') + '\nexport {};\n' + b.code);
 });
+// Docs use req.user / req.tenant, which the reader's own middleware sets.
+fs.writeFileSync(
+  path.join(out, 'express-request.ts'),
+  'export {};\ndeclare global { namespace Express { interface Request { user?: any; tenant?: any } } }\n',
+);
 fs.writeFileSync(path.join(out, 'INDEX.txt'), index.join('\n'));
 // The real quick start files sit next to the snippets (and are type-checked themselves),
 // so `import { tenant } from './tenant.js'` inside a snippet is fully typed.
 for (const file of EXAMPLE_FILES) fs.copyFileSync(path.join(root, EXAMPLE_DIR, file), path.join(out, file));
+// The Prisma docs use the db.js / tenant.js of the Prisma example, and a client generated from its schema.
+for (const file of ['db.js', 'tenant.js', 'prisma/schema.prisma']) fs.copyFileSync(path.join(root, PRISMA_EXAMPLE, file), path.join(out, 'prisma', path.basename(file)));
+execSync('npx prisma generate --schema snippets/prisma/schema.prisma', { cwd: appDir, stdio: 'pipe' });
 fs.writeFileSync(
   path.join(appDir, 'tsconfig.snippets.json'),
   JSON.stringify(
@@ -115,7 +133,7 @@ fs.writeFileSync(
         strict: false, skipLibCheck: true, noEmit: true, types: ['node'],
         allowJs: true, checkJs: true,
       },
-      include: ['snippets/*.ts', 'snippets/*.mts', 'snippets/*.js'],
+      include: ['snippets/**/*.ts', 'snippets/**/*.mts', 'snippets/**/*.js'],
     },
     null,
     2,

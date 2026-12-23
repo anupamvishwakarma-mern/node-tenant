@@ -5,7 +5,7 @@ import { Explain } from "@/components/Explain";
 import { AiNotice } from "@/components/AiDocs";
 import { aiProduction } from "@/content/snippets";
 
-export const metadata: Metadata = { title: "Production checklist — tenant-ai — node-tenant" };
+export const metadata: Metadata = { title: "Production checklist — @node-tenant/ai — node-tenant" };
 
 const checklist: Array<[string, string]> = [
   ["User belongs to the tenant", "After login, check req.user belongs to tenant.current(). Else 403. A subdomain or header is not a login."],

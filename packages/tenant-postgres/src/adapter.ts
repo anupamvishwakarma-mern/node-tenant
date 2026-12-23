@@ -15,7 +15,12 @@ function newPool(config: pg.PoolConfig): Pool {
   const pool = new pg.Pool(config);
   const clients = new Set<PoolClient>();
   liveClients.set(pool, clients);
+  // The server may close a connection at any time (restart, failover, idle timeout). pg reports that as
+  // an 'error' event, and Node stops the process when nobody listens. The pool replaces the connection by
+  // itself, and a query that was running still rejects, so there is nothing else to do here.
+  pool.on('error', () => undefined);
   pool.on('connect', (c) => {
+    c.on('error', () => undefined); // the same, while the connection is in use (e.g. inside a transaction)
     clients.add(c);
     c.once('end', () => clients.delete(c));
   });
@@ -26,13 +31,10 @@ function newPool(config: pg.PoolConfig): Pool {
  * End a pool and wait until every one of its connections has closed.
  *
  * pg-pool's own `end()` resolves as soon as idle clients leave its list, before their sockets close,
- * and keeps its idle `error` listener on them. A `DROP DATABASE … WITH (FORCE)` issued right after
- * would terminate those still-open backends (FATAL 57P01), and the pool would re-emit that as an
- * `error` event nobody handles — crashing the process. So: wait for every client's `end`, and
- * ignore errors from a pool that is shutting down (its clients are being discarded anyway).
+ * so a `DROP DATABASE … WITH (FORCE)` issued right after would terminate those still-open backends.
+ * So: wait for every client's `end`.
  */
 async function endPool(pool: Pool): Promise<void> {
-  pool.on('error', () => undefined);
   const closed = [...(liveClients.get(pool) ?? [])].map((c) => new Promise<void>((resolve) => c.once('end', () => resolve())));
   await pool.end();
   await Promise.all(closed);
@@ -165,7 +167,12 @@ export function createPostgresDialect(connection: string): SqlDialect<Pool> {
       return r.rows.map((row) => String(row.table_name));
     },
 
-    createSchema: (name) => ddl({ kind: 'main' }, [`CREATE SCHEMA IF NOT EXISTS ${qi(assertSafeSqlName(name))}`]),
+    async createSchema(name) {
+      assertSafeSqlName(name);
+      // Look first: CREATE SCHEMA IF NOT EXISTS needs the CREATE right even when the schema exists.
+      const exists = await main.query('SELECT 1 FROM pg_namespace WHERE nspname = $1', [name]);
+      if (!exists.rowCount) await ddl({ kind: 'main' }, [`CREATE SCHEMA IF NOT EXISTS ${qi(name)}`]);
+    },
     async dropSchema(name) {
       const p = schemaPools.get(name);
       if (p) {
@@ -181,7 +188,8 @@ export function createPostgresDialect(connection: string): SqlDialect<Pool> {
       try {
         await main.query(`CREATE DATABASE ${qi(name)} TEMPLATE template1`); // cannot run inside a transaction
       } catch (err) {
-        if ((err as { code?: string }).code !== '42P04') throw err; // duplicate_database: created concurrently
+        // created concurrently: duplicate_database, or the unique index of pg_database
+        if (!['42P04', '23505'].includes((err as { code?: string }).code ?? '')) throw err;
       }
     },
     async dropDatabase(name) {
@@ -207,6 +215,25 @@ export function createPostgresDialect(connection: string): SqlDialect<Pool> {
     connection: async (target) => (target.kind === 'schema' ? schemaPool(target.name) : poolFor(target)),
 
     isUniqueViolation: (err) => (err as { code?: string })?.code === '23505',
+    isMissingTable: (err) => (err as { code?: string } | null)?.code === '42P01',
+    async mainNames() {
+      const r = await main.query('SELECT current_database() AS database, current_schema() AS schema');
+      return r.rows[0];
+    },
+    async migrationLock(key, fn) {
+      const client = await main.connect();
+      let unlocked = false;
+      try {
+        await client.query('SELECT pg_advisory_lock(7261, hashtext($1))', [key]);
+        try {
+          return await fn();
+        } finally {
+          unlocked = await client.query('SELECT pg_advisory_unlock(7261, hashtext($1))', [key]).then(() => true, () => false);
+        }
+      } finally {
+        client.release(!unlocked); // closing the connection also frees the lock
+      }
+    },
     async close() {
       for (const p of [...tenantPools.values(), ...schemaPools.values()]) await endPool(p);
       tenantPools.clear();

@@ -1,5 +1,23 @@
 # @node-tenant/tenant-mongodb
 
+## 0.2.2
+
+### Patch Changes
+
+- The adapter connects again when MongoDB was down at startup. An `undefined` filter value in `tenant.db()` matches nothing, as in the SQL packages. Before, `delete({ email: undefined })` deleted every document of the tenant without an `email`. A deleted tenant's database does not come back when requests on the same server are still running. A tenant can never use the main database. An existing `tenantId` index with another name is accepted. `limit: 0` returns nothing. `adapter.scope()` throws when the filter has another tenant.
+- Updated dependencies
+- Updated dependencies
+  - @node-tenant/tenant-core@0.3.1
+  - @node-tenant/tenant-storage-mongodb@0.2.2
+
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [a772f0b]
+  - @node-tenant/tenant-core@0.3.0
+  - @node-tenant/tenant-storage-mongodb@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes

@@ -1,5 +1,35 @@
 # @node-tenant/tenant-core
 
+## 0.3.1
+
+### Patch Changes
+
+- Fixes for production.
+
+  `addTenant()` leaves no tenant behind when its schema or database cannot be created. `deleteTenant()` stops the tenant, drops its schema or database, then removes the record. It also removes domains, shares and relationships. `ensureTenant()` is safe under concurrency and creates a missing schema or database. The built-in resolvers accept a query string, capital letters and a port. The tenant stays known in the events of the request, so upload middleware such as multer works after `tenant.middleware()`. A tenant can never use the main database or schema. `migrate()` runs each file once when several servers start together. Share checks compare resource ids exactly. `tenant.db()` keeps working when another server deleted the tenant and created it again. The adapter contract suite has six new tests. `SqlDialect` has the new optional methods `isMissingTable`, `mainNames` and `migrationLock`.
+
+  `adapter.scope()` throws when the filter has another tenant. New export `scopeFilter()` does this for your own adapter. In the memory adapter, an `undefined` filter value matches nothing.
+
+## 0.3.0
+
+### Minor Changes
+
+- a772f0b: Organizations: one company, many tenants — and organization admins who switch between them safely.
+
+  **tenant-core**
+
+  - `deleteOrganization(id)` now refuses to delete an organization that still has tenants (`OrganizationNotEmptyError`). `deleteOrganization(id, { detachTenants: true })` clears `organizationId` on its tenants first (tenants and data stay). Unknown ids throw `OrganizationNotFoundError`.
+  - Organization slugs follow the tenant slug rules (`acme_group`; `InvalidOrganizationSlugError`) and must be unique (`OrganizationSlugTakenError`, also under concurrency). New `getOrganizationBySlug(slug)`.
+  - New `getOrganization(id)`, `getTenantsForOrg(orgId)`, `attachTenant(tenantId, orgId)` and `detachTenant(tenantId)` on `TenantManager`, with `organization.tenant.attached` / `organization.tenant.detached` events and audit logs. Both sides must exist; a tenant never moves to another organization silently (`TenantInOtherOrganizationError` — detach first). `createTenant` / `updateTenant` with an `organizationId` follow the same rules.
+  - New `createTenant({ orgAccess: { getRole(userId, organizationId), secret } })`: `listMyTenants()`, `switchTenant()` (signed HMAC switch token), `verifySwitch()` and `orgAdminMiddleware()`. Every request re-checks the user, the `orgAdmin` role, the tenant's organization, the organization and the tenant's status; any error or a slow callback denies. Forged tenant/organization headers are deleted on admin routes. Every switch and denied attempt is written to `audit_logs`.
+  - New `tenantCacheKey(...parts)` and `ctx.orgAdmin` on the tenant context.
+  - `@node-tenant/tenant-core/testing`: new `defineOrganizationContractTests()`; the adapter contract suite now includes the organization cases.
+
+  **tenant-storage-mongodb**
+
+  - `updateTenant()` with `null` / `undefined` now removes the field (`$unset`), so `detachTenant()` really clears `organizationId`.
+  - New unique index on `tenant_organizations.slug` (created automatically with the other indexes).
+
 ## 0.2.0
 
 ### Minor Changes

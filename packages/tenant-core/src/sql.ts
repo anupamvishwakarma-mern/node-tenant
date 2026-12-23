@@ -16,7 +16,7 @@ import type {
   AdapterCapabilities, TenantAdapterOptions, TenantCollection, TenantDataFilter, TenantDBAdapter, TenantDocument, TenantFindOptions,
 } from './adapter.js';
 // Runtime values through the package's own name (one copy of every class across entries).
-import { assertCollectionName, assertFieldName, assertValidTenantSlug } from '@node-tenant/tenant-core';
+import { assertCollectionName, scopeFilter, assertFieldName, assertValidTenantSlug } from '@node-tenant/tenant-core';
 
 export type SqlTarget = { kind: 'main' } | { kind: 'schema'; name: string } | { kind: 'database'; name: string };
 export type SqlRow = Record<string, unknown>;
@@ -75,6 +75,12 @@ export interface SqlDialect<TConnection = unknown> {
   /** A native connection for switchTo(). */
   connection(target: SqlTarget): Promise<TConnection>;
   isUniqueViolation(err: unknown): boolean;
+  /** The table is missing: another server deleted this tenant and created it again. */
+  isMissingTable?(err: unknown): boolean;
+  /** Names of the main database and schema. A tenant must never use (or drop) them. */
+  mainNames?(): Promise<{ database?: string; schema?: string }>;
+  /** Run `fn` while no other server runs migrations for the same key. */
+  migrationLock?<T>(key: string, fn: () => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
 
@@ -92,6 +98,9 @@ export function assertSafeSqlName(name: string): string {
   }
   return name;
 }
+
+/** Databases and schemas that belong to the server. */
+const SYSTEM_NAMES = new Set(['public', 'dbo', 'sys', 'guest', 'information_schema', 'performance_schema', 'mysql', 'master', 'model', 'msdb', 'tempdb', 'postgres', 'template0', 'template1']);
 
 // ─── storage (tenant list) ───────────────────────────────────────────────────
 
@@ -198,7 +207,16 @@ function sqlStorage(d: SqlDialect, ready: () => Promise<void>): StorageAdapter {
       if (!updated) throw new Error(`Tenant ${id} not found`);
       return updated;
     },
-    async deleteTenant(id) { await q(`DELETE FROM ${t('tenants')} WHERE ${d.qi('id')} = ${p(1)}`, [id]); },
+    async deleteTenant(id) {
+      await ready();
+      // Everything that points to the tenant goes with it, all or nothing. The audit log stays.
+      await d.transaction(main, async (exec) => {
+        await exec(`DELETE FROM ${t('tenant_domains')} WHERE ${d.qi('tenant_id')} = ${p(1)}`, [id]);
+        await exec(`DELETE FROM ${t('resource_shares')} WHERE ${d.qi('owner_tenant_id')} = ${p(1)} OR ${d.qi('target_tenant_id')} = ${p(2)}`, [id, id]);
+        await exec(`DELETE FROM ${t('tenant_relationships')} WHERE ${d.qi('source_tenant_id')} = ${p(1)} OR ${d.qi('target_tenant_id')} = ${p(2)}`, [id, id]);
+        await exec(`DELETE FROM ${t('tenants')} WHERE ${d.qi('id')} = ${p(1)}`, [id]);
+      });
+    },
     async listTenants(filter) {
       const where: string[] = [];
       const params: unknown[] = [];
@@ -235,7 +253,7 @@ function sqlStorage(d: SqlDialect, ready: () => Promise<void>): StorageAdapter {
     async listOrganizations() { return (await q(`SELECT * FROM ${t('tenant_organizations')} ORDER BY ${d.qi('created_at')}`)).rows.map(toOrg); },
 
     async createDomain(data) {
-      const row = { id: randomUUID(), tenant_id: data.tenantId, domain: data.domain, is_primary: data.isPrimary, created_at: new Date() };
+      const row = { id: randomUUID(), tenant_id: data.tenantId, domain: data.domain.toLowerCase(), is_primary: data.isPrimary, created_at: new Date() };
       try {
         await insert('tenant_domains', row);
       } catch (err) {
@@ -244,7 +262,7 @@ function sqlStorage(d: SqlDialect, ready: () => Promise<void>): StorageAdapter {
       }
       return toDomain((await one('tenant_domains', 'id', row.id))!);
     },
-    async getDomainByHost(host) { const r = await one('tenant_domains', 'domain', host); return r ? toDomain(r) : null; },
+    async getDomainByHost(host) { const r = await one('tenant_domains', 'domain', host.toLowerCase()); return r ? toDomain(r) : null; },
     async deleteDomain(id) { await q(`DELETE FROM ${t('tenant_domains')} WHERE ${d.qi('id')} = ${p(1)}`, [id]); },
 
     async createRelationship(data) {
@@ -325,6 +343,21 @@ export function createSqlAdapter<TConnection>(
     }
     return pr;
   };
+  /** With dbPrefix '', a slug could name the main database or one of the server's own. */
+  const assertOwnName = async (target: SqlTarget) => {
+    if (target.kind === 'main') return;
+    const main = (await d.mainNames?.())?.[target.kind];
+    if (main?.toLowerCase() === target.name || SYSTEM_NAMES.has(target.name) || target.name.startsWith('pg_')) {
+      throw Object.assign(
+        new Error(`[${d.packageName}] The ${target.kind} "${target.name}" is not a tenant's. Use another slug or dbPrefix.`),
+        { code: 'TENANT_NAME_RESERVED' },
+      );
+    }
+  };
+  /** Tenants this process deleted: a request that is still running must not write any more. */
+  const gone = new Set<string>();
+  let migrating: Promise<unknown> = Promise.resolve();
+
   const forget = (target: SqlTarget) => {
     const head = tableKey(target, '');
     for (const k of [...ensured.keys()]) if (k.startsWith(head)) ensured.delete(k);
@@ -368,20 +401,26 @@ export function createSqlAdapter<TConnection>(
     unsupportedReason: d.unsupportedReason,
     storage,
 
-    scope: (query, tenantId) => ({ ...query, tenant_id: tenantId }),
+    scope: (query, tenantId) => scopeFilter(query, 'tenant_id', tenantId),
     async switchTo(tenant) {
       return d.connection(targetFor(tenant));
     },
     async provision(tenant) {
       const target = targetFor(tenant);
+      await assertOwnName(target);
       if (target.kind === 'schema') await d.createSchema(target.name);
       if (target.kind === 'database') await d.createDatabase(target.name);
+      gone.delete(tenant.id);
     },
     async deprovision(tenant) {
       const target = targetFor(tenant);
+      if (target.kind === 'main') return;
+      await assertOwnName(target);
+      gone.add(tenant.id);
       forget(target);
       if (target.kind === 'schema') await d.dropSchema(target.name);
       if (target.kind === 'database') await d.dropDatabase(target.name);
+      forget(target); // a request may have filled it again during the drop
     },
 
     collection<T extends object>(name: string, getContext: () => TenantContext): TenantCollection<T> {
@@ -389,10 +428,22 @@ export function createSqlAdapter<TConnection>(
       if (reserved.has(name)) throw new Error(`[${d.packageName}] "${name}" is reserved for the tenant list.`);
       const prep = async () => {
         const ctx = getContext();
+        if (gone.has(ctx.id)) throw new Error(`[${d.packageName}] Tenant "${ctx.slug}" was deleted.`);
         const target = targetFor(ctx);
         await ready();
         await ensureTable(target, name);
         return { ctx, target, table: d.table(target, name) };
+      };
+      type Prepared = Awaited<ReturnType<typeof prep>>;
+      const run = async <R>(fn: (p: Prepared) => Promise<R>): Promise<R> => {
+        const p = await prep();
+        try {
+          return await fn(p);
+        } catch (err) {
+          if (!d.isMissingTable?.(err)) throw err;
+          ensured.delete(tableKey(p.target, name)); // create the table again, then try once more
+          return fn(await prep());
+        }
       };
       const selectSql = (table: string, w: { sql: string; params: unknown[] }, opts: TenantFindOptions = {}) => {
         const params = [...w.params];
@@ -413,55 +464,61 @@ export function createSqlAdapter<TConnection>(
 
       return {
         async insert(doc) {
-          const { ctx, target, table } = await prep();
-          const data = cleanDoc(doc as Record<string, unknown>);
-          const id = randomUUID();
-          await d.query(
-            target,
-            `INSERT INTO ${table} (${d.qi('id')}, ${d.qi('tenant_id')}, ${d.qi('data')}) VALUES (${d.param(1)}, ${d.param(2)}, ${d.jsonParam(d.param(3))})`,
-            [id, ctx.id, JSON.stringify(data)],
-          );
-          return { ...(data as T), id } as TenantDocument<T>;
+          return run(async ({ ctx, target, table }) => {
+            const data = cleanDoc(doc as Record<string, unknown>);
+            const id = randomUUID();
+            await d.query(
+              target,
+              `INSERT INTO ${table} (${d.qi('id')}, ${d.qi('tenant_id')}, ${d.qi('data')}) VALUES (${d.param(1)}, ${d.param(2)}, ${d.jsonParam(d.param(3))})`,
+              [id, ctx.id, JSON.stringify(data)],
+            );
+            return { ...(data as T), id } as TenantDocument<T>;
+          });
         },
         async find(filter, opts) {
-          const { ctx, target, table } = await prep();
-          const s = selectSql(table, whereFilled(ctx.id, filter), opts);
-          return (await d.query(target, s.sql, s.params)).rows.map((r) => rowOut<T>(r));
+          return run(async ({ ctx, target, table }) => {
+            const s = selectSql(table, whereFilled(ctx.id, filter), opts);
+            return (await d.query(target, s.sql, s.params)).rows.map((r) => rowOut<T>(r));
+          });
         },
         async findOne(filter) {
-          const { ctx, target, table } = await prep();
-          const s = selectSql(table, whereFilled(ctx.id, filter), { limit: 1 });
-          const r = (await d.query(target, s.sql, s.params)).rows[0];
-          return r ? rowOut<T>(r) : null;
+          return run(async ({ ctx, target, table }) => {
+            const s = selectSql(table, whereFilled(ctx.id, filter), { limit: 1 });
+            const r = (await d.query(target, s.sql, s.params)).rows[0];
+            return r ? rowOut<T>(r) : null;
+          });
         },
         async update(filter, patch) {
-          const { ctx, target, table } = await prep();
-          const p = cleanDoc(patch as Record<string, unknown>);
-          const w = whereFilled(ctx.id, filter);
-          return d.transaction(target, async (exec) => {
-            const hint = d.forUpdate.tableHint ? ` ${d.forUpdate.tableHint}` : '';
-            const suffix = d.forUpdate.suffix ? ` ${d.forUpdate.suffix}` : '';
-            const rows = (await exec(`SELECT ${d.qi('id')}, ${d.qi('data')} FROM ${table}${hint} WHERE ${w.sql}${suffix}`, w.params)).rows;
-            for (const r of rows) {
-              const merged = { ...d.parseJson(r['data']), ...p };
-              await exec(
-                `UPDATE ${table} SET ${d.qi('data')} = ${d.jsonParam(d.param(1))} WHERE ${d.qi('id')} = ${d.param(2)} AND ${d.qi('tenant_id')} = ${d.param(3)}`,
-                [JSON.stringify(merged), r['id'], ctx.id],
-              );
-            }
-            return rows.length;
+          return run(async ({ ctx, target, table }) => {
+            const p = cleanDoc(patch as Record<string, unknown>);
+            const w = whereFilled(ctx.id, filter);
+            return d.transaction(target, async (exec) => {
+              const hint = d.forUpdate.tableHint ? ` ${d.forUpdate.tableHint}` : '';
+              const suffix = d.forUpdate.suffix ? ` ${d.forUpdate.suffix}` : '';
+              const rows = (await exec(`SELECT ${d.qi('id')}, ${d.qi('data')} FROM ${table}${hint} WHERE ${w.sql}${suffix}`, w.params)).rows;
+              for (const r of rows) {
+                const merged = { ...d.parseJson(r['data']), ...p };
+                await exec(
+                  `UPDATE ${table} SET ${d.qi('data')} = ${d.jsonParam(d.param(1))} WHERE ${d.qi('id')} = ${d.param(2)} AND ${d.qi('tenant_id')} = ${d.param(3)}`,
+                  [JSON.stringify(merged), r['id'], ctx.id],
+                );
+              }
+              return rows.length;
+            });
           });
         },
         async delete(filter) {
-          const { ctx, target, table } = await prep();
-          const w = whereFilled(ctx.id, filter);
-          return (await d.query(target, `DELETE FROM ${table} WHERE ${w.sql}`, w.params)).affected;
+          return run(async ({ ctx, target, table }) => {
+            const w = whereFilled(ctx.id, filter);
+            return (await d.query(target, `DELETE FROM ${table} WHERE ${w.sql}`, w.params)).affected;
+          });
         },
         async count(filter) {
-          const { ctx, target, table } = await prep();
-          const w = whereFilled(ctx.id, filter);
-          const r = (await d.query(target, `SELECT COUNT(*) AS ${d.qi('n')} FROM ${table} WHERE ${w.sql}`, w.params)).rows[0];
-          return Number(r?.['n'] ?? 0);
+          return run(async ({ ctx, target, table }) => {
+            const w = whereFilled(ctx.id, filter);
+            const r = (await d.query(target, `SELECT COUNT(*) AS ${d.qi('n')} FROM ${table} WHERE ${w.sql}`, w.params)).rows[0];
+            return Number(r?.['n'] ?? 0);
+          });
         },
       };
     },
@@ -482,19 +539,26 @@ export function createSqlAdapter<TConnection>(
       const dir = folder ?? options.migrationsFolder;
       if (!dir) throw new Error(`[${d.packageName}] migrate() needs a folder: migrationsFolder in the adapter options, or migrate(tenant, folder).`);
       const target = targetFor(tenant);
-      await d.ensureMigrationsTable(target);
-      const files = (await readdir(dir)).filter((f) => f.endsWith('.sql')).sort();
-      const doneRows = (await d.query(target, `SELECT ${d.qi('name')} FROM ${d.table(target, '_tenant_migrations')}`)).rows;
-      const done = new Set(doneRows.map((r) => String(r['name'])));
-      for (const file of files) {
-        if (done.has(file)) continue;
-        await d.runMigration(target, await readFile(join(dir, file), 'utf8'));
-        await d.query(
-          target,
-          `INSERT INTO ${d.table(target, '_tenant_migrations')} (${d.qi('name')}, ${d.qi('applied_at')}) VALUES (${d.param(1)}, ${d.param(2)})`,
-          [file, new Date()],
-        );
-      }
+      const work = async () => {
+        await d.ensureMigrationsTable(target);
+        const files = (await readdir(dir)).filter((f) => f.endsWith('.sql')).sort();
+        const doneRows = (await d.query(target, `SELECT ${d.qi('name')} FROM ${d.table(target, '_tenant_migrations')}`)).rows;
+        const done = new Set(doneRows.map((r) => String(r['name'])));
+        for (const file of files) {
+          if (done.has(file)) continue;
+          await d.runMigration(target, await readFile(join(dir, file), 'utf8'));
+          await d.query(
+            target,
+            `INSERT INTO ${d.table(target, '_tenant_migrations')} (${d.qi('name')}, ${d.qi('applied_at')}) VALUES (${d.param(1)}, ${d.param(2)})`,
+            [file, new Date()],
+          );
+        }
+      };
+      // One at a time: here, and between servers. Otherwise two of them run the same file twice.
+      const key = tableKey(target, 'migrations');
+      const result = migrating.then(() => (d.migrationLock ? d.migrationLock(key, work) : work()));
+      migrating = result.catch(() => undefined);
+      await result;
     },
     async migrateAll(folder) {
       const tenants = await storage.listTenants();

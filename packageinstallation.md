@@ -8,7 +8,7 @@ OPTIONAL / DELAYED packages are scaffolds — do not publish them (see `process.
 > version range; plain `npm publish` does **not** and would ship a broken package.
 >
 > ⚠️ Never run `changeset publish` or `pnpm -r publish`: they publish **every** package whose version is not on npm
-> yet — a dry run listed 14 unfinished scaffolds (tenant-ai, tenant-prisma, all DELAYED packages).
+> yet — a dry run listed 14 unfinished scaffolds (tenant-prisma, all DELAYED packages; tenant-ai was one of them then).
 
 ## 1. Version
 
@@ -36,6 +36,36 @@ npm view @node-tenant/tenant-mongoose version
 ```
 
 Then follow "Verify the quick start like a new user would" in `process.md`, but install from npm instead of tarballs.
+
+## @node-tenant/ai beta (published on its own)
+
+`@node-tenant/ai` is not in `publish-all.ps1` / `pnpm release` and is in the changesets `ignore` list. Its version is
+set by hand (`0.1.0-beta.0`, then `0.1.0-beta.1`, ...) and it goes to the npm **`beta` tag**, so
+`npm install @node-tenant/ai` without `@beta` never picks up a beta by accident.
+
+Order matters: the docs site says `npm install @node-tenant/ai@beta`, so **publish first, then merge** the docs.
+`@node-tenant/tenant-core` 0.3.1 must already be on npm (the package needs it).
+
+```powershell
+npm login                                                    # once
+pnpm install
+pnpm --filter @node-tenant/ai build
+pnpm --filter @node-tenant/ai test                           # with the 4 TENANT_TEST_* / Mongo URLs set: the full suite on real databases
+node scripts/check-ai-imports.mjs                            # no provider SDK in the core entry
+pnpm --filter @node-tenant/ai publish --tag beta --access public --dry-run   # look at the file list first
+pnpm --filter @node-tenant/ai publish --tag beta --access public
+```
+
+Check what users get:
+
+```powershell
+npm view @node-tenant/ai dist-tags          # beta: 0.1.0-beta.0
+npm view @node-tenant/ai@beta dependencies  # @node-tenant/tenant-core: ^0.3.1 (not workspace:^)
+```
+
+Then add the release to `docs/src/content/changelog.ts` and merge the docs. The next beta: raise the version in
+`packages/tenant-ai/package.json` (`0.1.0-beta.1`), add a CHANGELOG entry, publish the same way. For 1.0 (or a
+stable 0.x): remove it from the changesets `ignore` list and add it to `publish-all.ps1` and `pnpm release`.
 
 ## Scaffold packages that are already on npm
 

@@ -1,11 +1,20 @@
 import Link from "next/link";
-import { Clock } from "lucide-react";
+import { Clock, FlaskConical } from "lucide-react";
 import { comingSoon } from "@/content/roadmap";
 
 export function ComingSoonBadge() {
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
       <Clock className="h-3 w-3" aria-hidden /> Coming soon
+    </span>
+  );
+}
+
+/** Badge for a package that is on npm as a beta (`beta` tag). */
+export function BetaBadge() {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-semibold text-violet-800">
+      <FlaskConical className="h-3 w-3" aria-hidden /> Beta
     </span>
   );
 }

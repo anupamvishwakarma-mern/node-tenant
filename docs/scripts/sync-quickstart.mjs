@@ -33,6 +33,8 @@ const a = mongoSetup.trimEnd().split('\n');
 const b = pgSetup.trimEnd().split('\n');
 add('anyTenantDiff', a.flatMap((line, i) => (line === b[i] ? [`  ${line}`] : [`- ${line}`, `+ ${b[i]}`])).join('\n'));
 add('anyMigration', read(anyDir, 'migrations/001_create_invoices.sql'));
+// Organizations: admin routes (proven over HTTP by examples/express-any-database/test/org-admin.test.js)
+add('orgAdminJs', read(anyDir, 'org-admin.js'));
 
 const target = path.join(root, 'docs/src/content/quickstart.generated.ts');
 fs.writeFileSync(target, lines.join('\n') + '\n');

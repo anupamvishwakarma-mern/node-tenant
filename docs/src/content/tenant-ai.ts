@@ -1,10 +1,10 @@
-/** tenant-ai — future flagship. Phases 1–6 code exists in packages/tenant-ai (one package; subpaths /openai, /anthropic, /gemini, /mcp) but is NOT released yet. Keep in sync with README.md. */
+/** @node-tenant/ai — flagship, BETA (npm `beta` tag, 0.1.0-beta.x). Code in packages/tenant-ai (one package; subpaths /openai, /anthropic, /gemini, /mcp). Keep in sync with README.md. */
 export const tenantAi = {
-  name: "tenant-ai",
+  name: "ai",
   tagline: "A secure data gateway for your own AI.",
   /** Card copy. The AI never connects to the database (see process.md §8). */
   pitch:
-    "Bring your own AI. tenant-ai lets it answer questions about one tenant's data. The AI never gets your database. It can only ask the gateway, and the gateway checks every request. Coming soon.",
+    "Bring your own AI. @node-tenant/ai lets it answer questions about one tenant's data. The AI never gets your database. It can only ask the gateway, and the gateway checks every request.",
   /** The vision in 4 short sentences. */
   vision: [
     "Your AI sends a small, structured question to the gateway.",
@@ -15,7 +15,7 @@ export const tenantAi = {
   points: [
     {
       title: "Any AI",
-      text: "OpenAI, Anthropic, Gemini or a local model. tenant-ai bundles no AI library.",
+      text: "OpenAI, Anthropic, Gemini or a local model. @node-tenant/ai bundles no AI library.",
     },
     {
       title: "Read-only and checked",

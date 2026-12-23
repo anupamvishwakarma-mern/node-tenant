@@ -8,6 +8,8 @@
 npm install @node-tenant/tenant-core @node-tenant/tenant-mongodb mongodb
 ```
 
+> **tenant-mongoose or tenant-mongodb?** This package is the adapter: tenant list, `tenant.db()`, one shared database or one database per tenant. Using Mongoose models? Add `@node-tenant/tenant-mongoose` for them. Many apps use both — see [MongoDB: which package?](../../README.md#mongodb-which-package).
+
 ## Setup (recommended)
 
 ```js

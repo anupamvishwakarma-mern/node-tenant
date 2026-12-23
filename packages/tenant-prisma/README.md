@@ -259,13 +259,15 @@ console.log((await tenant.getTenant('globex')).name);
 
 | Operation | What happens |
 |---|---|
-| `findMany`, `findFirst`, `findUnique` (+ `OrThrow`), `count`, `aggregate`, `groupBy` | Adds the current tenant to `where`. The current tenant always wins. |
+| `findMany`, `findFirst`, `findUnique` (+ `OrThrow`), `count`, `aggregate`, `groupBy` | Adds the current tenant to `where`. Filtering by another tenant's id throws. |
 | `create`, `createMany`, `createManyAndReturn` | Sets `tenantId`. Another tenant's id throws. |
-| `update`, `updateMany`, `upsert`, `delete`, `deleteMany` | Only the current tenant's rows. Changing `tenantId` throws. |
+| `update`, `updateMany`, `updateManyAndReturn`, `upsert`, `delete`, `deleteMany` | Only the current tenant's rows. Changing `tenantId` throws. |
 | Nested `create` / `connect` / `connectOrCreate` | Children get the tenant. Connecting another tenant's row throws. |
+| Foreign keys (`authorId: '…'`) | An id of another tenant's row throws. |
+| `include` / `select` of a relation | Only the current tenant's rows. Another tenant's row is `null`. |
 | Interactive `db.$transaction(async (tx) => …)` | `tx` is filtered too. |
 | Any query without a tenant | Throws. |
-| Tables without `tenantId`, and the tenant list tables | Never filtered. |
+| Tables without `tenantId`, and the tenant list tables | Their own rows are never filtered. Related tenant rows are. |
 
 **Not filtered:** raw SQL (`$queryRaw`, `$executeRaw`) and the plain `prisma` client.
 

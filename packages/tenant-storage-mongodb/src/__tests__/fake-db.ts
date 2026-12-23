@@ -50,6 +50,11 @@ export function createFakeDb(opts: { failCreateIndex?: boolean } = {}) {
         if (i >= 0) docs.splice(i, 1);
         return { deletedCount: i >= 0 ? 1 : 0 };
       },
+      async deleteMany(q: Doc) {
+        const before = docs.length;
+        for (let i = docs.length - 1; i >= 0; i--) if (matches(docs[i]!, q)) docs.splice(i, 1);
+        return { deletedCount: before - docs.length };
+      },
       find(q: Doc) {
         let out = docs.filter((x) => matches(x, q)).map((d) => structuredClone(d));
         const cursor = {

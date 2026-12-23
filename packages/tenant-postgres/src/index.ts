@@ -25,6 +25,28 @@ export function createPostgresDatabaseAdapter(
 ): DatabaseAdapter {
   const { adminPool, getTenantPool, template = 'template1' } = options;
 
+  /** One connection for the tenant. The slug must be validated first. */
+  async function tenantConnection(tenant: Tenant): Promise<PoolClient> {
+    const tenantPool = getTenantPool?.(tenant.slug);
+    if (tenant.strategy === 'database' && !tenantPool) {
+      throw new Error('[tenant-postgres] The "database" strategy needs getTenantPool, or this would run on the main database.');
+    }
+    const client = await (tenantPool ?? adminPool).connect();
+    if (tenant.strategy === 'schema') {
+      // search_path stays on a released connection. The next user of the shared pool would then read
+      // this tenant's tables, so close the connection instead of reusing it.
+      const release = client.release.bind(client);
+      client.release = () => release(true);
+      try {
+        await client.query(`SET search_path TO "${tenant.slug}"`);
+      } catch (err) {
+        client.release();
+        throw err;
+      }
+    }
+    return client;
+  }
+
   return {
     async createTenantDatabase(tenant: Tenant): Promise<void> {
       assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
@@ -34,7 +56,9 @@ export function createPostgresDatabaseAdapter(
         // Must run outside a transaction
         const client = await adminPool.connect();
         try {
-          await client.query(`CREATE DATABASE "tenant_${tenant.slug}" TEMPLATE ${template}`);
+          // Look first, so a failed attempt can be repeated.
+          const exists = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [`tenant_${tenant.slug}`]);
+          if (!exists.rowCount) await client.query(`CREATE DATABASE "tenant_${tenant.slug}" TEMPLATE ${template}`);
         } finally {
           client.release();
         }
@@ -62,28 +86,16 @@ export function createPostgresDatabaseAdapter(
 
     async switchTenant(tenant: Tenant): Promise<PoolClient> {
       assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
-      const pool = getTenantPool?.(tenant.slug) ?? adminPool;
-      const client = await pool.connect();
-
-      if (tenant.strategy === 'schema') {
-        await client.query(`SET search_path TO "${tenant.slug}"`);
-      }
-
-      return client;
+      return tenantConnection(tenant);
     },
 
     async migrateTenant(tenant: Tenant, migrationPath?: string): Promise<void> {
       assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
       if (!migrationPath) throw new Error('migrationPath is required for PostgreSQL migrations');
 
-      const pool = getTenantPool?.(tenant.slug) ?? adminPool;
-      const client = await pool.connect();
+      const client = await tenantConnection(tenant);
 
       try {
-        if (tenant.strategy === 'schema') {
-          await client.query(`SET search_path TO "${tenant.slug}"`);
-        }
-
         const files = (await readdir(migrationPath))
           .filter((f) => f.endsWith('.sql'))
           .sort();
@@ -107,12 +119,8 @@ export function createPostgresDatabaseAdapter(
     async seedTenant(tenant: Tenant, seedFn?: (connection: unknown) => Promise<void>): Promise<void> {
       assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
       if (!seedFn) throw new Error('seedFn is required');
-      const pool = getTenantPool?.(tenant.slug) ?? adminPool;
-      const client = await pool.connect();
+      const client = await tenantConnection(tenant);
       try {
-        if (tenant.strategy === 'schema') {
-          await client.query(`SET search_path TO "${tenant.slug}"`);
-        }
         await seedFn(client);
       } finally {
         client.release();

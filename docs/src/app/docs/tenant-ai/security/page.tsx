@@ -6,7 +6,7 @@ import { FlowDiagram } from "@/components/FlowDiagram";
 import { AiNext, AiNotice } from "@/components/AiDocs";
 import { aiAttack, aiAudit, aiGlobexUser, aiNoTenant } from "@/content/snippets";
 
-export const metadata: Metadata = { title: "AI Security Model — tenant-ai — node-tenant" };
+export const metadata: Metadata = { title: "AI Security Model — @node-tenant/ai — node-tenant" };
 
 const flow = [
   { title: "Your AI", detail: "untrusted: sends a query plan" },
@@ -33,7 +33,7 @@ const principles: Array<[string, string, string]> = [
   ["S5", "Only what you list", "The AI sees only the models you list. Secret-looking fields are hidden by default."],
   ["S6", "Every plan is checked", "Unknown fields, models or operators are refused. Values go to the database as parameters."],
   ["S7", "Hard limits", "Max 50 rows, 2 joins, 2 group-by fields, 5 seconds. Rate limits per tenant and per user."],
-  ["S8", "Same rights as the user", "The AI never sees more than the person who asked. tenant-ai checks the user's permission."],
+  ["S8", "Same rights as the user", "The AI never sees more than the person who asked. @node-tenant/ai checks the user's permission."],
   ["S9", "Everything is logged", "Every plan, allowed or refused, goes to the audit log. Values are hashed, never stored."],
   ["S10", "Output is filtered", "Hidden and redacted fields are removed before the AI sees the result."],
   ["S11", "Data is only data", "Rows are marked as untrusted data. Text inside a row can't add new tools."],
@@ -62,8 +62,8 @@ export default function AiSecurityPage() {
       <AiNotice />
       <h1>AI Security Model</h1>
       <p>
-        This page explains how tenant-ai keeps one tenant&apos;s data away from another tenant&apos;s AI chat. It also
-        lists what tenant-ai can&apos;t do. Read it before you go to production.
+        This page explains how @node-tenant/ai keeps one tenant&apos;s data away from another tenant&apos;s AI chat. It also
+        lists what @node-tenant/ai can&apos;t do. Read it before you go to production.
       </p>
 
       <h2 id="flow">How a question flows</h2>
@@ -73,7 +73,7 @@ export default function AiSecurityPage() {
       <h2 id="never-gets-db">The AI never gets your database</h2>
       <p>
         Most AI-database tools give the AI a database connection or let it write SQL. A clever prompt can then ask for
-        anything. tenant-ai works the other way. The AI gets one tool, <code>query_data</code>. It can only fill in a
+        anything. @node-tenant/ai works the other way. The AI gets one tool, <code>query_data</code>. It can only fill in a
         small form: model, fields, filters, sort, limit. The gateway checks the form and builds the query itself.
       </p>
 
@@ -113,7 +113,7 @@ export default function AiSecurityPage() {
       </Explain>
       <p>With no tenant at all, nothing runs:</p>
       <CodeBlock title="no-tenant.js" code={aiNoTenant} />
-      <Explain>tenant-ai never guesses a tenant. No tenant means an error, not &quot;all tenants&quot;.</Explain>
+      <Explain>@node-tenant/ai never guesses a tenant. No tenant means an error, not &quot;all tenants&quot;.</Explain>
       <p>Every attempt is in the audit log:</p>
       <CodeBlock title="audit.js" code={aiAudit} />
       <Explain>
@@ -168,7 +168,7 @@ export default function AiSecurityPage() {
 
       <h2 id="tenant-check">Your app must check the tenant belongs to the user</h2>
       <p>
-        tenant-ai trusts the tenant your app found for the request. It can&apos;t know who should see that tenant. That
+        @node-tenant/ai trusts the tenant your app found for the request. It can&apos;t know who should see that tenant. That
         part is your app&apos;s job.
       </p>
       <ul>
@@ -190,7 +190,7 @@ export default function AiSecurityPage() {
 
       <h2 id="provider">Your data goes to your AI provider</h2>
       <p>
-        Be clear about this with your customers. tenant-ai keeps tenants apart. It does <strong>not</strong>{" "}keep data
+        Be clear about this with your customers. @node-tenant/ai keeps tenants apart. It does <strong>not</strong>{" "}keep data
         away from the AI you choose. The rows the AI reads are sent to that AI&apos;s company (OpenAI, Anthropic,
         Google, ...) as part of the chat.
       </p>

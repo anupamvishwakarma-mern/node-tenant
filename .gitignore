@@ -7,3 +7,19 @@ coverage
 .env.local
 .DS_Store
 .next
+
+# Test output — created by pretest / test runs, never commit.
+# `pnpm clean:test` deletes all of it (scripts/clean-test-artifacts.mjs).
+packages/*/test/generated/
+packages/*/test/generated-*/
+packages/*/test/*.db
+packages/*/test/*.db-journal
+packages/*/test/docs-harness/.snippet.mjs
+packages/*/test/docs-harness/.runner.mjs
+packages/tenant-ai/test/docs-harness/ai.js
+packages/tenant-ai/test/docs-harness/test-llm.js
+examples/*/.verify-snippet.mjs
+examples/*/.verify-runner.mjs
+
+# Local video recordings (large files, not part of the repo)
+/videos/

@@ -1,6 +1,6 @@
 {
   "name": "@node-tenant/tenant-postgres",
-  "version": "0.2.0",
+  "version": "0.2.2",
   "description": "PostgreSQL adapter for @node-tenant/tenant: createPostgresAdapter() — tenantId, schema and database strategies + migrations",
   "author": "Anupam Vishwakarma",
   "license": "MIT",

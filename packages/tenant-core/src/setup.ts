@@ -8,6 +8,7 @@ import type {
   TenantStrategy,
 } from './types.js';
 import { TenantManager, type DeleteTenantOptions, type DeleteTenantResult } from './manager.js';
+import { assertNotBeingDeleted } from './deleting.js';
 import { TenantContextManager } from './context.js';
 import {
   domainResolver,
@@ -27,6 +28,11 @@ import {
   type TenantCollection,
   type TenantDBAdapter,
 } from './adapter.js';
+import {
+  createOrgAccess,
+  type OrgAccess,
+  type OrgAccessOptions,
+} from './org-access.js';
 
 /** Database packages that provide a ready-made adapter (shown in the "no adapter" error). */
 export const ADAPTER_PACKAGES: ReadonlyArray<{ db: string; pkg: string; factory: string; example: string }> = [
@@ -79,6 +85,13 @@ export interface CreateTenantOptions<TRequest = HttpLikeRequest> {
   database?: DatabaseAdapter;
   /** Write audit logs for lifecycle actions. Default: `true`. */
   auditEnabled?: boolean;
+  /**
+   * Organization admins who switch between the tenants of ONE organization.
+   * Your app provides `getRole(userId, organizationId)` and a `secret` to sign switch
+   * tokens. The library never stores users. Enables `listMyTenants()`, `switchTenant()`,
+   * `verifySwitch()` and `orgAdminMiddleware()`. Switch audits are always written.
+   */
+  orgAccess?: OrgAccessOptions;
 }
 
 export interface AddTenantInput {
@@ -136,6 +149,14 @@ export interface TenantSetup<TRequest = HttpLikeRequest> {
   migrateAll(folder?: string): Promise<void>;
   /** Close the adapter's connections (scripts, tests). */
   close(): Promise<void>;
+  /** Active tenants this user may switch to (orgAdmin of their organization). Needs `orgAccess`. */
+  listMyTenants: OrgAccess['listMyTenants'];
+  /** Check access and return a signed switch token for ONE tenant. Throws OrgAccessDeniedError. Needs `orgAccess`. */
+  switchTenant: OrgAccess['switchTenant'];
+  /** Re-check a switch token for this request (framework-free). Needs `orgAccess`. */
+  verifySwitch: OrgAccess['verifySwitch'];
+  /** Connect / Express middleware for organization-admin routes. Needs `orgAccess`. */
+  orgAdminMiddleware: OrgAccess['orgAdminMiddleware'];
 }
 
 function buildResolver<TRequest>(
@@ -214,8 +235,21 @@ export function createTenant<TRequest = HttpLikeRequest>(
     dataCleaners: adapter ? [(t) => adapter.deleteTenantData(t)] : [],
   });
   const resolver = buildResolver(storage, options);
+  // Checked at startup (secret length, getRole is a function).
+  const orgAccess = options.orgAccess
+    ? createOrgAccess(manager, options.orgAccess, { tenantHeaderName: options.headerName ?? 'x-tenant-id' })
+    : undefined;
+  const needOrgAccess = (): OrgAccess => {
+    if (!orgAccess) {
+      throw new Error(
+        '[tenant-core] Organization admin switching needs `orgAccess` in createTenant(): ' +
+          '{ getRole(userId, organizationId), secret }. See: docs/organizations',
+      );
+    }
+    return orgAccess;
+  };
 
-  const addTenant = async (input: AddTenantInput): Promise<Tenant> => {
+  const addTenant = async (input: AddTenantInput, internal?: Parameters<TenantManager['createTenant']>[1]): Promise<Tenant> => {
     if (adapter && input.strategy) assertAdapterSupports(adapter, input.strategy);
     return manager.createTenant({
       name: input.name,
@@ -225,7 +259,34 @@ export function createTenant<TRequest = HttpLikeRequest>(
       config: input.config ?? {},
       organizationId: input.organizationId,
       metadata: input.metadata,
-    });
+    }, internal);
+  };
+
+  const ensuring = new Map<string, Promise<Tenant>>();
+  const provisioned = new Set<string>(); // tenant ids checked by this process
+  const ensureTenant = async (input: AddTenantInput): Promise<Tenant> => {
+    let tenant = await manager.getTenantBySlug(input.slug);
+    if (!tenant) {
+      try {
+        return await addTenant(input, {
+          keepRecordOnFailure: !!adapter && !options.database, // the next call creates what is missing (below)
+          onReady: (t) => provisioned.add(t.id),
+        });
+      } catch (err) {
+        // Another server created it at the same moment: use that one. Any other error is a real one.
+        if (!/slug .*already exists/i.test((err as Error | null)?.message ?? '')) throw err;
+        tenant = await manager.getTenantBySlug(input.slug);
+        if (!tenant) throw err;
+      }
+    }
+    assertNotBeingDeleted(tenant);
+    // The record can exist before its schema / database does (another server is still creating it, or the
+    // process stopped in between). provision() creates only what is missing. Once per process.
+    if (adapter && !options.database && tenant.strategy !== 'tenantId' && !provisioned.has(tenant.id)) {
+      await adapter.provision(tenant);
+      provisioned.add(tenant.id);
+    }
+    return tenant;
   };
 
   const getTenant = async (idOrSlug: string): Promise<Tenant | null> =>
@@ -236,10 +297,21 @@ export function createTenant<TRequest = HttpLikeRequest>(
     storage,
     strategy,
     resolver,
-    addTenant,
+    addTenant: (input) => addTenant(input),
     async ensureTenant(input) {
-      const existing = await manager.getTenantBySlug(input.slug);
-      return existing ?? addTenant(input);
+      // Calls in this process share one attempt.
+      let running = ensuring.get(input.slug);
+      if (running) {
+        // Called from a plugin's onTenantCreate, waiting for that attempt would wait forever. It is ready already.
+        const t = await manager.getTenantBySlug(input.slug);
+        if (t && provisioned.has(t.id)) return t;
+        running = ensuring.get(input.slug);
+      }
+      if (!running) {
+        running = ensureTenant(input).finally(() => ensuring.delete(input.slug));
+        ensuring.set(input.slug, running);
+      }
+      return running;
     },
     current: () => TenantContextManager.current(),
     currentOrThrow: () => TenantContextManager.currentOrThrow(),
@@ -272,5 +344,9 @@ export function createTenant<TRequest = HttpLikeRequest>(
     async close() {
       await adapter?.close();
     },
+    listMyTenants: (userId, organizationId) => needOrgAccess().listMyTenants(userId, organizationId),
+    switchTenant: (userId, tenantIdOrSlug, o) => needOrgAccess().switchTenant(userId, tenantIdOrSlug, o),
+    verifySwitch: (input) => needOrgAccess().verifySwitch(input),
+    orgAdminMiddleware: (o) => needOrgAccess().orgAdminMiddleware(o),
   };
 }

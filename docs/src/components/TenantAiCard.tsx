@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { tenantAi } from "@/content/tenant-ai";
-import { ComingSoonBadge } from "./ComingSoon";
+import { BetaBadge } from "./ComingSoon";
 
-/** Highlighted card for the future flagship package. */
+/** Highlighted card for the flagship package (beta). */
 export function TenantAiCard() {
   return (
     <div className="not-prose rounded-2xl border-2 border-[#087ea4] bg-gradient-to-br from-[#e6f6fc] via-white to-[#eff7ee] p-6 shadow-sm sm:p-8">
@@ -12,11 +12,11 @@ export function TenantAiCard() {
           <Sparkles className="h-5 w-5" aria-hidden />
         </span>
         <span className="font-mono text-lg font-bold text-gray-900">@node-tenant/{tenantAi.name}</span>
-        <ComingSoonBadge />
+        <BetaBadge />
         <span className="rounded-full bg-[#087ea4] px-2.5 py-0.5 text-xs font-semibold text-white">Flagship</span>
       </div>
       <p className="mt-4 text-lg font-semibold text-gray-900">
-        {tenantAi.name} — {tenantAi.tagline}
+        @node-tenant/{tenantAi.name} — {tenantAi.tagline}
       </p>
       <p className="mt-2 leading-relaxed text-gray-700">{tenantAi.pitch}</p>
       <p className="mt-2 leading-relaxed text-gray-700">
@@ -34,7 +34,7 @@ export function TenantAiCard() {
         href="/docs/tenant-ai"
         className="mt-5 inline-flex items-center font-semibold text-[#087ea4] hover:underline"
       >
-        Read the vision <ArrowRight className="ml-1 h-4 w-4" aria-hidden />
+        Read the docs <ArrowRight className="ml-1 h-4 w-4" aria-hidden />
       </Link>
     </div>
   );

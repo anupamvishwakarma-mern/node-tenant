@@ -16,6 +16,7 @@ export const comingSoon: RoadmapItem[] = [
     details: [
       "Resolve the tenant from subdomain, domain, header or path in Next.js middleware.",
       "Helpers to read the tenant in App Router route handlers and server components.",
+      "Organization admins: switchTenantCookie() and withSwitchedTenant() for route handlers, plus tenantCacheKey().",
     ],
   },
   {
@@ -24,6 +25,14 @@ export const comingSoon: RoadmapItem[] = [
     details: [
       "Terminal commands for everyday tenant work. No admin panel needed.",
       "Runs migrations and seeds for one tenant or all tenants.",
+    ],
+  },
+  {
+    name: "tenant-organizations",
+    summary: "Members, invites, billing and SSO for organizations. On hold.",
+    details: [
+      "Organizations and organization admins already work in tenant-core. See the Organizations page.",
+      "This package will be revisited only if billing, invites or SSO become needed.",
     ],
   },
 ];

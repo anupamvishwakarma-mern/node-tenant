@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { ComingSoonBadge } from "@/components/ComingSoon";
+import { BetaBadge } from "@/components/ComingSoon";
 
-/** The tenant-ai docs pages, in reading order. Also used by nav.ts. */
+/** The @node-tenant/ai docs pages, in reading order. Also used by nav.ts. */
 export const aiPages = [
   { href: "/docs/tenant-ai", label: "Overview" },
   { href: "/docs/tenant-ai/quick-start", label: "AI Quick Start" },
@@ -11,20 +11,21 @@ export const aiPages = [
   { href: "/docs/tenant-ai/production", label: "Production checklist" },
 ];
 
-/** Shown at the top of every tenant-ai page until the package is on npm. */
+/** Shown at the top of every @node-tenant/ai page while the package is a beta. */
 export function AiNotice() {
   return (
     <div className="not-prose mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
       <div className="mb-1">
-        <ComingSoonBadge />
+        <BetaBadge />
       </div>
-      tenant-ai is built and tested, but <strong>not on npm yet</strong>. The code on this page runs in our test suite
-      on a real MongoDB. The <code>npm install</code> lines will work once the package is released.
+      @node-tenant/ai is a <strong>beta</strong>: install it with <code>npm install @node-tenant/ai@beta</code>. The API can
+      still change before 1.0, so pin the exact version in production. The code on this page runs in our test suite on a
+      real MongoDB.
     </div>
   );
 }
 
-/** "Next page" link at the bottom of a tenant-ai page. */
+/** "Next page" link at the bottom of a @node-tenant/ai page. */
 export function AiNext({ current }: { current: string }) {
   const i = aiPages.findIndex((p) => p.href === current);
   const next = aiPages[i + 1];
@@ -36,12 +37,12 @@ export function AiNext({ current }: { current: string }) {
   );
 }
 
-/** The terms every tenant-ai page uses. */
+/** The terms every @node-tenant/ai page uses. */
 export const aiTerms: Array<[string, string]> = [
   ["LLM / AI model", "The AI that reads text and writes answers, e.g. GPT, Claude or Gemini."],
-  ["Gateway", "tenant-ai. It stands between the AI and your database and checks everything."],
+  ["Gateway", "@node-tenant/ai. It stands between the AI and your database and checks everything."],
   ["Query plan", "A small JSON object the AI sends: which model, which fields, which filters."],
-  ["Tool", "A function the AI may ask to call. tenant-ai gives it one: query_data."],
+  ["Tool", "A function the AI may ask to call. @node-tenant/ai gives it one: query_data."],
   ["Redact", "Replace a value before the AI sees it, e.g. an email becomes [redacted]."],
   ["Audit log", "A list of every AI request, saved in your tenant storage."],
 ];

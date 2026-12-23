@@ -1,5 +1,21 @@
 # @node-tenant/tenant-postgres
 
+## 0.2.2
+
+### Patch Changes
+
+- A connection closed by the server (restart, failover) no longer stops the Node.js process. In the old `createPostgresDatabaseAdapter()` (security): `switchTenant()`, `migrateTenant()` and `seedTenant()` no longer leave the shared pool on the tenant's schema, and a `database` tenant without `getTenantPool` throws instead of using the main database. Each migration file runs once when several servers migrate together. A tenant can never use the main database or schema. A schema or database that exists needs no `CREATE` right.
+- Updated dependencies
+  - @node-tenant/tenant-core@0.3.1
+
+## 0.2.1
+
+### Patch Changes
+
+- 59e7ab9: Deleting a `database`-strategy tenant (`deleteTenant(id, { deleteData: true })`) could crash the process with an unhandled `terminating connection due to administrator command` error (code `57P01`). pg-pool's `end()` returns before its connections have closed, so `DROP DATABASE … WITH (FORCE)` could kill them mid-close and the pool re-emitted the error with nobody listening. The adapter now waits until every connection of a pool has closed before dropping its database (and in `close()`), and ignores errors from a pool that is shutting down.
+- Updated dependencies [a772f0b]
+  - @node-tenant/tenant-core@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

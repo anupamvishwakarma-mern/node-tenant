@@ -1,6 +1,6 @@
 import type { TenantContext, TenantResolverFn } from './types.js';
 import type { TenantManager } from './manager.js';
-import { TenantContextManager } from './context.js';
+import { runRequestInContext } from './request-context.js';
 
 /** The parts of a Node.js / Express response the middleware needs. */
 export interface MiddlewareResponse {
@@ -76,6 +76,6 @@ export function createHttpTenantMiddleware<TRequest = any, TResponse extends Mid
       return next(err);
     }
 
-    TenantContextManager.run(ctx, () => next());
+    runRequestInContext(req, ctx, () => next());
   };
 }

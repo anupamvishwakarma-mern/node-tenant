@@ -63,10 +63,24 @@ describe('tenantIdPlugin', () => {
     expect(q.getFilter()).toEqual({ text: 'hi', tenantId: 'tenant-a' });
   });
 
-  it('overrides a tenantId the caller tried to pass in the filter', async () => {
+  it('refuses a filter on another tenant, in every form', async () => {
     const Note = makeModel();
-    const { q } = await asTenant('tenant-a', () => run(Note.find({ tenantId: 'tenant-b' })));
-    expect(q.getFilter()).toEqual({ tenantId: 'tenant-a' });
+    for (const tenantId of ['tenant-b', null, '', { $ne: 'tenant-a' }, { $in: ['tenant-a', 'tenant-b'] }, { $in: [] }, { $exists: true }]) {
+      await asTenant('tenant-a', async () => {
+        await expect(Note.find({ tenantId } as any).exec()).rejects.toThrow(/Refusing a filter/);
+        await expect(Note.deleteMany({ tenantId } as any).exec()).rejects.toThrow(/Refusing a filter/);
+        await expect(Note.bulkWrite([{ deleteMany: { filter: { tenantId } as any } }])).rejects.toThrow(/Refusing a filter/);
+      });
+    }
+    await asTenant('tenant-a', () => expect(Note.find().where('tenantId').equals('tenant-b').exec()).rejects.toThrow(/Refusing a filter/));
+  });
+
+  it('accepts a filter on the current tenant', async () => {
+    const Note = makeModel();
+    for (const tenantId of ['tenant-a', undefined, { $eq: 'tenant-a' }, { $in: ['tenant-a'] }]) {
+      const { q } = await asTenant('tenant-a', () => run(Note.find({ tenantId } as any)));
+      expect(q.getFilter()).toEqual({ tenantId: 'tenant-a' });
+    }
   });
 
   it('scopes aggregate() with a leading $match', async () => {
@@ -164,14 +178,14 @@ describe('bulkWrite() scoping (no database)', () => {
       { insertOne: { document: { text: 'n' } } },
       { updateMany: { filter: { text: 'x' }, update: { $set: { text: 'y' } } } },
       { replaceOne: { filter: {}, replacement: { text: 'r' } } },
-      { deleteMany: { filter: { tenantId: 'other' } } },
+      { deleteMany: { filter: { tenantId: 't1' } } },
     ];
     await expect(asTenant('t1', () => Note.bulkWrite(ops))).rejects.toThrow(NOT_CONNECTED);
     expect(ops[0].insertOne.document.tenantId).toBe('t1');
     expect(ops[1].updateMany.filter).toEqual({ text: 'x', tenantId: 't1' });
     expect(ops[2].replaceOne.replacement).toMatchObject({ text: 'r', tenantId: 't1' });
     expect(ops[2].replaceOne.filter).toEqual({ tenantId: 't1' });
-    expect(ops[3].deleteMany.filter).toEqual({ tenantId: 't1' }); // caller's tenantId is overridden
+    expect(ops[3].deleteMany.filter).toEqual({ tenantId: 't1' });
   });
 
   it('refuses update pipelines and operators that touch tenantId', async () => {

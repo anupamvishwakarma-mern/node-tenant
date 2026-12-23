@@ -4,7 +4,7 @@ import { Explain } from "@/components/Explain";
 import { AiNext, AiNotice } from "@/components/AiDocs";
 import { aiAnthropic, aiGemini, aiLocal, aiMcp, aiServerRoute } from "@/content/snippets";
 
-export const metadata: Metadata = { title: "AI providers and MCP — tenant-ai — node-tenant" };
+export const metadata: Metadata = { title: "AI providers and MCP — @node-tenant/ai — node-tenant" };
 
 const packages: Array<[string, string, string]> = [
   ["@node-tenant/ai/openai", "openai", "OpenAI, and local servers with the OpenAI format (Ollama, vLLM, LM Studio)"],
@@ -19,7 +19,7 @@ export default function AiProvidersPage() {
       <AiNotice />
       <h1>AI providers and MCP</h1>
       <p>
-        tenant-ai has no AI library inside. It is one package. Each AI has its own import path, a{" "}
+        @node-tenant/ai has no AI library inside. It is one package. Each AI has its own import path, a{" "}
         <strong>subpath</strong>{" "}like <code>@node-tenant/ai/openai</code>. It turns your AI library into an{" "}
         <code>llm</code> function. You install the AI library yourself, and you keep your own API key and client.
       </p>
@@ -71,7 +71,7 @@ export default function AiProvidersPage() {
       <h2 id="mcp">MCP for AI agents</h2>
       <p>
         <strong>MCP</strong>{" "}(Model Context Protocol) is a standard way for AI apps to call tools. With it, an agent
-        like Claude Desktop can query a tenant&apos;s data through tenant-ai.
+        like Claude Desktop can query a tenant&apos;s data through @node-tenant/ai.
       </p>
       <CodeBlock title="mcp.js" code={aiMcp} />
       <Explain>

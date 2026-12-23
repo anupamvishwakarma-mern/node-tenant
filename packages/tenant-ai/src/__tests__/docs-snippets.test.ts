@@ -133,3 +133,14 @@ describe('docs: tenant-ai snippets', () => {
     }
   });
 });
+
+describe('packages/tenant-ai/README.md stays in sync', () => {
+  const readme = fs.readFileSync(path.join(pkgDir, 'README.md'), 'utf8').split('\r\n').join('\n');
+  const blocks = [...readme.matchAll(/```js\n([\s\S]*?)```/g)].map((m) => m[1]!);
+
+  it('every README js block is a docs snippet, so the README is verified with the docs', () => {
+    expect(blocks.length).toBeGreaterThanOrEqual(5);
+    const codes = all.map((s) => s.code + '\n');
+    for (const b of blocks) expect(codes, b.split('\n')[0]).toContain(b);
+  });
+});

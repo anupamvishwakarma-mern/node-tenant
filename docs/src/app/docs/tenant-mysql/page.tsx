@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { About, Theory } from "@/components/About";
+import { PackagePages } from "@/components/PackagePages";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Explain } from "@/components/Explain";
 import { SqlAdapterReference } from "@/components/SqlAdapterReference";
@@ -20,6 +22,8 @@ export default function Page() {
       </p>
       <CodeBlock title="terminal" code={installMysql} />
       <Explain>Install the core, this adapter and the <code>mysql2</code> driver.</Explain>
+
+      <About page="tenant-mysql" />
 
       <h2 id="setup">Setup</h2>
       <CodeBlock title="tenant.js" code={setupMysql} />
@@ -73,10 +77,16 @@ export default function Page() {
 
       <h2 id="advanced">Advanced: manual wiring</h2>
       <p>
-        The older <code>createMySQLDatabaseAdapter</code> still works with{" "}
-        <code>createTenant(&#123; storage, database &#125;)</code>. Most apps should use <code>createMysqlAdapter</code>{" "}
+        The older <code>createMySQLDatabaseAdapter</code> also plugs into{" "}
+        <code>createTenant(&#123; storage, database &#125;)</code>. Its{" "}
+        <code>switchTenant()</code>, <code>migrateTenant()</code> and <code>seedTenant()</code> need version 0.2.2 or
+        newer. Most apps should use <code>createMysqlAdapter</code>{" "}
         instead.
       </p>
+
+      <Theory page="tenant-mysql" />
+
+      <PackagePages pkg="tenant-mysql" />
     </>
   );
 }

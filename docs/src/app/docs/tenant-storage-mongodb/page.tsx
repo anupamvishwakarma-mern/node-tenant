@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { About, Theory } from "@/components/About";
+import { PackagePages } from "@/components/PackagePages";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Explain } from "@/components/Explain";
 import { storageIndex, storageNative, tenantJs } from "@/content/snippets";
@@ -14,6 +16,8 @@ export default function Page() {
         tenant-mongoose handles that.
       </p>
       <CodeBlock title="terminal" code="npm install @node-tenant/tenant-core @node-tenant/tenant-storage-mongodb" />
+
+      <About page="tenant-storage-mongodb" />
 
       <h2 id="mongoose">mongooseStorage() — with Mongoose</h2>
       <CodeBlock title="tenant.js" code={tenantJs} />
@@ -44,6 +48,10 @@ export default function Page() {
         already has duplicate slugs. Fix the data, then run <code>await storage.ensureIndexes()</code> to see the exact
         error. To manage indexes yourself, pass <code>{'{ autoIndex: false }'}</code>.
       </p>
+
+      <Theory page="tenant-storage-mongodb" />
+
+      <PackagePages pkg="tenant-storage-mongodb" />
     </>
   );
 }

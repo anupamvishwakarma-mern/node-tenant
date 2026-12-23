@@ -35,6 +35,7 @@ export const MONGO_STORAGE_INDEXES: ReadonlyArray<{
   unique?: boolean;
 }> = [
   { collection: 'tenants', keys: { slug: 1 }, unique: true },
+  { collection: 'tenant_organizations', keys: { slug: 1 }, unique: true },
   { collection: 'tenant_domains', keys: { domain: 1 }, unique: true },
   { collection: 'resource_shares', keys: { resourceType: 1, resourceId: 1, targetTenantId: 1 } },
   { collection: 'audit_logs', keys: { tenantId: 1, createdAt: -1 } },
@@ -80,7 +81,7 @@ export function createMongoStorage(source: DbSource, options: MongoStorageOption
       autoIndexPromise ??= buildIndexes(db).catch((err: unknown) => {
         process.emitWarning(
           `Could not create indexes (${(err as Error)?.message ?? String(err)}). ` +
-            'Duplicate tenant slugs are NOT prevented. Fix the data, then call storage.ensureIndexes().',
+            'Duplicate tenant and organization slugs are NOT prevented. Fix the data, then call storage.ensureIndexes().',
           { code: 'NODE_TENANT_INDEX', type: 'TenantStorageWarning' },
         );
       });
@@ -131,11 +132,26 @@ export function createMongoStorage(source: DbSource, options: MongoStorageOption
       return doc ? strip(doc) as unknown as Tenant : null;
     },
     async updateTenant(tenantId, data) {
-      await (await tenants()).updateOne({ id: tenantId }, { $set: { ...data, updatedAt: new Date() } });
+      // null / undefined CLEAR a field (e.g. detachTenant sets organizationId: null).
+      const $set: Record<string, unknown> = { updatedAt: new Date() };
+      const $unset: Record<string, ''> = {};
+      for (const [k, v] of Object.entries(data)) {
+        if (k === 'id' || k === '_id') continue;
+        if (v === null || v === undefined) $unset[k] = '';
+        else $set[k] = v;
+      }
+      await (await tenants()).updateOne(
+        { id: tenantId },
+        Object.keys($unset).length ? { $set, $unset } : { $set },
+      );
       const doc = await (await tenants()).findOne({ id: tenantId });
       return strip(doc!) as unknown as Tenant;
     },
     async deleteTenant(tenantId) {
+      // Everything that points to the tenant goes first. The audit log stays.
+      await (await domains()).deleteMany({ tenantId });
+      await (await shares()).deleteMany({ $or: [{ ownerTenantId: tenantId }, { targetTenantId: tenantId }] });
+      await (await rels()).deleteMany({ $or: [{ sourceTenantId: tenantId }, { targetTenantId: tenantId }] });
       await (await tenants()).deleteOne({ id: tenantId });
     },
     async listTenants(filter) {
@@ -166,7 +182,7 @@ export function createMongoStorage(source: DbSource, options: MongoStorageOption
     },
 
     async createDomain(data) {
-      const doc = { id: id(), ...data, createdAt: new Date() };
+      const doc = { id: id(), ...data, domain: data.domain.toLowerCase(), createdAt: new Date() };
       try {
         await (await domains()).insertOne({ _id: doc.id as any, ...doc });
       } catch (err) {
@@ -176,7 +192,7 @@ export function createMongoStorage(source: DbSource, options: MongoStorageOption
       return strip(doc) as unknown as TenantDomain;
     },
     async getDomainByHost(host) {
-      const doc = await (await domains()).findOne({ domain: host });
+      const doc = await (await domains()).findOne({ domain: host.toLowerCase() });
       return doc ? strip(doc) as unknown as TenantDomain : null;
     },
     async deleteDomain(domainId) {

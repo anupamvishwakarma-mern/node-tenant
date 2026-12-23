@@ -8,6 +8,8 @@
 npm install @node-tenant/tenant-core @node-tenant/tenant-mongoose mongoose
 ```
 
+> **tenant-mongoose or tenant-mongodb?** Use this package for Mongoose models. Use `@node-tenant/tenant-mongodb` for the adapter (tenant list, `tenant.db()`, one database per tenant). Many apps use both — see [MongoDB: which package?](../../README.md#mongodb-which-package).
+
 Tested with Mongoose 8 and 9. There are two ways to keep tenants apart:
 
 | Export | Strategy | What it does |

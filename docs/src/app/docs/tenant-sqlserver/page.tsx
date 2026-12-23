@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { About, Theory } from "@/components/About";
+import { PackagePages } from "@/components/PackagePages";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Explain } from "@/components/Explain";
 import { SqlAdapterReference } from "@/components/SqlAdapterReference";
@@ -20,6 +22,8 @@ export default function Page() {
       </p>
       <CodeBlock title="terminal" code={installSqlServer} />
       <Explain>Install the core, this adapter and the <code>mssql</code> driver.</Explain>
+
+      <About page="tenant-sqlserver" />
 
       <h2 id="setup">Setup</h2>
       <CodeBlock title="tenant.js" code={setupSqlServer} />
@@ -97,6 +101,10 @@ export default function Page() {
         <code>createTenant(&#123; storage, database &#125;)</code>. Most apps should use{" "}
         <code>createSqlServerAdapter</code> instead.
       </p>
+
+      <Theory page="tenant-sqlserver" />
+
+      <PackagePages pkg="tenant-sqlserver" />
     </>
   );
 }

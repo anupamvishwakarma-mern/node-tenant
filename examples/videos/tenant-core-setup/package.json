@@ -1,0 +1,14 @@
+{
+  "name": "tenant-core-demo",
+  "private": true,
+  "type": "module",
+  "description": "Demo for the tenant-core video: every tenant-core feature, running in memory",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test --test-reporter=spec test/*.test.js"
+  },
+  "dependencies": {
+    "@node-tenant/tenant-core": "^0.3.1",
+    "express": "^5.3.0"
+  }
+}

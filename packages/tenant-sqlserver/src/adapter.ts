@@ -31,15 +31,17 @@ function toResult(r: sql.IResult<Record<string, unknown>>): SqlResult {
   return { rows: (r.recordset ?? []) as Record<string, unknown>[], affected: (r.rowsAffected ?? []).reduce((a, b) => a + b, 0) };
 }
 
-/** Build the SQL Server dialect for the shared SQL engine. */
-export function createSqlServerDialect(connection: string): SqlDialect<ConnectionPool> {
-  const base = parseSqlServerUrl(connection);
+/** Build the SQL Server dialect for the shared SQL engine, from a URL or an `mssql` config. */
+export function createSqlServerDialect(connection: string | MssqlConfig): SqlDialect<ConnectionPool> {
+  const base = typeof connection === 'string' ? parseSqlServerUrl(connection) : connection;
   const pools = new Map<string, Promise<ConnectionPool>>(); // '' = main database
   const open = (database?: string) => {
     const key = database ?? '';
     let p = pools.get(key);
     if (!p) {
-      p = new sql.ConnectionPool({ ...base, ...(database ? { database } : {}) }).connect();
+      const pool = new sql.ConnectionPool({ ...base, ...(database ? { database } : {}) });
+      pool.on('error', () => undefined); // a lost idle connection must not stop the process; the pool replaces it
+      p = pool.connect();
       p.catch(() => pools.delete(key));
       pools.set(key, p);
     }
@@ -76,6 +78,21 @@ export function createSqlServerDialect(connection: string): SqlDialect<Connectio
       for (const s of statements) await run(s);
     });
 
+  /**
+   * Run slow work on its own connection without a time limit. mssql stops a normal request after 15 seconds:
+   * too short for a migration on a big table, or for CREATE DATABASE on a busy server.
+   */
+  async function noTimeLimit(database: string | undefined, sqlText: string): Promise<void> {
+    const one = new sql.ConnectionPool({ ...base, ...(database ? { database } : {}), requestTimeout: 0, pool: { max: 1, min: 0 } });
+    one.on('error', () => undefined);
+    await one.connect();
+    try {
+      await one.request().batch(sqlText);
+    } finally {
+      await one.close();
+    }
+  }
+
   const dialect: SqlDialect<ConnectionPool> = {
     name: 'sqlserver',
     displayName: 'SQL Server',
@@ -90,7 +107,8 @@ export function createSqlServerDialect(connection: string): SqlDialect<Connectio
     qi,
     table,
     param: (i) => `@p${i}`,
-    limit: (n) => ` OFFSET 0 ROWS FETCH NEXT ${n} ROWS ONLY`,
+    // FETCH NEXT 0 is an error in SQL Server, so limit 0 skips every row instead
+    limit: (n) => (Number(n) === 0 ? ' OFFSET 9223372036854775807 ROWS FETCH NEXT 1 ROWS ONLY' : ` OFFSET 0 ROWS FETCH NEXT ${n} ROWS ONLY`),
     forUpdate: { tableHint: 'WITH (UPDLOCK, ROWLOCK)' },
     jsonParam: (p) => p,
     parseJson: (v) => (typeof v === 'string' ? JSON.parse(v) : (v as Record<string, unknown>)),
@@ -155,6 +173,14 @@ export function createSqlServerDialect(connection: string): SqlDialect<Connectio
     async createSchema(name) {
       assertSafeSqlName(name);
       const user = migrator(name);
+      // Look first: a login without CREATE rights may use a schema that is already there.
+      const { rows } = await dialect.query(
+        { kind: 'main' },
+        `SELECT SCHEMA_ID(@p1) AS id, USER_ID(@p2) AS migrator, HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'ALTER ANY USER') AS canAdd`,
+        [name, user],
+      );
+      const found = rows[0]!;
+      if (found['id'] != null && (found['migrator'] != null || !found['canAdd'])) return;
       await ddl({ kind: 'main' }, [
         `IF SCHEMA_ID(N'${name}') IS NULL EXEC('CREATE SCHEMA ${qi(name)}')`,
         // A login-less user whose default schema is this tenant's schema: migrations run AS this user,
@@ -183,7 +209,14 @@ export function createSqlServerDialect(connection: string): SqlDialect<Connectio
     },
     async createDatabase(name) {
       assertSafeSqlName(name);
-      await dialect.query({ kind: 'main' }, `IF DB_ID(N'${name}') IS NULL CREATE DATABASE ${qi(name)}`); // not in a transaction
+      try {
+        // One at a time between servers: parallel CREATE DATABASE can fail with an error that has no number.
+        // The lock ends with this connection.
+        const lock = "EXEC sp_getapplock @Resource = 'node_tenant_create_database', @LockMode = 'Exclusive', @LockOwner = 'Session';";
+        await noTimeLimit(undefined, `${lock} IF DB_ID(N'${name}') IS NULL CREATE DATABASE ${qi(name)}`); // not in a transaction
+      } catch (err) {
+        if ((err as { number?: number } | null)?.number !== 1801) throw err; // 1801: created concurrently
+      }
     },
     async dropDatabase(name) {
       assertSafeSqlName(name);
@@ -192,8 +225,8 @@ export function createSqlServerDialect(connection: string): SqlDialect<Connectio
         pools.delete(name);
         await (await p).close();
       }
-      await dialect.query(
-        { kind: 'main' },
+      await noTimeLimit(
+        undefined,
         `IF DB_ID(N'${name}') IS NOT NULL BEGIN
            ALTER DATABASE ${qi(name)} SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
            DROP DATABASE ${qi(name)};
@@ -202,16 +235,11 @@ export function createSqlServerDialect(connection: string): SqlDialect<Connectio
     },
 
     async runMigration(target, sqlText) {
-      if (target.kind !== 'schema') {
-        await (await poolFor(target)).request().batch(sqlText);
-        return;
-      }
-      // Dedicated connection: an impersonated (EXECUTE AS) connection never returns to the shared pool.
-      const one = await new sql.ConnectionPool({ ...base, pool: { max: 1, min: 0 } }).connect();
-      try {
-        await one.request().batch(`EXECUTE AS USER = N'${migrator(target.name)}';\n${sqlText}\n;REVERT;`);
-      } finally {
-        await one.close();
+      if (target.kind === 'schema') {
+        // An impersonated (EXECUTE AS) connection must never return to the shared pool.
+        await noTimeLimit(undefined, `EXECUTE AS USER = N'${migrator(target.name)}';\n${sqlText}\n;REVERT;`);
+      } else {
+        await noTimeLimit(target.kind === 'database' ? assertSafeSqlName(target.name) : undefined, sqlText);
       }
     },
     ensureMigrationsTable: (target) =>
@@ -225,6 +253,30 @@ export function createSqlServerDialect(connection: string): SqlDialect<Connectio
       const e = err as { number?: number; originalError?: { info?: { number?: number } } } | null;
       const n = e?.number ?? e?.originalError?.info?.number;
       return n === 2627 || n === 2601;
+    },
+    isMissingTable: (err) => (err as { number?: number } | null)?.number === 208,
+    async mainNames() {
+      const r = await dialect.query({ kind: 'main' }, 'SELECT DB_NAME() AS [database], SCHEMA_NAME() AS [schema]');
+      return r.rows[0] as { database: string; schema: string };
+    },
+    async migrationLock(key, fn) {
+      const lock = new sql.Transaction(await poolFor({ kind: 'main' })); // the lock lives as long as this transaction
+      await lock.begin();
+      try {
+        // Short waits in a loop: one long wait would hit the 15 second request timeout of mssql.
+        for (let status = -1; status < 0; ) {
+          const r = await new sql.Request(lock)
+            .input('key', `node_tenant_migrate:${key}`)
+            .query(
+              "DECLARE @r INT; EXEC @r = sp_getapplock @Resource = @key, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000; SELECT @r AS status",
+            );
+          status = r.recordset[0].status as number;
+          if (status < -1) throw new Error(`[tenant-sqlserver] Could not get the migration lock (sp_getapplock: ${status}).`);
+        }
+        return await fn();
+      } finally {
+        await lock.rollback().catch(() => undefined); // nothing to save: it only held the lock
+      }
     },
     async close() {
       for (const p of pools.values()) await (await p).close().catch(() => undefined);

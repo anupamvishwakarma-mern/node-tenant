@@ -1,0 +1,18 @@
+💻 CODE FROM THIS VIDEO
+
+📦 Install:
+npm install express mongoose @node-tenant/tenant-core @node-tenant/tenant-mongoose @node-tenant/tenant-storage-mongodb
+
+tenant.js (your whole multi-tenant setup):
+
+// tenant.js — your whole multi-tenant setup
+import { createTenant } from '@node-tenant/tenant-core';
+import { mongooseStorage } from '@node-tenant/tenant-storage-mongodb';
+
+export const tenant = createTenant({
+  strategy: 'tenantId',       // one shared database
+  resolver: 'subdomain',      // acme.myapp.com → tenant "acme"
+  storage: mongooseStorage(), // where tenant records are saved
+});
+
+👉 All 7 files, with the steps: https://github.com/anupamvishwakarma-mern/node-tenant/tree/main/examples/videos/tenant-mongoose-setup

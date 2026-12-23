@@ -14,7 +14,7 @@ import {
   aiRedact,
 } from "@/content/snippets";
 
-export const metadata: Metadata = { title: "Hide, redact, definitions, knowledge, writes — tenant-ai — node-tenant" };
+export const metadata: Metadata = { title: "Hide, redact, definitions, knowledge, writes — @node-tenant/ai — node-tenant" };
 
 export default function AiFeaturesPage() {
   return (
@@ -69,13 +69,13 @@ export default function AiFeaturesPage() {
       </p>
       <CodeBlock title="definitions.js" code={aiDefinitions} />
       <Explain>
-        The AI sent <code>definition: &apos;company user&apos;</code>. tenant-ai turned it into a checked filter and ran
+        The AI sent <code>definition: &apos;company user&apos;</code>. @node-tenant/ai turned it into a checked filter and ran
         it for Acme.
       </Explain>
       <p>
         A definition looks like <code>Model where field = value and field2 &gt; 10</code>. It also understands{" "}
         <code>in (a, b)</code>, <code>is null</code>, <code>contains</code> and <code>in last 30 days</code>. It has no{" "}
-        <code>or</code>: write two definitions. tenant-ai checks every definition when your app starts:
+        <code>or</code>: write two definitions. @node-tenant/ai checks every definition when your app starts:
       </p>
       <CodeBlock title="definition-bad.js" code={aiDefinitionBad} />
       <Explain>A definition may not use the tenant field. The app refuses to start, so the mistake never reaches users.</Explain>

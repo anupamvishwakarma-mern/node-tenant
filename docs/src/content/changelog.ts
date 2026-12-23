@@ -1,0 +1,165 @@
+/**
+ * The public changelog, newest first. Written for users: 2 to 4 short points per group.
+ * Add a release only AFTER it is on npm. For a security fix, say what was wrong and which versions
+ * are affected, never how to attack it. The text supports `code`, **bold** and [links](/docs/...).
+ */
+export type Release = {
+  /** Used in the address: /docs/changelog#<id> */
+  id: string;
+  date: string;
+  title: string;
+  /** The packages in this release, and their new version. */
+  versions: Array<[pkg: string, version: string]>;
+  added?: string[];
+  fixed?: string[];
+  /** What the reader must do or check before updating. */
+  update: string[];
+};
+
+export const releases: Release[] = [
+  {
+    id: "2026-12-22",
+    date: "22 December 2026",
+    title: "Stronger tenant isolation",
+    versions: [
+      ["tenant-core", "0.3.1"],
+      ["tenant-prisma", "0.3.0"],
+      ["tenant-mongoose", "0.3.0"],
+      ["tenant-mongodb", "0.2.2"],
+      ["tenant-postgres", "0.2.2"],
+      ["tenant-mysql", "0.2.2"],
+      ["tenant-sqlserver", "0.2.2"],
+      ["tenant-storage-mongodb", "0.2.2"],
+      ["tenant-storage-prisma", "0.2.2"],
+    ],
+    added: [
+      "Several servers can start and migrate together. Each migration file runs once.",
+      "Deleting a tenant also removes its domains, shares and relationships.",
+      "Upload middleware such as `multer` works after `tenant.middleware()`.",
+      "Your app keeps running when PostgreSQL restarts, and connects by itself when MongoDB starts late.",
+    ],
+    fixed: [
+      "**Security update, tenant-prisma 0.2.1 and older:** relations now stay inside one tenant.",
+      "**Security update, tenant-mongoose 0.2.1 and older:** a document now always stays in its tenant when you save or update it.",
+      "**Security update, tenant-postgres and tenant-sqlserver 0.2.1 and older:** the older `createPostgresDatabaseAdapter()` and `createSQLServerDatabaseAdapter()` now keep tenant work out of the main database.",
+    ],
+    update: [
+      "A filter that names another tenant now throws. Remove `tenantId` from your filters: the current tenant is added for you.",
+      "tenant-prisma: [check your existing links once](/docs/tenant-prisma/production#advanced-notes-2).",
+      "Do you use one of the two older functions with `database` tenants, without `getTenantPool`? Look for tenant tables in your main database. See the notes for [PostgreSQL](/docs/tenant-postgres/troubleshooting#upgrading) and [SQL Server](/docs/tenant-sqlserver/troubleshooting#upgrading).",
+      "tenant-mongodb: an `undefined` filter value now matches nothing. Use `null` to find documents without a field.",
+    ],
+  },
+  {
+    id: "2026-12-21",
+    date: "21 December 2026",
+    title: "Organizations",
+    versions: [
+      ["tenant-core", "0.3.0"],
+      ["tenant-express", "0.1.4"],
+      ["tenant-mongodb", "0.2.1"],
+      ["tenant-mongoose", "0.2.1"],
+      ["tenant-storage-mongodb", "0.2.1"],
+      ["tenant-postgres", "0.2.1"],
+      ["tenant-mysql", "0.2.1"],
+      ["tenant-sqlserver", "0.2.1"],
+      ["tenant-prisma", "0.2.1"],
+      ["tenant-storage-prisma", "0.2.1"],
+    ],
+    added: [
+      "**Organizations:** group many tenants under one company. See [Organizations](/docs/organizations).",
+      "**Organization admins:** one person can switch between the tenants of their company. Every switch is checked and logged.",
+      "`tenantCacheKey()` puts the tenant into your cache keys, so cached data never mixes.",
+    ],
+    fixed: [
+      "tenant-postgres: deleting a tenant with its own database now waits until all connections are closed.",
+      "tenant-storage-mongodb: `updateTenant()` with `null` now removes the field.",
+    ],
+    update: [
+      "`deleteOrganization(id)` now refuses while the organization has tenants. Pass `{ detachTenants: true }` to take them out first.",
+      "Organization slugs must be unique and follow the tenant slug rules. Rename `acme-group` to `acme_group`.",
+      "Unknown organization ids now throw `OrganizationNotFoundError`.",
+    ],
+  },
+  {
+    id: "2026-12-09",
+    date: "9 December 2026",
+    title: "Prisma packages",
+    versions: [
+      ["tenant-prisma", "0.2.0"],
+      ["tenant-storage-prisma", "0.2.0"],
+    ],
+    added: [
+      "**First release of tenant-prisma.** Every Prisma query is limited to the current tenant. Works with Prisma 5, 6 and 7.",
+      "tenant-storage-prisma is no longer a preview.",
+    ],
+    fixed: [
+      "tenant-storage-prisma: `deleteTenant()` was blocked by the audit log. It works now, and the audit log stays.",
+      "tenant-storage-prisma: a slug or domain that is taken gives a clear error message.",
+    ],
+    update: [
+      "Did you use tenant-storage-prisma before? Copy its `schema.prisma` models again. Then run `prisma db push` or a migration.",
+    ],
+  },
+  {
+    id: "2026-12-01",
+    date: "1 December 2026",
+    title: "SQL databases",
+    versions: [
+      ["tenant-postgres", "0.2.0"],
+      ["tenant-mysql", "0.2.0"],
+      ["tenant-sqlserver", "0.2.0"],
+    ],
+    added: [
+      "`createPostgresAdapter()`, with all three strategies and SQL migrations.",
+      "**First release of tenant-mysql and tenant-sqlserver**, with `createMysqlAdapter()` and `createSqlServerAdapter()`.",
+      "The same `tenant.db()` code works on every database. See [Switching Databases](/docs/switching-databases).",
+    ],
+    fixed: [
+      "**Security:** the older `createPostgresDatabaseAdapter()` now checks the tenant slug before every SQL statement. Update if you use tenant-postgres 0.1.0.",
+    ],
+    update: ["Nothing must change in your code. The older functions still exist, but new apps should use the new ones."],
+  },
+  {
+    id: "2026-11-29",
+    date: "29 November 2026",
+    title: "One setup for every app",
+    versions: [
+      ["tenant-core", "0.2.0"],
+      ["tenant-express", "0.1.3"],
+      ["tenant-mongodb", "0.2.0"],
+      ["tenant-mongoose", "0.2.0"],
+      ["tenant-storage-mongodb", "0.2.0"],
+    ],
+    added: [
+      "`createTenant()` sets up everything in one call, with `tenant.middleware()` for Express.",
+      "tenant-mongoose: `tenantIdPlugin` filters all queries in a shared database.",
+      "tenant-mongodb: `createMongoAdapter()`. tenant-storage-mongodb: `mongooseStorage()`.",
+      "`deleteTenant(id, { deleteData: true })` also deletes the data of the tenant.",
+    ],
+    fixed: [
+      "**Security:** a share that has expired no longer gives access. Update if you share data between tenants.",
+      "tenant-storage-mongodb: two requests at the same time could create the same slug twice. A unique index now stops this.",
+      "tenant-mongoose: `createConnectionPool` now works in projects that use `import`.",
+    ],
+    update: [
+      "Tenant slugs are now checked. Only `a-z`, `0-9` and `_` are allowed, up to 50 characters. Slugs with dashes or capital letters are refused on create and update.",
+      "Does your tenant list hold the same slug twice? Fix that first, or the unique index can't be created.",
+    ],
+  },
+  {
+    id: "first-versions",
+    date: "July and August 2026",
+    title: "First versions (0.1)",
+    versions: [
+      ["tenant-core", "0.1.0 to 0.1.2"],
+      ["tenant-express", "0.1.0 to 0.1.2"],
+      ["tenant-mongodb", "0.1.0 to 0.1.3"],
+      ["tenant-mongoose", "0.1.0 to 0.1.3"],
+      ["tenant-storage-mongodb", "0.1.0 to 0.1.3"],
+      ["tenant-postgres", "0.1.0"],
+      ["tenant-storage-prisma", "0.1.0 to 0.1.2"],
+    ],
+    update: ["There are no detailed notes for these versions. Use a newer version."],
+  },
+];

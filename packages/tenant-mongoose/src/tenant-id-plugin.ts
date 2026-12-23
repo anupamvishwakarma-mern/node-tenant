@@ -92,6 +92,28 @@ function crossTenantError(field: string, value: unknown, tenantId: string): Erro
 }
 
 /**
+ * Limit a filter to the current tenant. A filter that asks for another tenant throws: replacing the value
+ * would run the query, for example a delete, on the current tenant's documents.
+ */
+function ownFilter(filter: unknown, field: string, tenantId: string): AnyRecord {
+  const f = (filter as AnyRecord | undefined) ?? {};
+  const given = f[field];
+  if (given !== undefined) {
+    const ops = Object.entries(Object.getPrototypeOf(given ?? 0) === Object.prototype ? (given as AnyRecord) : { $eq: given });
+    const [op, v] = ops[0] ?? [];
+    const ids = op === '$in' && Array.isArray(v) ? v : [v]; // populate() writes { $in: [id] }
+    const known = ops.length === 1 && (op === '$eq' || op === '$in');
+    if (!known || !ids.length || ids.some((id) => String(id) !== tenantId)) {
+      throw new Error(
+        `[tenant-mongoose] Refusing a filter on another ${field} while the current tenant is ${tenantId}. ` +
+          `Remove ${field} from the filter, or use runAsTenant() for the other tenant.`,
+      );
+    }
+  }
+  return { ...f, [field]: tenantId };
+}
+
+/**
  * Throw if an update document would move a record to another tenant or remove its tenant field.
  * Handles classic updates (`{ $set: … }`), plain replacement-style objects and update pipelines (arrays).
  */
@@ -99,8 +121,19 @@ function guardUpdate(update: unknown, field: string, tenantId: string): void {
   if (!update || typeof update !== 'object') return;
   if (Array.isArray(update)) {
     // Aggregation-pipeline update: refuse any stage that mentions the tenant field (fail closed).
-    if (JSON.stringify(update).includes(JSON.stringify(field))) {
+    const text = JSON.stringify(update);
+    if (text.includes(`"${field}"`) || text.includes(`"${field}.`)) {
       throw new Error(`[tenant-mongoose] Refusing an update pipeline that touches ${field}.`);
+    }
+    // These replace the whole document, so the new tenant id can come from inside another field.
+    for (const stage of update as AnyRecord[]) {
+      for (const op of ['$replaceRoot', '$replaceWith']) {
+        if (stage && op in stage) throw new Error(`[tenant-mongoose] Refusing ${op} in an update pipeline.`);
+      }
+      // { $project: { name: 1 } } keeps only `name`, so it would remove the tenant field.
+      if (Object.entries((stage?.['$project'] as AnyRecord | undefined) ?? {}).some(([k, v]) => k !== '_id' && v !== 0 && v !== false)) {
+        throw new Error(`[tenant-mongoose] Refusing $project in an update pipeline: it would remove ${field}. Use $unset.`);
+      }
     }
     return;
   }
@@ -113,6 +146,10 @@ function guardUpdate(update: unknown, field: string, tenantId: string): void {
   }
   if ($unset && field in $unset) {
     throw new Error(`[tenant-mongoose] Refusing to $unset ${field}.`);
+  }
+  // { $rename: { other: 'tenantId' } } would copy the value of another field into the tenant field.
+  if (Object.values((u['$rename'] as AnyRecord | undefined) ?? {}).some((to) => String(to) === field)) {
+    throw new Error(`[tenant-mongoose] Refusing to $rename a field to ${field}.`);
   }
   for (const op of ['$rename', '$inc', '$push', '$pull', '$addToSet', '$currentDate', '$mul', '$min', '$max']) {
     const part = u[op] as AnyRecord | undefined;
@@ -133,7 +170,7 @@ function stampDocument(doc: AnyRecord, field: string, tenantId: string): void {
  * - Adds a `tenantId` field to the schema.
  * - New documents get `tenantId` from the current tenant automatically.
  * - Every find / count / update / delete / aggregate is filtered by `tenantId`.
- * - Writing a different tenant's id throws.
+ * - Writing a different tenant's id, or filtering by it, throws.
  *
  * Usage:
  *   const NoteSchema = new mongoose.Schema({ text: String });
@@ -151,23 +188,31 @@ export function tenantIdPlugin(schema: Schema, options: TenantIdPluginOptions = 
 
   if (options.deleteWithTenant ?? true) trackForCleanup(schema);
 
-  // New documents: fill tenantId before validation (so `required` passes).
-  schema.pre('validate', function (this: AnyRecord & { isNew: boolean; isModified(p: string): boolean }) {
+  // New documents: fill tenantId. Existing ones: refuse to save another tenant's document.
+  function guardDocument(this: AnyRecord & { isNew: boolean; $where?: AnyRecord; isModified(path: string): boolean }) {
     const tenantId = tenantIdOrThrow(strict, 'Saving a document');
     if (!tenantId) return;
+    // Mongoose updates by _id only. The field may not be loaded (select('name')), so the database must check it too.
+    if (!this.isNew) this.$where = { ...this.$where, [field]: tenantId };
     const current = this[field];
     if (current === undefined || current === null || current === '') {
       if (this.isNew) this[field] = tenantId;
+      else if (this.isModified(field)) throw new Error(`[tenant-mongoose] Refusing to remove ${field}.`);
       return;
     }
     if (String(current) !== tenantId) throw crossTenantError(field, current, tenantId);
-  });
+  }
+  // Before validation, so `required` passes. Again before saving, because
+  // save({ validateBeforeSave: false }) skips the validate hooks.
+  schema.pre('validate', guardDocument);
+  schema.pre('save', guardDocument);
 
   // Queries: always add { tenantId } to the filter.
   for (const op of QUERY_OPS) {
     schema.pre(op as 'find', function (this: any) {
       const tenantId = tenantIdOrThrow(strict, `${op}()`);
       if (!tenantId) return;
+      ownFilter(this.getFilter(), field, tenantId);
 
       const update = typeof this.getUpdate === 'function' ? (this.getUpdate() as AnyRecord | null) : null;
       if (update) {
@@ -238,18 +283,18 @@ export function tenantIdPlugin(schema: Schema, options: TenantIdPluginOptions = 
               case 'updateOne':
               case 'updateMany':
                 guardUpdate(b['update'], field, tenantId);
-                b['filter'] = { ...((b['filter'] as AnyRecord) ?? {}), [field]: tenantId };
+                b['filter'] = ownFilter(b['filter'], field, tenantId);
                 break;
               case 'replaceOne': {
                 const replacement = (b['replacement'] as AnyRecord) ?? {};
                 stampDocument(replacement, field, tenantId);
                 b['replacement'] = replacement;
-                b['filter'] = { ...((b['filter'] as AnyRecord) ?? {}), [field]: tenantId };
+                b['filter'] = ownFilter(b['filter'], field, tenantId);
                 break;
               }
               case 'deleteOne':
               case 'deleteMany':
-                b['filter'] = { ...((b['filter'] as AnyRecord) ?? {}), [field]: tenantId };
+                b['filter'] = ownFilter(b['filter'], field, tenantId);
                 break;
               default:
                 throw new Error(`[tenant-mongoose] bulkWrite operation "${kind}" is not supported by tenantIdPlugin.`);

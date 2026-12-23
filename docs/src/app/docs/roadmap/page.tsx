@@ -16,7 +16,7 @@ export default function RoadmapPage() {
         <Link href="/docs/quick-start">5 stable packages</Link> before it is released.
       </p>
 
-      <h2 id="tenant-ai">Flagship: tenant-ai</h2>
+      <h2 id="tenant-ai">Flagship: @node-tenant/ai</h2>
       <TenantAiCard />
 
       <h2 id="packages">Packages</h2>

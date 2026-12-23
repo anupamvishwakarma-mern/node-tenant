@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { About, Theory } from "@/components/About";
+import { PackagePages } from "@/components/PackagePages";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Explain } from "@/components/Explain";
 import {
@@ -25,13 +27,15 @@ import {
 export const metadata: Metadata = { title: "tenant-prisma — node-tenant" };
 
 const rows: Array<[string, string]> = [
-  ["findMany, findFirst, findUnique (+ OrThrow), count, aggregate, groupBy", "Adds the current tenant to where. The current tenant always wins."],
+  ["findMany, findFirst, findUnique (+ OrThrow), count, aggregate, groupBy", "Adds the current tenant to where. Filtering by another tenant's id throws."],
   ["create, createMany, createManyAndReturn", "Sets tenantId. Another tenant's id throws."],
-  ["update, updateMany, upsert, delete, deleteMany", "Only the current tenant's rows. Changing tenantId throws."],
+  ["update, updateMany, updateManyAndReturn, upsert, delete, deleteMany", "Only the current tenant's rows. Changing tenantId throws."],
   ["Nested create / connect / connectOrCreate", "Children get the tenant. Connecting another tenant's row throws."],
+  ["Foreign keys (authorId: '…')", "An id of another tenant's row throws."],
+  ["include / select of a relation", "Only the current tenant's rows. Another tenant's row is null."],
   ["Interactive db.$transaction(async (tx) => …)", "tx is filtered too."],
   ["Any query without a tenant", "Throws."],
-  ["Tables without tenantId, and the tenant list tables", "Never filtered."],
+  ["Tables without tenantId, and the tenant list tables", "Their own rows are never filtered. Related tenant rows are."],
 ];
 
 export default function TenantPrismaPage() {
@@ -46,6 +50,8 @@ export default function TenantPrismaPage() {
         <code>tenant-storage-prisma</code> saves the list of tenants. Not using Prisma? See{" "}
         <Link href="/docs/database-support">Database support</Link>.
       </p>
+
+      <About page="tenant-prisma" />
 
       <h2 id="setup">Setup (Express + Prisma + PostgreSQL)</h2>
       <p>
@@ -168,6 +174,10 @@ export default function TenantPrismaPage() {
         <strong>Not filtered:</strong> raw SQL (<code>$queryRaw</code>, <code>$executeRaw</code>) and the plain{" "}
         <code>prisma</code> client.
       </p>
+
+      <Theory page="tenant-prisma" />
+
+      <PackagePages pkg="tenant-prisma" />
 
       <h2 id="status">Status</h2>
       <ul>

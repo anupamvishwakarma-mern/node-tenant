@@ -1,6 +1,6 @@
 {
   "name": "example-express-mongodb-mongoose",
-  "version": "0.0.2",
+  "version": "0.0.4",
   "private": true,
   "description": "5-minute quick start: Express + MongoDB (Mongoose) + tenantId strategy",
   "type": "module",

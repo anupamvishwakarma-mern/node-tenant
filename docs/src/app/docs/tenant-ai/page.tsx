@@ -1,19 +1,19 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowDown } from "lucide-react";
-import { ComingSoonBadge } from "@/components/ComingSoon";
+import { BetaBadge } from "@/components/ComingSoon";
 import { tenantAi } from "@/content/tenant-ai";
 import { aiPages } from "@/components/AiDocs";
 
 export const metadata: Metadata = {
-  title: "tenant-ai (coming soon) — node-tenant",
+  title: "@node-tenant/ai (beta) — node-tenant",
   description: "A secure data gateway: your own AI answers questions about one tenant's data, without database access.",
 };
 
 const flow = [
   { title: "User asks", detail: "\"How many open orders do we have?\" (tenant acme, found by tenant.middleware())" },
   { title: "Your AI", detail: "Sends a structured question. It has no database access." },
-  { title: "tenant-ai gateway", detail: "Checks fields, limits and permissions. Adds tenant acme from the request." },
+  { title: "@node-tenant/ai gateway", detail: "Checks fields, limits and permissions. Adds tenant acme from the request." },
   { title: "Your database", detail: "Runs a read-only query for acme only" },
   { title: "Answer", detail: "Built only from acme's allowed fields" },
 ];
@@ -22,7 +22,7 @@ export default function TenantAiPage() {
   return (
     <>
       <div className="mb-2 flex flex-wrap gap-2">
-        <ComingSoonBadge />
+        <BetaBadge />
         <span className="rounded-full bg-[#087ea4] px-2.5 py-0.5 text-xs font-semibold text-white">Flagship</span>
       </div>
       <h1>@node-tenant/ai</h1>
@@ -37,7 +37,7 @@ export default function TenantAiPage() {
       <p>
         Soon almost every SaaS will want an AI chatbot on its customers&apos; data. Calling an AI model is the small
         part. The hard part: Company A&apos;s chatbot must <strong>never</strong>{" "}see Company B&apos;s data. One
-        mistake is a data leak. With tenant-ai, the AI never gets your database. Plain code checks every request, so
+        mistake is a data leak. With @node-tenant/ai, the AI never gets your database. Plain code checks every request, so
         isolation never depends on what the AI says.
       </p>
 
@@ -65,8 +65,9 @@ export default function TenantAiPage() {
 
       <h2 id="status">Status</h2>
       <p>
-        tenant-ai is <strong>not released</strong>. All parts are built and tested on MongoDB, SQLite, PostgreSQL, MySQL
-        and SQL Server, but the package is not on npm yet. You can read the docs now:
+        @node-tenant/ai is a <strong>beta</strong> on npm: <code>npm install @node-tenant/ai@beta</code>. All parts are
+        built and tested on MongoDB, SQLite, PostgreSQL, MySQL and SQL Server. The API can still change before 1.0, so
+        pin the exact version in production. Read on:
       </p>
       <ul>
         {aiPages.slice(1).map((p) => (

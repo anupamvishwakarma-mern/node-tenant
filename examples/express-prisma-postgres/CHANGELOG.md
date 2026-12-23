@@ -1,5 +1,25 @@
 # example-express-prisma-postgres
 
+## 0.0.5
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @node-tenant/tenant-core@0.3.1
+  - @node-tenant/tenant-prisma@0.3.0
+  - @node-tenant/tenant-storage-prisma@0.2.2
+
+## 0.0.4
+
+### Patch Changes
+
+- Updated dependencies [a772f0b]
+  - @node-tenant/tenant-core@0.3.0
+  - @node-tenant/tenant-prisma@0.2.1
+  - @node-tenant/tenant-storage-prisma@0.2.1
+
 ## 0.0.3
 
 ### Patch Changes
