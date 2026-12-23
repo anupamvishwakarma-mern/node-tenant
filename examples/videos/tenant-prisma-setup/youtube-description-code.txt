@@ -1,0 +1,19 @@
+💻 CODE FROM THIS VIDEO
+
+📦 Install:
+npm install express @prisma/client @node-tenant/tenant-core @node-tenant/tenant-prisma @node-tenant/tenant-storage-prisma
+
+tenant.js (your whole multi-tenant setup):
+
+// tenant.js — your whole multi-tenant setup
+import { createTenant } from '@node-tenant/tenant-core';
+import { createPrismaStorage } from '@node-tenant/tenant-storage-prisma';
+import { prisma } from './db.js';
+
+export const tenant = createTenant({
+  strategy: 'tenantId',                 // one database, a tenantId on every row
+  resolver: 'subdomain',                // acme.localhost → tenant "acme"
+  storage: createPrismaStorage(prisma), // the tenant list lives in the "tenants" table
+});
+
+👉 All 9 files, with the steps: https://github.com/anupamvishwakarma-mern/node-tenant/tree/main/examples/videos/tenant-prisma-setup

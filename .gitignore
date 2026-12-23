@@ -22,4 +22,4 @@ examples/*/.verify-snippet.mjs
 examples/*/.verify-runner.mjs
 
 # Local video recordings (large files, not part of the repo)
-videos/
+/videos/
