@@ -7,6 +7,9 @@ OPTIONAL / DELAYED packages are scaffolds — do not publish them (see `process.
 > The packages depend on `@node-tenant/tenant-core` as `"workspace:^"`. `pnpm publish` rewrites that to a real
 > version range; plain `npm publish` does **not** and would ship a broken package.
 >
+> Every package runs `pnpm run build` itself before it is published (`prepublishOnly`), so a forgotten `pnpm build` can no
+> longer ship an old `dist`. Still run `pnpm build` and `pnpm test` first: tests are not run on publish.
+>
 > ⚠️ Never run `changeset publish` or `pnpm -r publish`: they publish **every** package whose version is not on npm
 > yet — a dry run listed 14 unfinished scaffolds (tenant-prisma, all DELAYED packages; tenant-ai was one of them then).
 

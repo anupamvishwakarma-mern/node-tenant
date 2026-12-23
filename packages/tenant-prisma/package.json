@@ -19,6 +19,7 @@
   ],
   "scripts": {
     "build": "tsup",
+    "prepublishOnly": "pnpm run build",
     "dev": "tsup --watch",
     "pretest": "prisma generate --schema test/schema.prisma && prisma generate --schema test/schema-pg.prisma && prisma generate --schema ../../examples/express-prisma-postgres/prisma/schema.prisma && prisma db push --schema test/schema.prisma --force-reset --skip-generate && prisma generate --schema test/shapes.prisma && prisma db push --schema test/shapes.prisma --force-reset --skip-generate",
     "test": "vitest run",

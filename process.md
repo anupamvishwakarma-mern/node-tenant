@@ -42,6 +42,7 @@ packageinstallation.md  Release guide (maintainer)
 
 - **TypeScript 5.4+**, strict (`tsconfig.base.json`: `strict`, `noUncheckedIndexedAccess`, `noPropertyAccessFromIndexSignature`, NodeNext).
 - **tsup** → ESM (`dist/index.js`) + CJS (`dist/index.cjs`) + types (`dist/index.d.ts`). Entry `src/index.ts`.
+- **Every published package has `"prepublishOnly": "pnpm run build"`** (maintainer rule, 2026-12-23), so `pnpm publish` always ships a fresh `dist`, never an old build. Add it to a new package before its first publish.
 - **Mongoose hooks that need arguments must declare them** (`function (a0, a1, a2)`), never `(...args)`: Mongoose 8's Kareem passes arguments based on `fn.length`.
 - **No `require()` in source** (packages are `"type": "module"`; a dynamic `require` crashes the ESM build). For an *optional* peer, use `await import(name)` with the name in a variable (see `mongooseStorage()`).
 - **Vitest**, tests in `src/__tests__/*.test.ts`. Every package has `test` and `typecheck` scripts.

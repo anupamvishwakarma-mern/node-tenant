@@ -74,6 +74,7 @@
   ],
   "scripts": {
     "build": "tsup",
+    "prepublishOnly": "pnpm run build",
     "dev": "tsup --watch",
     "pretest": "node test/prepare-db.mjs",
     "test": "vitest run",

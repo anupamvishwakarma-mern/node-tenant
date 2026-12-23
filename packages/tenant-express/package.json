@@ -19,6 +19,7 @@
   ],
   "scripts": {
     "build": "tsup",
+    "prepublishOnly": "pnpm run build",
     "dev": "tsup --watch",
     "test": "vitest run",
     "lint": "eslint src --ext .ts",
