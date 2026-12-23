@@ -18,6 +18,22 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    id: "2026-12-23",
+    date: "23 December 2026",
+    title: "@node-tenant/ai beta",
+    versions: [["tenant-ai", "0.1.0-beta.0"]],
+    added: [
+      "First public beta of `@node-tenant/ai`: your users can ask an AI about their own data, and the AI never gets your database. Install it with `npm install @node-tenant/ai@beta`.",
+      "Works with Mongoose and Prisma, and with OpenAI, Anthropic, Gemini, a local model or an MCP client. Start with the [AI Quick Start](/docs/tenant-ai/quick-start).",
+      "Every request gets the tenant from your app, never from the AI. Sensitive fields are hidden, and every call is written to the audit log.",
+    ],
+    update: [
+      "This is a beta: the API can still change before 1.0. Pin the exact version (`0.1.0-beta.0`) if you build on it.",
+      "It needs `@node-tenant/tenant-core` 0.3.1 or later.",
+      "Tried it? [Share your feedback](https://github.com/anupamvishwakarma-mern/node-tenant/discussions/new?category=beta-feedback).",
+    ],
+  },
+  {
     id: "2026-12-22",
     date: "22 December 2026",
     title: "Stronger tenant isolation",
