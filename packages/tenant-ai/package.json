@@ -1,9 +1,9 @@
 {
   "name": "@node-tenant/ai",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "Secure, bring-your-own-AI data gateway for @node-tenant: lets any LLM answer questions about the current tenant's data without database access",
   "license": "MIT",
-  "homepage": "https://node-tenant-docs.vercel.app/docs/tenant-ai",
+  "homepage": "https://node-tenant.com/docs/tenant-ai",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/anupamvishwakarma-mern/node-tenant.git",

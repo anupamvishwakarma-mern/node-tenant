@@ -13,7 +13,7 @@ body:
     attributes:
       label: "@node-tenant/ai version"
       description: "Run: npm ls @node-tenant/ai @node-tenant/tenant-core"
-      placeholder: "@node-tenant/ai 0.1.0-beta.0, @node-tenant/tenant-core 0.3.1"
+      placeholder: "@node-tenant/ai 0.1.0-beta.1, @node-tenant/tenant-core 0.3.2"
     validations:
       required: true
   - type: dropdown

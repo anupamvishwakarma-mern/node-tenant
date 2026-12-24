@@ -22,7 +22,7 @@ Your user's question → your AI model → @node-tenant/ai (checks + tenant scop
 npm install @node-tenant/ai@beta
 ```
 
-You also need `@node-tenant/tenant-core` (0.3.1 or later) with Mongoose or Prisma, as in the [5-Minute Quick Start](https://node-tenant-docs.vercel.app/docs/quick-start). This guide starts from that app:
+You also need `@node-tenant/tenant-core` (0.3.2 or later) with Mongoose or Prisma, as in the [5-Minute Quick Start](https://node-tenant.com/docs/quick-start). This guide starts from that app:
 
 ```
 my-tenant-app/
@@ -205,7 +205,7 @@ Tried it? It helps a lot, even if it did not work for you:
 
 ## More
 
-- Docs: https://node-tenant-docs.vercel.app/docs/tenant-ai (security model, redaction, business definitions, knowledge base, write approvals, MCP)
+- Docs: https://node-tenant.com/docs/tenant-ai (security model, redaction, business definitions, knowledge base, write approvals, MCP)
 - Code: https://github.com/anupamvishwakarma-mern/node-tenant
 - Subpaths: `@node-tenant/ai/openai`, `/anthropic`, `/gemini`, `/mcp` (`/mcp` needs `@modelcontextprotocol/sdk`)
 

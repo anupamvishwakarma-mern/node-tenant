@@ -1,8 +1,17 @@
 {
   "name": "@node-tenant/tenant-storage-mongodb",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "MongoDB storage adapter for @node-tenant/tenant (native driver or Mongoose)",
   "license": "MIT",
+  "homepage": "https://node-tenant.com/docs/tenant-storage-mongodb",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anupamvishwakarma-mern/node-tenant.git",
+    "directory": "packages/tenant-storage-mongodb"
+  },
+  "bugs": {
+    "url": "https://github.com/anupamvishwakarma-mern/node-tenant/issues"
+  },
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

@@ -1,8 +1,17 @@
 {
   "name": "@node-tenant/tenant-mongodb",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "MongoDB adapter for @node-tenant/tenant: createMongoAdapter() (storage + tenant.db() + strategies), plus the manual database-per-tenant adapter",
   "license": "MIT",
+  "homepage": "https://node-tenant.com/docs/tenant-mongodb",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anupamvishwakarma-mern/node-tenant.git",
+    "directory": "packages/tenant-mongodb"
+  },
+  "bugs": {
+    "url": "https://github.com/anupamvishwakarma-mern/node-tenant/issues"
+  },
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

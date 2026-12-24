@@ -1,8 +1,17 @@
 {
   "name": "@node-tenant/tenant-prisma",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Prisma ORM multi-tenant query adapter for @node-tenant/tenant",
   "license": "MIT",
+  "homepage": "https://node-tenant.com/docs/tenant-prisma",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anupamvishwakarma-mern/node-tenant.git",
+    "directory": "packages/tenant-prisma"
+  },
+  "bugs": {
+    "url": "https://github.com/anupamvishwakarma-mern/node-tenant/issues"
+  },
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

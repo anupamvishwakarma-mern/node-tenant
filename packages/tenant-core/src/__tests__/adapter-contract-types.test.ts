@@ -20,7 +20,7 @@ describe('assertAdapterSupports', () => {
     expect(() => assertAdapterSupports(mysqlLike, 'schema')).toThrow(UnsupportedStrategyError);
     expect(() => assertAdapterSupports(mysqlLike, 'schema')).toThrow(
       "MySQL does not support the 'schema' strategy (MySQL schemas are databases). " +
-        "Use strategy: 'tenantId' or 'database'. See: docs/database-support",
+        "Use strategy: 'tenantId' or 'database'. See: https://node-tenant.com/docs/database-support",
     );
   });
 });
