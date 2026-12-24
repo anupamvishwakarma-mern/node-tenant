@@ -18,6 +18,34 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    id: "2026-12-24",
+    date: "24 December 2026",
+    title: "New docs address: node-tenant.com",
+    versions: [
+      ["tenant-ai", "0.1.0-beta.1"],
+      ["tenant-core", "0.3.2"],
+      ["tenant-prisma", "0.3.1"],
+      ["tenant-mongoose", "0.3.1"],
+      ["tenant-express", "0.1.5"],
+      ["tenant-mongodb", "0.2.3"],
+      ["tenant-postgres", "0.2.3"],
+      ["tenant-mysql", "0.2.3"],
+      ["tenant-sqlserver", "0.2.3"],
+      ["tenant-storage-mongodb", "0.2.3"],
+      ["tenant-storage-prisma", "0.2.3"],
+    ],
+    added: [
+      "The npm page of every package now links to its docs, the GitHub repository and the issue tracker.",
+      "Setup errors from `tenant-core` now show a full docs link you can open.",
+    ],
+    fixed: ["The docs links of `@node-tenant/ai` opened an old address that no longer works. They now open https://node-tenant.com."],
+    update: [
+      "Nothing to change in your code: this release has no API changes.",
+      "`@node-tenant/ai` 0.1.0-beta.1 needs `@node-tenant/tenant-core` 0.3.2 or later. Update both together.",
+      "Did you save a link to the old docs address? Change it to https://node-tenant.com.",
+    ],
+  },
+  {
     id: "2026-12-23",
     date: "23 December 2026",
     title: "@node-tenant/ai beta",

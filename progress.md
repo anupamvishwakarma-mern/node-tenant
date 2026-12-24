@@ -1,6 +1,6 @@
 # progress.md — WHERE we are right now
 
-**Last updated:** 2026-12-23 · **Current:** tenant-ai (`@node-tenant/ai`) BETA prep on `feat/ai-beta` (see RESUME HERE). Before that: ORGANIZATIONS phase A + B done + follow-up (organization slug rules, `getOrganizationBySlug`, plain-English "In short" docs). B7 tenant-ai part blocked on PR #4; waiting on the maintainer (review, commit, push, merge PR #9)
+**Last updated:** 2026-12-24 · **Current:** tenant-ai (`@node-tenant/ai`) BETA prep on `feat/ai-beta` (see RESUME HERE). Before that: ORGANIZATIONS phase A + B done + follow-up (organization slug rules, `getOrganizationBySlug`, plain-English "In short" docs). B7 tenant-ai part blocked on PR #4; waiting on the maintainer (review, commit, push, merge PR #9)
 
 Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 
@@ -8,7 +8,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocke
 
 ## ▶ RESUME HERE
 
-- **Docs domain + `@node-tenant/ai` 0.1.0-beta.1 (2026-12-24, branch `feat/ai-beta`, uncommitted, NOT published):** the docs live at https://node-tenant.com (the old Vercel address is a 404), so every link was changed. Error messages in tenant-core link to the full address; the 10 released packages now have `homepage`, `repository` and `bugs`. `changeset version` is done (tenant-core 0.3.2). **Left (maintainer):** publish the 10 packages, THEN `@node-tenant/ai` (it needs tenant-core 0.3.2), then move its `latest` tag (`packageinstallation.md`), then add both releases to `docs/src/content/changelog.ts`.
+- **PUBLISHED on npm (2026-12-24): tenant-core 0.3.2, patch releases of the other 9 packages, and `@node-tenant/ai` 0.1.0-beta.1 (tags `beta` and `latest`).** Docs live at https://node-tenant.com (the old Vercel address is a 404), so every link was changed; the 10 released packages now have `homepage`, `repository` and `bugs`; tenant-core errors link to the full docs address. Release added to `docs/src/content/changelog.ts`. **Left: merge PR 18 (branch `release/ai-beta-1`), which deploys the docs site.**
 - **tenant-ai BETA prep (2026-12-23, branch `feat/ai-beta`, uncommitted, NOT published):** branch `tenant-ai` merged with `main` (tenant-core 0.3.1); README added; version 0.1.0-beta.0; docs say Beta instead of Coming soon; publish steps in `packageinstallation.md` (maintainer only, `--tag beta`). Before publishing: run the full suite on real databases (Docker) — this session ran SQLite only.
 - **PUBLISHED on npm (2026-12-22), release added to `docs/src/content/changelog.ts`. Left: merge PR 12, which deploys the docs site.** Versions: tenant-core 0.3.1; tenant-prisma and tenant-mongoose 0.3.0 (minor: a filter on another tenant, and some other queries, now throw); tenant-mongodb, -postgres, -mysql, -sqlserver, -storage-mongodb, -storage-prisma 0.2.2. tenant-express stays 0.1.4 (no change; `^0.3.0` accepts core 0.3.1). The changeset files named below are used up; their text is in each `CHANGELOG.md`. **Next (maintainer):** `pnpm build`, then `publish-all.ps1` (it reports tenant-express as already published, which is right). **After publishing:** add the release to `docs/src/content/changelog.ts`, then deploy the docs site. tenant-sqlserver: the full suite last ran before the `scope()` change in core; run it once more with `TENANT_TEST_MSSQL_URL`.
 
