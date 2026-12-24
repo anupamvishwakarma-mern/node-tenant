@@ -1,8 +1,17 @@
 {
   "name": "@node-tenant/tenant-mongoose",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Mongoose multi-tenancy for @node-tenant/tenant: tenantId plugin (shared database) and database-per-tenant connections",
   "license": "MIT",
+  "homepage": "https://node-tenant.com/docs/tenant-mongoose",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anupamvishwakarma-mern/node-tenant.git",
+    "directory": "packages/tenant-mongoose"
+  },
+  "bugs": {
+    "url": "https://github.com/anupamvishwakarma-mern/node-tenant/issues"
+  },
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

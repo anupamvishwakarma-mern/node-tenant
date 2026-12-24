@@ -50,7 +50,7 @@ function noAdapterError(): Error {
     '[tenant-core] createTenant() needs an `adapter` (recommended) or a `storage`.\n' +
       'Pick your database:\n' +
       lines.join('\n') +
-      '\nSee: docs/database-support',
+      '\nSee: https://node-tenant.com/docs/database-support',
   );
 }
 
@@ -243,7 +243,7 @@ export function createTenant<TRequest = HttpLikeRequest>(
     if (!orgAccess) {
       throw new Error(
         '[tenant-core] Organization admin switching needs `orgAccess` in createTenant(): ' +
-          '{ getRole(userId, organizationId), secret }. See: docs/organizations',
+          '{ getRole(userId, organizationId), secret }. See: https://node-tenant.com/docs/organizations',
       );
     }
     return orgAccess;

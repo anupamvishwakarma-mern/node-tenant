@@ -1,5 +1,12 @@
 # @node-tenant/tenant-core
 
+## 0.3.2
+
+### Patch Changes
+
+- Error messages now link to the docs with a full address you can open, for example `https://node-tenant.com/docs/database-support`.
+- The npm page now links to the docs (node-tenant.com), the GitHub repository and the issue tracker.
+
 ## 0.3.1
 
 ### Patch Changes

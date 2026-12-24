@@ -43,11 +43,12 @@ Then follow "Verify the quick start like a new user would" in `process.md`, but 
 ## @node-tenant/ai beta (published on its own)
 
 `@node-tenant/ai` is not in `publish-all.ps1` / `pnpm release` and is in the changesets `ignore` list. Its version is
-set by hand (`0.1.0-beta.0`, then `0.1.0-beta.1`, ...) and it goes to the npm **`beta` tag**, so
-`npm install @node-tenant/ai` without `@beta` never picks up a beta by accident.
+set by hand (`0.1.0-beta.0`, then `0.1.0-beta.1`, ...) and it goes to the npm **`beta` tag**. After
+the first stable release, `npm install @node-tenant/ai` without `@beta` gives the stable version.
 
 Order matters: the docs site says `npm install @node-tenant/ai@beta`, so **publish first, then merge** the docs.
-`@node-tenant/tenant-core` 0.3.1 must already be on npm (the package needs it).
+The `@node-tenant/tenant-core` version in this repo must already be on npm: the published package needs that version or
+later. If tenant-core also has a new version, run `publish-all.ps1` first.
 
 ```powershell
 npm login                                                    # once
@@ -57,17 +58,22 @@ pnpm --filter @node-tenant/ai test                           # with the 4 TENANT
 node scripts/check-ai-imports.mjs                            # no provider SDK in the core entry
 pnpm --filter @node-tenant/ai publish --tag beta --access public --dry-run   # look at the file list first
 pnpm --filter @node-tenant/ai publish --tag beta --access public
+npm dist-tag add @node-tenant/ai@0.1.0-beta.1 latest         # use the version you just published
 ```
+
+Why the last line: until there is a stable version, npm's `latest` tag also points at a beta, and `--tag beta` does not move
+it. Without this line the npm page and `npm install @node-tenant/ai` stay on the older beta. Stop doing it after the
+first stable release.
 
 Check what users get:
 
 ```powershell
-npm view @node-tenant/ai dist-tags          # beta: 0.1.0-beta.0
-npm view @node-tenant/ai@beta dependencies  # @node-tenant/tenant-core: ^0.3.1 (not workspace:^)
+npm view @node-tenant/ai dist-tags          # beta and latest: the version you just published
+npm view @node-tenant/ai@beta dependencies  # @node-tenant/tenant-core: ^0.3.2 (not workspace:^)
 ```
 
 Then add the release to `docs/src/content/changelog.ts` and merge the docs. The next beta: raise the version in
-`packages/tenant-ai/package.json` (`0.1.0-beta.1`), add a CHANGELOG entry, publish the same way. For 1.0 (or a
+`packages/tenant-ai/package.json` (`0.1.0-beta.2`), add a CHANGELOG entry, publish the same way. For 1.0 (or a
 stable 0.x): remove it from the changesets `ignore` list and add it to `publish-all.ps1` and `pnpm release`.
 
 ## Scaffold packages that are already on npm

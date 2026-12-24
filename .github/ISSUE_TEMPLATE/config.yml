@@ -7,5 +7,5 @@ contact_links:
     url: https://github.com/anupamvishwakarma-mern/node-tenant/discussions/categories/beta-feedback
     about: Tried the beta? Tell us how it went. Questions are welcome too.
   - name: "📚 Docs"
-    url: https://node-tenant-docs.vercel.app/docs
+    url: https://node-tenant.com/docs
     about: Guides and API for every package.

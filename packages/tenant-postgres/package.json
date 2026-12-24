@@ -1,9 +1,18 @@
 {
   "name": "@node-tenant/tenant-postgres",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "PostgreSQL adapter for @node-tenant/tenant: createPostgresAdapter() — tenantId, schema and database strategies + migrations",
   "author": "Anupam Vishwakarma",
   "license": "MIT",
+  "homepage": "https://node-tenant.com/docs/tenant-postgres",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anupamvishwakarma-mern/node-tenant.git",
+    "directory": "packages/tenant-postgres"
+  },
+  "bugs": {
+    "url": "https://github.com/anupamvishwakarma-mern/node-tenant/issues"
+  },
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

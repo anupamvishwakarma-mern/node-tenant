@@ -1,5 +1,14 @@
 # @node-tenant/tenant-mongoose
 
+## 0.3.1
+
+### Patch Changes
+
+- The npm page now links to the docs (node-tenant.com), the GitHub repository and the issue tracker.
+- Updated dependencies
+- Updated dependencies
+  - @node-tenant/tenant-core@0.3.2
+
 ## 0.3.0
 
 ### Minor Changes

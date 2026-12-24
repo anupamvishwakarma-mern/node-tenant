@@ -1,6 +1,6 @@
 # @node-tenant/ai beta: launch and feedback kit (maintainer)
 
-Everything needed to launch `0.1.0-beta.0` and collect feedback. The files in the repo are ready; the steps marked **(you, on GitHub)** need the maintainer's account, so an AI session does not do them.
+Everything needed to launch `0.1.0-beta.1` and collect feedback. The files in the repo are ready; the steps marked **(you, on GitHub)** need the maintainer's account, so an AI session does not do them.
 
 | Ready in the repo | What it does |
 |---|---|
@@ -75,7 +75,7 @@ Title: `👋 @node-tenant/ai beta is out: try it and tell us what you think`
 
     npm install @node-tenant/ai@beta
 
-**Start here:** [AI Quick Start](https://node-tenant-docs.vercel.app/docs/tenant-ai/quick-start). It builds on the 5-Minute Quick Start and includes a pretend AI, so you can try it without an AI account.
+**Start here:** [AI Quick Start](https://node-tenant.com/docs/tenant-ai/quick-start). It builds on the 5-Minute Quick Start and includes a pretend AI, so you can try it without an AI account.
 
 ### We'd love to hear from you
 
@@ -89,7 +89,7 @@ Title: `👋 @node-tenant/ai beta is out: try it and tell us what you think`
 - Which database, ORM and AI provider did you use?
 - What would stop you from using it in production?
 
-The API can still change before 1.0, so pin the exact version (`0.1.0-beta.0`) if you build on it. Thank you for trying it! 🙏
+The API can still change before 1.0, so pin the exact version (`0.1.0-beta.1`) if you build on it. Thank you for trying it! 🙏
 ```
 
 ## F. Posts to share (you)
@@ -103,7 +103,7 @@ The API can still change before 1.0, so pin the exact version (`0.1.0-beta.0`) i
 > Works with Mongoose and Prisma, and with OpenAI, Anthropic, Gemini or a local model.
 >
 > npm install @node-tenant/ai@beta
-> Docs: https://node-tenant-docs.vercel.app/docs/tenant-ai
+> Docs: https://node-tenant.com/docs/tenant-ai
 >
 > I'd love your feedback 🙏 https://github.com/anupamvishwakarma-mern/node-tenant/discussions/categories/beta-feedback
 

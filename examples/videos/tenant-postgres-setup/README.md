@@ -55,4 +55,4 @@ node --env-file=.env report.js
 
 `acme.localhost` and `globex.localhost` work without any setup: browsers and curl send `*.localhost` to your own computer.
 
-Docs: https://node-tenant-docs.vercel.app · Code: https://github.com/anupamvishwakarma-mern/node-tenant
+Docs: https://node-tenant.com · Code: https://github.com/anupamvishwakarma-mern/node-tenant

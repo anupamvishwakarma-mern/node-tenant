@@ -102,7 +102,7 @@ export class UnsupportedStrategyError extends Error {
     const reason = adapter.unsupportedReason?.[strategy];
     super(
       `${adapter.displayName} does not support the '${strategy}' strategy${reason ? ` (${reason})` : ''}. ` +
-        `Use strategy: ${supported.map((s) => `'${s}'`).join(' or ')}. See: docs/database-support`,
+        `Use strategy: ${supported.map((s) => `'${s}'`).join(' or ')}. See: https://node-tenant.com/docs/database-support`,
     );
     this.name = 'UnsupportedStrategyError';
   }
