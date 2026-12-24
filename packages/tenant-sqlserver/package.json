@@ -1,8 +1,17 @@
 {
   "name": "@node-tenant/tenant-sqlserver",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "SQL Server adapter for @node-tenant/tenant: createSqlServerAdapter() — tenantId, schema and database strategies + migrations",
   "license": "MIT",
+  "homepage": "https://node-tenant.com/docs/tenant-sqlserver",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anupamvishwakarma-mern/node-tenant.git",
+    "directory": "packages/tenant-sqlserver"
+  },
+  "bugs": {
+    "url": "https://github.com/anupamvishwakarma-mern/node-tenant/issues"
+  },
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

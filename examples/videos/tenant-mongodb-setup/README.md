@@ -41,4 +41,4 @@ curl globex.localhost:3000/users
 
 `acme.localhost` and `globex.localhost` work without any setup: browsers and curl send `*.localhost` to your own computer.
 
-Docs: https://node-tenant-docs.vercel.app · Code: https://github.com/anupamvishwakarma-mern/node-tenant
+Docs: https://node-tenant.com · Code: https://github.com/anupamvishwakarma-mern/node-tenant

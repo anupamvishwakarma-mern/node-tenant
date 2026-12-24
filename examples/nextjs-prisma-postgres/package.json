@@ -1,6 +1,6 @@
 {
   "name": "example-nextjs-prisma-postgres",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "private": true,
   "description": "Example: Next.js + Prisma + PostgreSQL multi-tenant app",
   "type": "module",

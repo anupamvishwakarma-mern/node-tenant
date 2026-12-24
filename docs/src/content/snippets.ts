@@ -580,7 +580,7 @@ try {
 } catch (err) {
   console.log(err.message);
 }
-// Output: MySQL does not support the 'schema' strategy (MySQL schemas are databases). Use strategy: 'tenantId' or 'database'. See: docs/database-support`;
+// Output: MySQL does not support the 'schema' strategy (MySQL schemas are databases). Use strategy: 'tenantId' or 'database'. See: https://node-tenant.com/docs/database-support`;
 
 /** @snippet js adapter-run */
 export const dataApi = `import { createTenant } from '@node-tenant/tenant-core';
