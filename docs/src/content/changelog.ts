@@ -18,6 +18,26 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    id: "2026-12-30",
+    date: "30 December 2026",
+    title: "Security fixes for @node-tenant/ai",
+    versions: [["tenant-ai", "0.1.0-beta.2"]],
+    added: [
+      "New options: `rowFilters` (soft delete), `onlyFields`, `unhide`, `piiSearchable` and `writes.allowSelfApproval`.",
+    ],
+    fixed: [
+      "**Security, 0.1.0-beta.0 and beta.1:** with Prisma 7, an approved write was not checked for links to another tenant. Prisma 7 is now refused; use Prisma 5 or 6.",
+      "**Security, beta.0 and beta.1:** personal-data masking and the list of hidden field names had gaps, one user could use up the tenant's rate limit, and approved Mongoose updates skipped schema validators.",
+      "`contains` treats `%` and `_` as ordinary characters on SQL databases (SQLite refuses them).",
+    ],
+    update: [
+      "Update now: `npm install @node-tenant/ai@beta`.",
+      "Fields such as `salary`, `pin` or `dob` are now hidden. Use `unhide` to show one again.",
+      "With `detectPII` on, `contains`, `gt` and `lt` are refused on text fields unless listed in `piiSearchable`.",
+      "`ask()` now gives a permission refusal back to the AI instead of throwing.",
+    ],
+  },
+  {
     id: "2026-12-24",
     date: "24 December 2026",
     title: "New docs address: node-tenant.com",
