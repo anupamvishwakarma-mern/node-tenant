@@ -15,7 +15,9 @@
 | `MySQL does not support the 'schema' strategy` | A MySQL schema is a database | Use `'database'`. |
 | `Too many connections` | Too many pools | Set a smaller `connectionLimit`. |
 | `not supported in the prepared statement protocol yet` | Old `createMySQLDatabaseAdapter()` in 0.2.1 or older | Update, or use [`createMysqlAdapter()`](guides.md#manual-wiring). |
-| `Table 'invoices' already exists` | A migration stopped in the middle | Use `CREATE TABLE IF NOT EXISTS`. |
+| `Table 'invoices' already exists` | A migration stopped in the middle | One change per file. See [Migrations](guides.md#migrations). |
+| `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED` | First login on a MySQL server without TLS | Use TLS (safe). |
+| `already exists and belongs to …` | The tenant database exists already | Use another slug or `dbPrefix`, or `adoptExisting: true` if it is really this tenant's. |
 | `migrate() needs a folder` | No `migrationsFolder` | Set it in the adapter options. |
 | `Unsafe dbPrefix` | Capital letters or dashes | Use `a-z`, `0-9`, `_`. |
 | `"tenants" is reserved for the tenant list` | You used a reserved name | Pick another name. |

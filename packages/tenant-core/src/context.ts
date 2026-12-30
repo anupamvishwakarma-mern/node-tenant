@@ -1,7 +1,10 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { TenantContext } from './types.js';
 
-const storage = new AsyncLocalStorage<TenantContext>();
+// On globalThis: a process that loads both builds (import and require) must still have ONE context.
+const shared = globalThis as { [key: symbol]: unknown };
+const KEY = Symbol.for('node-tenant.context');
+const storage = (shared[KEY] ??= new AsyncLocalStorage<TenantContext>()) as AsyncLocalStorage<TenantContext>;
 
 /**
  * Run a callback within a tenant context.
@@ -10,7 +13,8 @@ const storage = new AsyncLocalStorage<TenantContext>();
  */
 export const TenantContextManager = {
   run<T>(context: TenantContext, fn: () => T): T {
-    return storage.run(context, fn);
+    // Frozen: code in a request must not be able to move later queries to another tenant.
+    return storage.run(Object.freeze(context), fn);
   },
 
   current(): TenantContext | undefined {

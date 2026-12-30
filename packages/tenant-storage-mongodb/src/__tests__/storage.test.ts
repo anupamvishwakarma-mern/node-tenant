@@ -138,6 +138,7 @@ describe('indexes (duplicate slug / domain protection)', () => {
       { collection: 'tenant_domains', keys: { domain: 1 }, unique: true },
       { collection: 'resource_shares', keys: { resourceType: 1, resourceId: 1, targetTenantId: 1 }, unique: false },
       { collection: 'audit_logs', keys: { tenantId: 1, createdAt: -1 }, unique: false },
+      { collection: 'tenants', keys: { id: 1 }, unique: true },
     ]);
   });
 
@@ -147,7 +148,7 @@ describe('indexes (duplicate slug / domain protection)', () => {
     await storage.listTenants();
     expect(fake.indexes).toEqual([]);
     await storage.ensureIndexes();
-    expect(fake.indexes).toHaveLength(5);
+    expect(fake.indexes).toHaveLength(6);
   });
 
   it('a duplicate slug that slips past the core check becomes a clear error', async () => {
@@ -168,17 +169,17 @@ describe('indexes (duplicate slug / domain protection)', () => {
     ).rejects.toThrow('[tenant-storage-mongodb] Domain "shop.example.com" already exists');
   });
 
-  it('if indexes cannot be built, the app keeps working and Node prints a warning', async () => {
+  it('if indexes cannot be built, reads work, new tenants are refused and Node warns once', async () => {
     const warnings: Error[] = [];
     const onWarning = (w: Error) => warnings.push(w);
     process.on('warning', onWarning);
     try {
       const storage = createMongoStorage(createFakeDb({ failCreateIndex: true }).db);
-      await storage.createTenant({ ...base, name: 'A', slug: 'acme' });
-      expect(await storage.listTenants()).toHaveLength(1);
+      await expect(storage.createTenant({ ...base, name: 'A', slug: 'acme' })).rejects.toThrow(/E11000/);
+      expect(await storage.listTenants()).toHaveLength(0);
       await new Promise((r) => setTimeout(r, 0)); // warnings are emitted on next tick
       expect(warnings).toHaveLength(1);
-      expect(warnings[0]!.message).toMatch(/Duplicate tenant and organization slugs are NOT prevented/);
+      expect(warnings[0]!.message).toMatch(/refused until they exist/);
       await expect(storage.ensureIndexes()).rejects.toThrow(/E11000/);
     } finally {
       process.off('warning', onWarning);

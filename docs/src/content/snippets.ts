@@ -297,7 +297,7 @@ const databases = createMongoDBDatabaseAdapter({ client }); // a separate databa
 const tenant = createTenant({
   strategy: 'database',
   resolver: 'subdomain',
-  storage: createMongoStorage(client.db('tenant_control')),
+  storage: createMongoStorage(client.db('tenant-control')),
   database: databases,
 });
 
@@ -314,10 +314,10 @@ import { createTenant } from '@node-tenant/tenant-core';
 import { createMongoStorage } from '@node-tenant/tenant-storage-mongodb';
 
 const client = await new MongoClient('mongodb://127.0.0.1:27017').connect();
-const tenant = createTenant({ resolver: 'subdomain', storage: createMongoStorage(client.db('tenant_control')) });
+const tenant = createTenant({ resolver: 'subdomain', storage: createMongoStorage(client.db('tenant-control')) });
 
 await tenant.addTenant({ name: 'Acme Corp', slug: 'acme' });
-console.log(await client.db('tenant_control').collection('tenants').countDocuments());
+console.log(await client.db('tenant-control').collection('tenants').countDocuments());
 // Output: 1`;
 
 /** @snippet js run-alone */

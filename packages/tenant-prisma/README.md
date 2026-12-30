@@ -29,8 +29,8 @@ my-tenant-app/
 Install the packages:
 
 ```bash
-npm install express @prisma/client @node-tenant/tenant-core @node-tenant/tenant-prisma @node-tenant/tenant-storage-prisma
-npm install -D prisma
+npm install express @prisma/client@6 @node-tenant/tenant-core @node-tenant/tenant-prisma @node-tenant/tenant-storage-prisma
+npm install -D prisma@6
 ```
 
 **What happened here?** `tenant-prisma` filters your queries. `tenant-storage-prisma` saves the list of tenants.

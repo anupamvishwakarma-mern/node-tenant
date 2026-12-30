@@ -55,7 +55,7 @@ describe.skipIf(!URI)('createMongoStorage — real MongoDB', () => {
     );
   });
 
-  it('existing duplicate slugs: warns, keeps working, ensureIndexes() reports the problem', async () => {
+  it('existing duplicate slugs: warns, reads work, ensureIndexes() reports the problem', async () => {
     const db = freshDb('dupes');
     await db.collection('tenants').insertMany([
       { _id: 'x1' as any, id: 'x1', slug: 'acme', name: 'A', strategy: 'tenantId', status: 'active', config: {} },
@@ -68,7 +68,7 @@ describe.skipIf(!URI)('createMongoStorage — real MongoDB', () => {
       const storage = createMongoStorage(db);
       expect(await storage.listTenants()).toHaveLength(2);
       await new Promise((r) => setTimeout(r, 0));
-      expect(warnings.map((w) => w.message).join()).toMatch(/Duplicate tenant and organization slugs are NOT prevented/);
+      expect(warnings.map((w) => w.message).join()).toMatch(/refused until they exist/);
       await expect(storage.ensureIndexes()).rejects.toThrow(/E11000|duplicate/i);
     } finally {
       process.off('warning', onWarning);

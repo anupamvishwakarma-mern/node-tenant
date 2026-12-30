@@ -11,7 +11,8 @@ function fakeClient() {
     db: vi.fn((name: string) => {
       calls.push(name);
       if (!dbs.has(name)) {
-        dbs.set(name, { name, command: vi.fn(async () => ({ ok: 1 })), dropDatabase: vi.fn(async () => true) });
+        const collection = () => ({ countDocuments: async () => 0 });
+        dbs.set(name, { name, command: vi.fn(async () => ({ ok: 1 })), dropDatabase: vi.fn(async () => true), collection } as never);
       }
       return dbs.get(name)!;
     }),
@@ -82,6 +83,21 @@ describe('createMongoDBDatabaseAdapter (database-per-tenant)', () => {
       expect(calls).toEqual([]);
     },
   );
+
+  it.each(['control', 'Control'.toLowerCase()])('refuses the documented control database (slug %s)', async (slug) => {
+    const { client, calls } = fakeClient();
+    const adapter = createMongoDBDatabaseAdapter({ client });
+    await expect(adapter.switchTenant(tenant(slug))).rejects.toThrow(/reserved/);
+    await expect(adapter.deleteTenantDatabase(tenant(slug))).rejects.toThrow(/reserved/);
+    expect(calls).toEqual([]);
+  });
+
+  it('refuses controlDatabase and names over 63 characters', async () => {
+    const { client, calls } = fakeClient();
+    await expect(createMongoDBDatabaseAdapter({ client, controlDatabase: 'tenant_registry' }).switchTenant(tenant('registry'))).rejects.toThrow(/reserved/);
+    await expect(createMongoDBDatabaseAdapter({ client, dbPrefix: 'p'.repeat(27) }).switchTenant(tenant('s'.repeat(50)))).rejects.toThrow(/63/);
+    expect(calls).toEqual([]);
+  });
 
   it('TenantManager creates the tenant database for strategy "database"', async () => {
     const { client, calls } = fakeClient();

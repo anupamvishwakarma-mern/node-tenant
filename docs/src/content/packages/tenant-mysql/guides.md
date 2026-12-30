@@ -198,7 +198,8 @@ await tenant.close();
 
 - With `tenantId`, the files run once for the shared database. Your tables then need a `tenant_id` column.
 - `migrateAll()` stops at the first error. Tenants before it are done. Fix the file and run it again.
-- If a statement in a file fails, the statements before it **stay**. Use small files and `CREATE TABLE IF NOT EXISTS`.
+- If a statement in a file fails, the statements before it **stay**. Use one change per file: MySQL can't undo a table change, and `IF NOT EXISTS` does not help `ALTER TABLE`. To repair a half-applied file, finish its remaining statements by hand, then mark it as applied in the tenant's database: `INSERT INTO _tenant_migrations (name, applied_at) VALUES ('002_add_total.sql', NOW(3));`
+- The old `createMySQLDatabaseAdapter()` splits a file at every `;`, also inside a text value. Use `createMysqlAdapter()`.
 - There are no "down" migrations. To undo something, write a new file.
 
 ## Transactions

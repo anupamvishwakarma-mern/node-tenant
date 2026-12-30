@@ -44,7 +44,8 @@ export function createHttpTenantMiddleware<TRequest = any, TResponse extends Mid
 ): ConnectMiddleware<TRequest, TResponse> {
   const required = options.required ?? true;
 
-  const notFound = (req: TRequest, res: TResponse, next: NextFunction) => {
+  // async so that a rejecting onNotFound is awaited below and reaches next(err), not the process.
+  const notFound = async (req: TRequest, res: TResponse, next: NextFunction) => {
     if (!required) return next();
     if (options.onNotFound) return options.onNotFound(req, res, next);
     sendJson(res, 401, { error: 'Tenant not found' });
@@ -54,10 +55,10 @@ export function createHttpTenantMiddleware<TRequest = any, TResponse extends Mid
     let ctx: TenantContext;
     try {
       const result = await resolver(req);
-      if (!result) return notFound(req, res, next);
+      if (!result) return await notFound(req, res, next);
 
       const tenant = await manager.getTenant(result.tenantId);
-      if (!tenant) return notFound(req, res, next);
+      if (!tenant) return await notFound(req, res, next);
 
       if (tenant.status !== 'active') {
         sendJson(res, 403, { error: `Tenant is ${tenant.status}` });

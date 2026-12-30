@@ -22,7 +22,7 @@ mongosh --eval "db.version()"
 
 ### Advanced notes
 
-Mongoose 7 is allowed, but the repository tests only 8 and 9.
+Since tenant-mongoose 0.3.2, Mongoose 8.2.0 or later is required. Older versions don't filter `bulkWrite()`, so the plugin refuses to start on them.
 
 ## Installation
 

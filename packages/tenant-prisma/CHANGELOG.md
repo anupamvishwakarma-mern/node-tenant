@@ -1,5 +1,18 @@
 # @node-tenant/tenant-prisma
 
+## 0.3.2
+
+### Patch Changes
+
+- **Security:** with the `schema` strategy, the slugs `public`, `information_schema` and `pg_…` are refused (without `schemaPrefix`, `public` read the shared tables).
+- **Security:** a new tenant with an earlier tenant's slug no longer gets that tenant's cached client, and is refused unless `allowSlugReuse` is set.
+- `deleteTenant({ deleteData: true })` fails when no scoped client exists, instead of deleting nothing. For `schema` / `database` tenants it warns that the data stays.
+- `createTenantIdClient()` returns the same client for the same Prisma instance and options.
+- New: option `maxClients` and `disconnectTenantPrisma()`.
+- The README pins the Prisma version in the install commands.
+- Updated dependencies
+  - @node-tenant/tenant-core@0.3.3
+
 ## 0.3.1
 
 ### Patch Changes

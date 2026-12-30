@@ -1,5 +1,14 @@
 # @node-tenant/tenant-postgres
 
+## 0.2.4
+
+### Patch Changes
+
+- Security fixes for schema and database tenants: `?options=` in the connection string no longer replaces the tenant's `search_path`, a connection that is not in the tenant's schema is refused, an existing schema or database is not adopted (new option `adoptExisting`), another tenant's is never dropped, and the old adapter refuses `public` and `pg_*`.
+- `pg` 8.3.0 or later is required. New options `pool` and `extensionsSchema`.
+- Updated dependencies
+  - @node-tenant/tenant-core@0.3.3
+
 ## 0.2.3
 
 ### Patch Changes

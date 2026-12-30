@@ -60,6 +60,36 @@ function tenantIdOrThrow(op: string): string {
  * ```
  */
 export function createTenantIdClient<T>(prisma: T, options: TenantIdClientOptions = {}): T {
+  // The same client and options give the same scoped client: each one also registers a data cleaner.
+  const key = JSON.stringify([options.field, options.exclude, options.deleteWithTenant]);
+  let byOptions = created.get(prisma as object);
+  if (!byOptions) created.set(prisma as object, (byOptions = new Map()));
+  let client = byOptions.get(key);
+  if (!client) byOptions.set(key, (client = buildTenantIdClient(prisma, options)));
+  anyClientCreated = true;
+  return client as T;
+}
+
+const created = new WeakMap<object, Map<string, unknown>>();
+let anyClientCreated = false;
+
+// deleteTenant(id, { deleteData: true }) before any scoped client exists (e.g. a worker script) would
+// delete no rows and still remove the tenant. Registered on import, so it runs before anything is deleted.
+registerTenantDataCleaner((tenant) => {
+  if (tenant.strategy !== 'tenantId') {
+    console.warn(
+      `[tenant-prisma] deleteData does not drop the schema / database of tenant "${tenant.slug}". ` +
+        'Drop it yourself before the slug is used again.',
+    );
+  } else if (!anyClientCreated) {
+    throw new Error(
+      '[tenant-prisma] deleteData can\'t delete this tenant\'s rows: no scoped client exists in this process. ' +
+        'Call createTenantIdClient(prisma) at startup, then delete the tenant again.',
+    );
+  }
+});
+
+function buildTenantIdClient<T>(prisma: T, options: TenantIdClientOptions): T {
   const field = options.field ?? 'tenantId';
   const exclude = new Set([...CONTROL_LAYER_MODELS, ...(options.exclude ?? [])]);
   const base = prisma as AnyRecord;

@@ -9,7 +9,7 @@
 |---|---|---|
 | Node.js | TODO: [minimum version for this package] | The repository needs 20 or newer. CI tests on 20. |
 | MySQL | TODO: [minimum server version] | CI tests on MySQL 8.4. |
-| `mysql2` | 3.0.0 or newer | Peer dependency: a package you install yourself. |
+| `mysql2` | 3.17.0 or newer (tenant-mysql 0.2.4+) | Peer dependency: a package you install yourself. |
 
 Create the database `myapp`:
 

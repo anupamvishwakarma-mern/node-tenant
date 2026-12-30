@@ -1,5 +1,17 @@
 # @node-tenant/tenant-mongodb
 
+## 0.2.4
+
+### Patch Changes
+
+- `find()`: `sort` takes `1` or `-1` and `limit` a number from 0; anything else is an error.
+- **Security:** with a database per tenant (`createMongoDBDatabaseAdapter`), a tenant can no longer use or drop the database that holds the tenant list. New option `controlDatabase`. The docs now call it `tenant-control`.
+- **Security:** `tenant.db()` filter values must be plain values, and a caller's `_id` is ignored.
+- `delete()` needs a filter (`{}` deletes all). A second sort field or an unknown `find()` option is an error, and reads no longer create collections.
+- Updated dependencies
+  - @node-tenant/tenant-core@0.3.3
+  - @node-tenant/tenant-storage-mongodb@0.2.4
+
 ## 0.2.3
 
 ### Patch Changes

@@ -18,7 +18,7 @@ function memoryStorage(): StorageAdapter {
     async createTenant(data) { const t = { id: randomUUID(), ...data }; tenants.set(t.id, t); return t; },
     async getTenant(id) { return tenants.get(id) ?? null; },
     async getTenantBySlug(slug) { return [...tenants.values()].find((t) => t.slug === slug) ?? null; },
-    updateTenant: notUsed,
+    async updateTenant(id, data) { const t = { ...tenants.get(id)!, ...data }; tenants.set(id, t); return t; }, // deleteData stops the tenant first
     async deleteTenant(id) { tenants.delete(id); },
     async listTenants() { return [...tenants.values()]; },
     createOrganization: notUsed, getOrganization: notUsed, updateOrganization: notUsed,

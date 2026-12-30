@@ -10,7 +10,19 @@
 | `$queryRaw`, `$executeRaw` | Add `"tenantId"` yourself |
 | `findRaw`, `aggregateRaw` (MongoDB) | The scoped client refuses them. Use the plain client and add `tenantId` yourself |
 | The plain `prisma` client | Use it for the tenant list only |
-| Rows of tables without `tenantId` | Check that they are really shared |
+| Rows of tables without `tenantId` | Check that they are really shared. Deleting one can cascade into other tenants' rows |
+| `db.$parent` | Do not use it: it is the plain client |
+
+**`schema` and `database` strategies (0.3.2+):**
+
+- Drop or rename a tenant's schema / database when you delete the tenant. The package never does, and a new tenant with the same slug would see the old rows. In a running process it is refused; after a restart the package can't know.
+- The slugs `public`, `information_schema` and `pg_…` are refused. With 0.3.1 and older, a tenant named `public` reads the shared tables: set `schemaPrefix` or update.
+- `deleteData: true` does not delete these rows. It prints a warning.
+- After deleting a tenant, call `disconnectTenantPrisma(prisma, slug)`. With a `schemaPrefix`, pass the full name, such as `app_acme`.
+
+A query runs for the tenant that **awaits** it, so `await` it inside the same `runAsTenant()`.
+
+In a worker script, call `createTenantIdClient(prisma)` before `deleteTenant(id, { deleteData: true })`. Since 0.3.2 it fails otherwise; before, it deleted no rows.
 
 Find your shared tables:
 
@@ -105,7 +117,7 @@ model Order {
 
 | Limit | Value |
 |---|---|
-| Clients kept by `useTenantPrisma()` | No limit, never closed on their own |
+| Clients kept by `useTenantPrisma()` | No limit unless you set `maxClients` (0.3.2+) |
 | Prisma versions | 5, 6, 7 |
 
 TODO: [benchmark numbers — the repository has none]

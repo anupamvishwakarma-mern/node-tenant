@@ -2,6 +2,7 @@ import { MongoClient, ObjectId, type Db, type Document, type Filter } from 'mong
 import {
   assertCollectionName,
   assertFieldName,
+  assertFindOptions,
   assertValidTenantSlug,
   scopeFilter,
   type Tenant,
@@ -25,6 +26,13 @@ const CONTROL_COLLECTIONS = new Set([
 
 let warnedMigrations = false;
 
+/** A filter value must be a plain value: `{ $ne: null }` or a RegExp would be a query operator. */
+function assertFilterValue(field: string, v: unknown): void {
+  if (v === null || v === undefined || ['string', 'number', 'boolean', 'bigint'].includes(typeof v)) return;
+  if (v instanceof Date || typeof (v as { _bsontype?: unknown })._bsontype === 'string') return;
+  throw new Error(`[tenant-mongodb] The filter value of "${field}" must be a plain value, not an object or a list. Check user input.`);
+}
+
 /**
  * MongoDB adapter — one factory for storage, tenant.db(), strategies and migrations.
  *
@@ -45,6 +53,13 @@ export function createMongoAdapter(options: MongoAdapterOptions): TenantDBAdapte
   const dbPrefix = options.dbPrefix ?? 'tenant_';
   if (!/^[a-z0-9_]*$/.test(dbPrefix)) throw new Error(`[tenant-mongodb] Unsafe dbPrefix ${JSON.stringify(dbPrefix)}`);
 
+  if (!/^mongodb(\+srv)?:\/\/[^/]+\/[^?]+/.test(options.connection)) {
+    console.warn('[tenant-mongodb] The connection string names no database, so the tenant list is saved in "test". Add one: mongodb://…/myapp');
+  }
+  if (dbPrefix.length > 13) {
+    console.warn(`[tenant-mongodb] dbPrefix "${dbPrefix}" is long: with a long slug the database name passes MongoDB's 63 characters.`);
+  }
+
   const client = new MongoClient(options.connection);
   let connecting: Promise<MongoClient> | undefined;
   const connect = () =>
@@ -55,6 +70,11 @@ export function createMongoAdapter(options: MongoAdapterOptions): TenantDBAdapte
   const controlDb = async () => (await connect()).db();
   const tenantDb = async (slug: string) => {
     const name = `${dbPrefix}${assertValidTenantSlug(slug)}`;
+    if (name.length > 63) {
+      throw Object.assign(new Error(`[tenant-mongodb] The database name "${name}" is longer than 63 characters. Use a shorter slug or dbPrefix.`), {
+        code: 'TENANT_NAME_RESERVED',
+      });
+    }
     const c = await connect();
     // A tenant must never use (or drop) the main database, or one of the server's own.
     if (c.db().databaseName.toLowerCase() === name || ['admin', 'local', 'config'].includes(name)) {
@@ -83,12 +103,13 @@ export function createMongoAdapter(options: MongoAdapterOptions): TenantDBAdapte
     ctx.strategy === 'database' ? tenantDb(ctx.slug) : controlDb();
 
   const indexed = new Set<string>();
-  const coll = async (ctx: TenantContext, name: string) => {
+  /** Only a write creates the collection (through its index): a mistyped name in find() must not. */
+  const coll = async (ctx: TenantContext, name: string, write = false) => {
     if (gone.has(ctx.id)) throw new Error(`[tenant-mongodb] Tenant "${ctx.slug}" was deleted.`);
     const db = await dbFor(ctx);
     const c = db.collection(name);
     const key = `${db.databaseName}.${name}`;
-    if (!indexed.has(key)) {
+    if (write && !indexed.has(key)) {
       indexed.add(key);
       await c.createIndex({ tenantId: 1 }).catch((err: unknown) => {
         // The index only makes queries faster. 85 / 86: it exists with another name or options. 13: no right to create it.
@@ -104,7 +125,8 @@ export function createMongoAdapter(options: MongoAdapterOptions): TenantDBAdapte
     const f: Record<string, unknown> = {};
     let nothing = false;
     for (const [k, v] of Object.entries(filter)) {
-      f[assertFieldName(k)] = v;
+      assertFilterValue(assertFieldName(k), v);
+      f[k] = v;
       if (v === undefined) nothing = true;
     }
     // MongoDB reads undefined as null, and null matches every document WITHOUT the field. A missing
@@ -118,8 +140,9 @@ export function createMongoAdapter(options: MongoAdapterOptions): TenantDBAdapte
     return rest as TenantDocument<T>;
   };
   const cleanPatch = (data: Record<string, unknown>) => {
-    const { id: _id, ...rest } = data;
-    void _id;
+    // Both ids belong to the adapter. A caller's _id could probe another tenant's through duplicate errors.
+    const { id: _id, _id: _mongoId, ...rest } = data;
+    void _id; void _mongoId;
     for (const k of Object.keys(rest)) assertFieldName(k);
     return rest;
   };
@@ -161,7 +184,7 @@ export function createMongoAdapter(options: MongoAdapterOptions): TenantDBAdapte
             const data = cleanPatch(doc as Record<string, unknown>);
             const _id = new ObjectId();
             const stored = { _id, id: _id.toHexString(), ...data, tenantId: ctx.id };
-            await (await coll(ctx, name)).insertOne(stored);
+            await (await coll(ctx, name, true)).insertOne(stored);
             return out<T>(stored);
           });
         },
@@ -169,8 +192,13 @@ export function createMongoAdapter(options: MongoAdapterOptions): TenantDBAdapte
           const ctx = getContext();
           return track(ctx.id, async () => {
             const q = toFilter(ctx, filter);
+            const unknown = Object.keys(opts).filter((k) => k !== 'limit' && k !== 'sort');
+            if (unknown.length) throw new Error(`[tenant-mongodb] find() has no option "${unknown[0]}". It takes limit and sort.`);
+            assertFindOptions(opts);
+            const sorts = Object.entries(opts.sort ?? {});
+            if (sorts.length > 1) throw new Error('[tenant-mongodb] find() sorts by one field. For more, use a native query.');
             if (opts.limit !== undefined && opts.limit <= 0) return []; // MongoDB reads limit 0 as "no limit"
-            const sortEntry = Object.entries(opts.sort ?? {})[0];
+            const sortEntry = sorts[0];
             const sort: Record<string, 1 | -1> = sortEntry ? { [assertFieldName(sortEntry[0])]: sortEntry[1], _id: 1 } : { _id: 1 };
             let cursor = (await coll(ctx, name)).find(q).sort(sort);
             if (opts.limit !== undefined) cursor = cursor.limit(opts.limit);
@@ -193,6 +221,7 @@ export function createMongoAdapter(options: MongoAdapterOptions): TenantDBAdapte
           });
         },
         async delete(filter) {
+          if (!filter || typeof filter !== 'object') throw new Error('[tenant-mongodb] delete() needs a filter. Use delete({}) to delete all.');
           const ctx = getContext();
           return track(ctx.id, async () => {
             return (await (await coll(ctx, name)).deleteMany(toFilter(ctx, filter))).deletedCount;

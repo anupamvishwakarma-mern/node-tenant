@@ -68,6 +68,7 @@ await tenant.close();
 ### Common Mistakes
 
 - Searching with `_id`. Use `id`, a string.
+- Filter values are plain values (equality). Objects, lists and regular expressions are refused. `find()` takes `limit` and one `sort` field.
 
 ### Advanced notes
 

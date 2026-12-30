@@ -10,6 +10,9 @@
 | `connection` | `string` | — | Connection string. Required. |
 | `dbPrefix` | `string` | `'tenant_'` | Prefix for per-tenant schemas / databases: `tenant_acme`. |
 | `migrationsFolder` | `string` | — | Folder with `.sql` migration files. |
+| `pool` | object | `pg` defaults | 0.2.4+. `max`, `connectionTimeoutMillis`, `idleTimeoutMillis`, `ssl`, `statement_timeout`, for every pool. `max` is per pool: each `schema` / `database` tenant has its own. |
+| `extensionsSchema` | `string` | — | 0.2.4+. A schema for extensions such as `citext`, added to each tenant's `search_path`. Not `public`. |
+| `adoptExisting` | `boolean` | `false` | 0.2.4+. Use a schema / database that already exists and was not made by this adapter. |
 
 ```js
 import { createPostgresAdapter } from '@node-tenant/tenant-postgres';

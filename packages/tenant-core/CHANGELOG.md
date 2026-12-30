@@ -1,5 +1,23 @@
 # @node-tenant/tenant-core
 
+## 0.3.3
+
+### Patch Changes
+
+- **Security:** `canAccessResource()` returned `true`, also for `write`, when the tenant id was `undefined`, `null` or empty. It now returns `false`, and the built-in SQL and memory storages return nothing for an empty id.
+- **Security:** ids, slugs and filter values that are not non-empty strings no longer reach a storage (new `guardStorage()`).
+- **Security:** `updateTenant()` refuses to change the slug of a tenant with its own database or schema, can't change a tenant's id, and refuses an unknown strategy.
+- Fix: an `async` `onNotFound` that rejected ended the Node process. The error now goes to `next(err)`.
+- New: `subdomainResolver(storage, { baseDomain })` matches only `<slug>.<baseDomain>`.
+- Sharing a resource again replaces the share, so one `unshareResource()` removes the access.
+- `tenant.db().delete()` needs a filter (`{}` deletes all). SQL adapters refuse a second sort field and `skip`. `sort` takes `1` or `-1`, `limit` a number from 0.
+- **Security:** `tenantCacheKey()` refuses objects, `null` and `undefined` (two users shared one key), and escapes `:`. The tenant context is frozen.
+- `deleteTenant({ deleteData: true })` sets the tenant `inactive` first and cleans the adapter's rows again after removing the record.
+- Loading the package with both `import` and `require` shares one context and one list of data cleaners.
+- A failing plugin hook or event listener no longer fails a change that is already saved. `once()` no longer makes the next listener miss an event.
+- `updateTenant()` and `createTenant()` refuse an unknown `status`, and `updateTenant()` refuses another `strategy`.
+- Two `attachTenant()` calls at once can't both succeed (new optional `StorageAdapter.claimOrganization()`).
+
 ## 0.3.2
 
 ### Patch Changes

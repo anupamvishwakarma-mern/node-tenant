@@ -38,14 +38,14 @@ import { createTenant } from '@node-tenant/tenant-core';
 import { createMongoStorage } from '@node-tenant/tenant-storage-mongodb';
 
 const client = await new MongoClient('mongodb://127.0.0.1:27017').connect();
-const tenant = createTenant({ resolver: 'subdomain', storage: createMongoStorage(client.db('tenant_control')) });
+const tenant = createTenant({ resolver: 'subdomain', storage: createMongoStorage(client.db('tenant-control')) });
 
 await tenant.addTenant({ name: 'Acme Corp', slug: 'acme' });
-console.log(await client.db('tenant_control').collection('tenants').countDocuments());
+console.log(await client.db('tenant-control').collection('tenants').countDocuments());
 // Output: 1
 ```
 
-**What happened here?** Acme was saved in the `tenants` collection of `tenant_control`.
+**What happened here?** Acme was saved in the `tenants` collection of `tenant-control`.
 
 ## Collections
 
@@ -79,7 +79,7 @@ console.log(results.find((r) => r.status === 'rejected').reason.message);
 
 **What happened here?** Both requests arrived together. MongoDB saved only one Wayne and rejected the other.
 
-If the indexes can't be built, the app keeps working and Node prints a warning. This happens when old data already has duplicate slugs. Fix the data, then run `await storage.ensureIndexes()` to see the exact error.
+Until the unique slug or domain index exists (for example because old data has duplicates), reads work but new tenants, organizations and domains are refused. Node prints a warning. Fix the data, then call `ensureIndexes()` to see the exact error. The package tries again by itself. With 0.2.3 and older, the app kept creating tenants without that protection.
 To manage indexes yourself, pass `{ autoIndex: false }`: `createMongoStorage(db, { autoIndex: false })` or `mongooseStorage(undefined, { autoIndex: false })`.
 
 ## License

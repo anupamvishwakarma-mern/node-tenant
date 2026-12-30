@@ -1,6 +1,6 @@
 {
   "name": "@node-tenant/tenant-postgres",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "PostgreSQL adapter for @node-tenant/tenant: createPostgresAdapter() — tenantId, schema and database strategies + migrations",
   "author": "Anupam Vishwakarma",
   "license": "MIT",
@@ -39,7 +39,7 @@
     "@node-tenant/tenant-core": "workspace:^"
   },
   "peerDependencies": {
-    "pg": ">=8.0.0"
+    "pg": ">=8.3.0"
   },
   "devDependencies": {
     "@types/pg": "^8.11.0",

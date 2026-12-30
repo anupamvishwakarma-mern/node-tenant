@@ -82,6 +82,7 @@ export function createTypeORMStorage(dataSource: DataSource): StorageAdapter {
       return relRepo().save(entity) as any;
     },
     async getRelationships(tenantId) {
+      if (typeof tenantId !== 'string' || !tenantId) return [];
       return relRepo().find({
         where: [{ sourceTenantId: tenantId }, { targetTenantId: tenantId }],
       }) as any;
@@ -95,6 +96,8 @@ export function createTypeORMStorage(dataSource: DataSource): StorageAdapter {
       return shareRepo().save(entity) as any;
     },
     async getResourceShares(filter) {
+      // An empty or non-text value must never mean "any tenant".
+      if (Object.values(filter).some((v) => typeof v !== 'string' || !v)) return [];
       return shareRepo().findBy(filter as any) as any;
     },
     async deleteResourceShare(id) {
@@ -106,6 +109,7 @@ export function createTypeORMStorage(dataSource: DataSource): StorageAdapter {
       return auditRepo().save(entity) as any;
     },
     async listAuditLogs(tenantId, limit = 100) {
+      if (typeof tenantId !== 'string' || !tenantId) return [];
       return auditRepo().find({
         where: { tenantId },
         order: { createdAt: 'DESC' },

@@ -1,6 +1,6 @@
 {
   "name": "@node-tenant/tenant-mongoose",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Mongoose multi-tenancy for @node-tenant/tenant: tenantId plugin (shared database) and database-per-tenant connections",
   "license": "MIT",
   "homepage": "https://node-tenant.com/docs/tenant-mongoose",
@@ -38,7 +38,7 @@
     "@node-tenant/tenant-core": "workspace:^"
   },
   "peerDependencies": {
-    "mongoose": ">=7.0.0"
+    "mongoose": ">=8.2.0"
   },
   "devDependencies": {
     "mongoose": "^8.2.0",

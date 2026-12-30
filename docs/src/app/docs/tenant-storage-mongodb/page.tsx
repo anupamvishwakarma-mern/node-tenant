@@ -33,7 +33,7 @@ export default function Page() {
       <h2 id="native">createMongoStorage(db) — with the native driver</h2>
       <CodeBlock title="app.js" code={storageNative} />
       <Explain>
-        Acme was saved in the <code>tenants</code> collection of <code>tenant_control</code>.
+        Acme was saved in the <code>tenants</code> collection of <code>tenant-control</code>.
       </Explain>
 
       <h2 id="index">Duplicate protection (automatic)</h2>

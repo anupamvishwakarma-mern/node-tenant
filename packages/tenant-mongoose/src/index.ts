@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import type { Connection, ConnectOptions, Schema, Model } from 'mongoose';
-import { TenantContextManager, assertValidTenantSlug } from '@node-tenant/tenant-core';
+import { TenantContextManager, assertValidTenantSlug, registerTenantDataCleaner } from '@node-tenant/tenant-core';
+import { assertMongooseVersion } from './version.js';
 
 export { tenantIdPlugin, getTenantIdPluginModels, type TenantIdPluginOptions } from './tenant-id-plugin.js';
 
@@ -54,14 +55,38 @@ export function createConnectionPool(
   dbPrefix = 'tenant_',
   connectOptions: ConnectOptions = {},
 ): ConnectionFactory {
+  assertMongooseVersion(mongoose.version);
   const cache = new Map<string, Connection>();
+  const mainDb = /^mongodb(?:\+srv)?:\/\/[^/]+\/([^?]+)/.exec(baseUri)?.[1];
+
+  // The pool can't drop databases for you: say so instead of reporting a silent "0 deleted".
+  registerTenantDataCleaner((tenant) => {
+    if (tenant.strategy === 'database' && cache.has(tenant.slug)) {
+      console.warn(
+        `[tenant-mongoose] deleteData does not drop the pool database "${dbPrefix}${tenant.slug}". ` +
+          'Drop it yourself (or use @node-tenant/tenant-mongodb) before the slug is used again.',
+      );
+    }
+  });
 
   return (slug: string) => {
     assertValidTenantSlug(slug);
     let conn = cache.get(slug);
     if (!conn) {
-      conn = mongoose.createConnection(baseUri, { ...connectOptions, dbName: `${dbPrefix}${slug}` });
-      cache.set(slug, conn);
+      const dbName = `${dbPrefix}${slug}`;
+      if (dbName.toLowerCase() === mainDb?.toLowerCase() || ['admin', 'local', 'config'].includes(dbName)) {
+        throw new Error(`[tenant-mongoose] The database "${dbName}" is not a tenant's. Use another slug or dbPrefix.`);
+      }
+      const created = mongoose.createConnection(baseUri, { ...connectOptions, dbName });
+      // Without this handler an unreachable server ends the Node process. Queries still get their error,
+      // and the next call connects again.
+      created.asPromise?.().catch((err: unknown) => {
+        if (cache.get(slug) === created) cache.delete(slug);
+        console.error(`[tenant-mongoose] Could not connect to "${dbName}": ${(err as Error).message}`);
+        void created.close().catch(() => undefined);
+      });
+      cache.set(slug, created);
+      conn = created;
     }
     return conn;
   };

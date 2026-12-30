@@ -16,6 +16,8 @@
 | `connection must look like mssql://` | Another kind of string | Use the [URL form](configuration.md#connection-string). |
 | `migrate() needs a folder` | No `migrationsFolder` | Set it in the adapter options. |
 | `Unsafe dbPrefix` | Capital letters or dashes | Use `a-z`, `0-9`, `_`. |
+| `already exists and was not made for this tenant` | A schema / database without an owner mark (0.2.4+) | Use another slug or `dbPrefix`, or `adoptExisting: true` if it is this tenant's. |
+| `belongs to another tenant` | Another app or tenant made it (0.2.4+) | Use another slug or `dbPrefix`. |
 | `"tenants" is reserved for the tenant list` | You used a reserved name | Pick another name. |
 
 See which files ran:

@@ -2,9 +2,22 @@ import { createHash } from 'node:crypto';
 import mysql from 'mysql2/promise';
 import type { Pool, PoolOptions, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { TenantAdapterOptions, TenantDBAdapter } from '@node-tenant/tenant-core';
-import { createSqlAdapter, assertSafeSqlName, type SqlDialect, type SqlResult, type SqlTarget } from '@node-tenant/tenant-core/sql';
+import { createSqlAdapter, assertSafeSqlName, type SqlDialect, type SqlOwner, type SqlResult, type SqlTarget } from '@node-tenant/tenant-core/sql';
 
-export type MysqlAdapterOptions = TenantAdapterOptions;
+export interface MysqlAdapterOptions extends TenantAdapterOptions {
+  /**
+   * mysql2 pool settings. They apply to the main pool and to every tenant pool. Tenant pools keep at most
+   * 1 idle connection for 10 s by default, so many tenants don't use up the server's connections.
+   */
+  pool?: Pick<PoolOptions, 'connectionLimit' | 'maxIdle' | 'idleTimeout' | 'connectTimeout' | 'ssl'>;
+  /** Use a tenant database that already exists and was not made by this adapter. Default: refuse it. */
+  adoptExisting?: boolean;
+}
+
+/** Holds the id of the tenant a database belongs to. */
+const OWNER_TABLE = '_tenant_owner';
+/** Seconds DROP DATABASE waits for open transactions. MySQL's own default is one year. */
+const DROP_WAIT = 30;
 
 const SCHEMA_REASON = 'MySQL schemas are databases';
 
@@ -14,16 +27,22 @@ function toResult(res: unknown): SqlResult {
 }
 
 /** Build the MySQL dialect for the shared SQL engine. */
-export function createMysqlDialect(connection: string): SqlDialect<Pool> {
-  const base: PoolOptions = { uri: connection, timezone: 'Z', supportBigNumbers: true, bigNumberStrings: false };
-  const main = mysql.createPool(base);
+export function createMysqlDialect(
+  connection: string,
+  settings: Pick<MysqlAdapterOptions, 'pool' | 'adoptExisting'> = {},
+): SqlDialect<Pool> {
+  // stringifyObjects: an object passed as a value must never become SQL (`{ id: 1 }` → `\`id\` = 1`).
+  const base: PoolOptions = {
+    uri: connection, timezone: 'Z', supportBigNumbers: true, bigNumberStrings: false, stringifyObjects: true,
+  };
+  const main = mysql.createPool({ ...base, ...settings.pool });
   const tenantPools = new Map<string, Pool>();
   const poolFor = (target: SqlTarget): Pool => {
     if (target.kind === 'schema') throw new Error(`[tenant-mysql] ${SCHEMA_REASON} — use the 'database' strategy.`);
     if (target.kind === 'main') return main;
     let p = tenantPools.get(target.name);
     if (!p) {
-      p = mysql.createPool({ ...base, database: assertSafeSqlName(target.name) });
+      p = mysql.createPool({ ...base, maxIdle: 1, idleTimeout: 10_000, ...settings.pool, database: assertSafeSqlName(target.name) });
       tenantPools.set(target.name, p);
     }
     return p;
@@ -32,6 +51,66 @@ export function createMysqlDialect(connection: string): SqlDialect<Pool> {
   const noSchemas = async () => {
     throw new Error(`[tenant-mysql] ${SCHEMA_REASON} — use the 'database' strategy.`);
   };
+
+  /** The tenant id written in the database, `null` when it has no mark. */
+  async function ownerOf(name: string): Promise<string | null> {
+    try {
+      const [rows] = await main.query(`SELECT \`tenant_id\` FROM ${qi(name)}.${qi(OWNER_TABLE)} LIMIT 1`);
+      return ((rows as RowDataPacket[])[0]?.['tenant_id'] as string | undefined) ?? null;
+    } catch (err) {
+      if ((err as { code?: string }).code === 'ER_NO_SUCH_TABLE') return null;
+      throw err;
+    }
+  }
+  const mark = async (name: string, tenantId: string) => {
+    await main.query(`CREATE TABLE IF NOT EXISTS ${qi(name)}.${qi(OWNER_TABLE)} (\`tenant_id\` VARCHAR(64) NOT NULL PRIMARY KEY)`);
+    await main.query(`INSERT IGNORE INTO ${qi(name)}.${qi(OWNER_TABLE)} (\`tenant_id\`) VALUES (?)`, [tenantId]);
+  };
+
+  /** One at a time between servers, so nobody sees a new database before its owner mark. */
+  async function locked<T>(name: string, fn: () => Promise<T>): Promise<T> {
+    const conn = await main.getConnection();
+    const lock = `node_tenant_db_${createHash('sha1').update(name).digest('hex').slice(0, 40)}`;
+    let unlocked = false;
+    try {
+      const [rows] = await conn.query('SELECT GET_LOCK(?, 60) AS ok', [lock]);
+      if ((rows as RowDataPacket[])[0]?.['ok'] !== 1) throw new Error(`[tenant-mysql] The database "${name}" is busy.`);
+      try {
+        return await fn();
+      } finally {
+        unlocked = await conn.query('SELECT RELEASE_LOCK(?)', [lock]).then(() => true, () => false);
+      }
+    } finally {
+      if (unlocked) conn.release();
+      else conn.destroy();
+    }
+  }
+
+  /** Create the tenant's database, or check that the existing one is its own. */
+  async function claim(name: string, owner?: SqlOwner): Promise<void> {
+    // Look first: CREATE DATABASE IF NOT EXISTS needs the CREATE right even when the database exists.
+    const [rows] = await main.query('SELECT 1 FROM information_schema.schemata WHERE SCHEMA_NAME = ?', [name]);
+    if (!(rows as RowDataPacket[]).length) {
+      await main.query(`CREATE DATABASE IF NOT EXISTS ${qi(name)}`);
+      if (owner) await mark(name, owner.tenantId);
+      return;
+    }
+    if (!owner) return;
+    const found = await ownerOf(name);
+    if (found === owner.tenantId) return;
+    if (found === null && (owner.existing || settings.adoptExisting)) {
+      // Made before 0.2.4, or by you. Without the right to create the mark it stays unmarked.
+      await mark(name, owner.tenantId).catch(() => undefined);
+      return;
+    }
+    throw Object.assign(
+      new Error(
+        `[tenant-mysql] The database "${name}" already exists and belongs to ${found ? 'another tenant' : 'something else'}. ` +
+          'Use another slug or dbPrefix' + (found ? '.' : ", or set adoptExisting: true if it is really this tenant's."),
+      ),
+      { code: 'TENANT_NAME_RESERVED' },
+    );
+  }
 
   const dialect: SqlDialect<Pool> = {
     name: 'mysql',
@@ -124,20 +203,32 @@ export function createMysqlDialect(connection: string): SqlDialect<Pool> {
 
     createSchema: noSchemas,
     dropSchema: noSchemas,
-    async createDatabase(name) {
+    createDatabase: (name, owner) => locked(assertSafeSqlName(name), () => claim(name, owner)),
+    async dropDatabase(name, owner) {
       assertSafeSqlName(name);
-      // Look first: CREATE DATABASE IF NOT EXISTS needs the CREATE right even when the database exists.
-      const [rows] = await main.query('SELECT 1 FROM information_schema.schemata WHERE SCHEMA_NAME = ?', [name]);
-      if (!(rows as RowDataPacket[]).length) await main.query(`CREATE DATABASE IF NOT EXISTS ${qi(name)}`);
-    },
-    async dropDatabase(name) {
-      assertSafeSqlName(name);
+      const found = owner ? await ownerOf(name) : null;
+      if (owner && found !== null && found !== owner.tenantId) {
+        console.warn(`[tenant-mysql] Not dropping the database "${name}": it belongs to another tenant.`);
+        return;
+      }
       const p = tenantPools.get(name);
       if (p) {
         tenantPools.delete(name);
         await p.end();
       }
-      await main.query(`DROP DATABASE IF EXISTS ${qi(name)}`);
+      const conn = await main.getConnection();
+      try {
+        await conn.query(`SET SESSION lock_wait_timeout = ${DROP_WAIT}`);
+        await conn.query(`DROP DATABASE IF EXISTS ${qi(name)}`);
+      } catch (err) {
+        if ((err as { code?: string }).code !== 'ER_LOCK_WAIT_TIMEOUT') throw err;
+        throw new Error(
+          `[tenant-mysql] Could not drop "${name}": a transaction on it stayed open for ${DROP_WAIT} s. End it and delete the tenant again.`,
+          { cause: err },
+        );
+      } finally {
+        conn.destroy(); // never hand the changed session setting back to the pool
+      }
     },
 
     async runMigration(target, sqlText) {
@@ -210,5 +301,5 @@ export function createMysqlDialect(connection: string): SqlDialect<Pool> {
  */
 export function createMysqlAdapter(options: MysqlAdapterOptions): TenantDBAdapter<Record<string, unknown>, Pool> {
   if (!options?.connection) throw new Error('[tenant-mysql] createMysqlAdapter() needs { connection: "mysql://…/myapp" }');
-  return createSqlAdapter(createMysqlDialect(options.connection), options);
+  return createSqlAdapter(createMysqlDialect(options.connection, options), options);
 }

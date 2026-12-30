@@ -49,6 +49,12 @@ What the library does for you:
 - Every invalid switch token writes one audit row. Rate-limit your admin routes.
 - For strict separation rules, the `database` strategy gives each tenant its own database. Access rights still depend on your database user.
 
+**Deleting a tenant**
+
+- `deleteTenant(id)` of a `schema` or `database` tenant drops that schema / database, also without `deleteData`.
+- With `deleteData: true` the tenant is set `inactive` first. The adapter deletes its rows once more after the record is gone, but a request that runs very long can still write later.
+- If deleting fails, the tenant stays `inactive`. Call `deleteTenant()` again.
+
 ## Testing guide
 
 **Simple explanation:** Test one thing above all: tenant A never sees the data of tenant B. The memory adapter makes this fast, with no database.

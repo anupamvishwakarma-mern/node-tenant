@@ -49,6 +49,17 @@ export function matchesFilter(doc: Record<string, unknown>, filter: TenantDataFi
   });
 }
 
+/** `sort` takes 1 or -1 and `limit` a number from 0, the same on every adapter. */
+export function assertFindOptions(opts: { sort?: Record<string, unknown>; limit?: unknown } = {}): void {
+  for (const [field, dir] of Object.entries(opts.sort ?? {})) {
+    if (dir !== 1 && dir !== -1) throw new Error(`[tenant] sort "${field}" must be 1 or -1, got ${JSON.stringify(dir)}.`);
+  }
+  const { limit } = opts;
+  if (limit !== undefined && !(typeof limit === 'number' && Number.isFinite(limit) && limit >= 0)) {
+    throw new Error(`[tenant] limit must be a number from 0, got ${String(limit)}.`);
+  }
+}
+
 /** Compare for sorting: numbers numerically, strings by code point. */
 export function compareValues(a: unknown, b: unknown): number {
   if (typeof a === 'number' && typeof b === 'number') return a - b;

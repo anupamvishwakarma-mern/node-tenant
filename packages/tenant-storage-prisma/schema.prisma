@@ -1,5 +1,6 @@
 // Prisma schema for @node-tenant/tenant public control layer.
-// Copy this into your app's schema.prisma or use prisma merge.
+// Copy the models into your app's schema.prisma and keep your own generator and datasource blocks.
+// Prisma 7: don't copy the `url` line below; the connection string belongs in prisma.config.ts.
 
 generator client {
   provider = "prisma-client-js"

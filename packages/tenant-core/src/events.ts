@@ -21,10 +21,9 @@ export class TenantEventEmitter {
   emit<K extends TenantEventName>(event: K, payload: TenantEventMap[K]): void {
     const bucket = this.listeners.get(event);
     if (!bucket) return;
-    for (const listener of bucket) {
-      void Promise.resolve(
-        (listener as TenantEventListener<K>)(payload),
-      ).catch((err: unknown) => {
+    // A copy: once() removes itself while we loop. async: a listener that throws must not fail the caller.
+    for (const listener of [...bucket]) {
+      void (async () => (listener as TenantEventListener<K>)(payload))().catch((err: unknown) => {
         console.error(`[tenant-core] Event listener error (${event}):`, err);
       });
     }

@@ -5,7 +5,7 @@
 
 **Simple explanation:** Creates the adapter for `createTenant({ adapter })`.
 
-`createMysqlAdapter({ connection, dbPrefix?, migrationsFolder? })` → `TenantDBAdapter`
+`createMysqlAdapter({ connection, dbPrefix?, migrationsFolder?, pool?, adoptExisting? })` → `TenantDBAdapter`
 
 It throws without `connection`, and for an unsafe `dbPrefix`.
 

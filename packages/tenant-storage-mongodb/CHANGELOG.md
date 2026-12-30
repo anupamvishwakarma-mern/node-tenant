@@ -1,5 +1,18 @@
 # @node-tenant/tenant-storage-mongodb
 
+## 0.2.4
+
+### Patch Changes
+
+- Two `attachTenant()` calls at once can't put a tenant in two organizations (`claimOrganization()`).
+- **Security:** operator objects such as `{ "$ne": null }` are refused as ids and filter values, and an empty tenant id returns nothing.
+- **Security:** new tenants, organizations and domains are refused until the unique slug or domain index exists.
+- **Security:** a tenant can no longer use or drop the database that holds the tenant list.
+- Sharing a resource again keeps one record. `updateTenant()` changes known fields only, and `createTenant()` ignores a caller's `id`.
+- New unique index on `tenants.id`. `mongooseStorage()` works after a reconnect.
+- Updated dependencies
+  - @node-tenant/tenant-core@0.3.3
+
 ## 0.2.3
 
 ### Patch Changes

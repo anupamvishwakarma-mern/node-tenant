@@ -29,6 +29,12 @@ import {
   type DeleteOrganizationOptions,
 } from './organizations.js';
 
+function assertStatus(status: unknown): void {
+  if (status !== 'active' && status !== 'inactive' && status !== 'suspended') {
+    throw new Error(`[tenant-core] Unknown status ${JSON.stringify(status)}. Use active, inactive or suspended.`);
+  }
+}
+
 export interface DeleteTenantOptions {
   /**
    * Also delete the tenant's data (default `false`).
@@ -97,6 +103,7 @@ export class TenantManager implements TenantManagerInterface {
   ): Promise<Tenant> {
     // Validate BEFORE the slug touches storage or any database/SQL name.
     assertValidTenantSlug(data.slug);
+    assertStatus(data.status);
 
     const existing = await this.storage.getTenantBySlug(data.slug);
     if (existing) {
@@ -122,9 +129,7 @@ export class TenantManager implements TenantManagerInterface {
     }
     internal.onReady?.(tenant);
 
-    for (const plugin of this.plugins) {
-      await plugin.onTenantCreate?.(tenant);
-    }
+    await this.afterChange('onTenantCreate', (plugin) => plugin.onTenantCreate?.(tenant));
 
     this.emitter.emit('tenant.created', tenant);
 
@@ -139,8 +144,37 @@ export class TenantManager implements TenantManagerInterface {
     return tenant;
   }
 
+  /** Plugin hooks that run after a change is saved: a failing one is logged, the change stays. */
+  private async afterChange(name: string, call: (plugin: TenantPlugin) => unknown): Promise<void> {
+    for (const plugin of this.plugins) {
+      try {
+        await call(plugin);
+      } catch (err) {
+        console.error(`[tenant-core] Plugin "${plugin.name}" failed in ${name} (the change is saved):`, err);
+      }
+    }
+  }
+
+  private async claimOrganization(tenantId: string, organizationId: string): Promise<void> {
+    if (!this.storage.claimOrganization || (await this.storage.claimOrganization(tenantId, organizationId))) return;
+    const now = await this.requireTenant(tenantId);
+    throw new TenantInOtherOrganizationError(tenantId, String(now.organizationId));
+  }
+
   async updateTenant(id: string, data: Partial<Tenant>): Promise<Tenant> {
-    if (data.slug !== undefined) assertValidTenantSlug(data.slug);
+    if (data.status !== undefined) assertStatus(data.status);
+    if (data.slug !== undefined) {
+      assertValidTenantSlug(data.slug);
+      // The database / schema is named after the slug. A rename would leave the data behind, and a new
+      // tenant with the old slug would get it.
+      const current = await this.requireTenant(id);
+      if (data.slug !== current.slug && current.strategy !== 'tenantId') {
+        throw new Error(
+          `[tenant-core] Can't rename the slug of "${current.slug}": its ${current.strategy} is named after it. ` +
+            'Change the name instead, or move the data to a new tenant.',
+        );
+      }
+    }
     if (data.organizationId) {
       // Same rules as attachTenant(): the organization must exist, and a tenant never
       // moves silently from one organization to another.
@@ -150,23 +184,32 @@ export class TenantManager implements TenantManagerInterface {
         throw new TenantInOtherOrganizationError(current.id, current.organizationId);
       }
     }
-    const tenant = await this.storage.updateTenant(id, data);
-
-    for (const plugin of this.plugins) {
-      await plugin.onTenantUpdate?.(tenant);
+    if (data.strategy !== undefined) {
+      // The data stays where it is: with another strategy the tenant would no longer see it.
+      const current = await this.requireTenant(id);
+      if (data.strategy !== current.strategy) {
+        throw new Error(`[tenant-core] Can't change the strategy of "${current.slug}" (${current.strategy}). Move the data to a new tenant.`);
+      }
     }
+    if (data.organizationId) await this.claimOrganization(id, data.organizationId);
+    const { id: _ignored, ...patch } = data; // a tenant's id never changes
+    const tenant = await this.storage.updateTenant(id, patch);
+
+    await this.afterChange('onTenantUpdate', (plugin) => plugin.onTenantUpdate?.(tenant));
 
     this.emitter.emit('tenant.updated', tenant);
     return tenant;
   }
 
   async deleteTenant(id: string, options: DeleteTenantOptions = {}): Promise<DeleteTenantResult> {
+    if (typeof id !== 'string' || !id) throw new Error('[tenant-core] tenantId must be a non-empty string.');
     const tenant = await this.storage.getTenant(id);
     if (!tenant) throw new Error(`Tenant ${id} not found`);
 
     const ownDatabase = this.database && (tenant.strategy === 'database' || tenant.strategy === 'schema');
-    if (ownDatabase) {
-      // Stop the tenant first: a request that still writes would create its database again (MongoDB).
+    if (ownDatabase || options.deleteData) {
+      // Stop the tenant first: a request that still writes would create its database again (MongoDB) or
+      // leave rows behind.
       // If a later step fails, the tenant stays stopped, and deleteTenant() can be called again.
       try {
         await this.storage.updateTenant(id, { status: 'inactive', metadata: { ...tenant.metadata, [DELETING]: true } });
@@ -177,7 +220,7 @@ export class TenantManager implements TenantManagerInterface {
     }
 
     let deletedDocuments = 0;
-    if (options.deleteData) {
+    const clean = async (cleaners: TenantDataCleaner[]) => {
       const ctx = {
         id: tenant.id,
         slug: tenant.slug,
@@ -185,11 +228,12 @@ export class TenantManager implements TenantManagerInterface {
         organizationId: tenant.organizationId,
         config: tenant.config,
       };
-      for (const cleaner of [...getTenantDataCleaners(), ...this.dataCleaners]) {
+      for (const cleaner of cleaners) {
         const n = await TenantContextManager.run(ctx, async () => await cleaner(tenant));
         if (typeof n === 'number') deletedDocuments += n;
       }
-    }
+    };
+    if (options.deleteData) await clean([...getTenantDataCleaners(), ...this.dataCleaners]);
 
     // The database first, the record last. If the drop fails, the record stays and you can try again.
     // The other way round, a new tenant with the same slug would get the old tenant's database.
@@ -199,15 +243,21 @@ export class TenantManager implements TenantManagerInterface {
 
     await this.storage.deleteTenant(id);
 
-    for (const plugin of this.plugins) {
-      await plugin.onTenantDelete?.(id);
+    // Requests that were already running may have written since then: the adapter deletes its rows once more.
+    if (options.deleteData && !ownDatabase) {
+      await clean(this.dataCleaners).catch((err: unknown) => {
+        console.error(`[tenant-core] Tenant "${tenant.slug}" is deleted, but cleaning late writes failed:`, err);
+      });
     }
+
+    await this.afterChange('onTenantDelete', (plugin) => plugin.onTenantDelete?.(id));
 
     this.emitter.emit('tenant.deleted', { tenantId: id });
     return { tenantId: id, deletedDocuments };
   }
 
   async getTenant(id: string): Promise<Tenant | null> {
+    if (typeof id !== 'string' || !id) return null;
     return this.storage.getTenant(id);
   }
 
@@ -230,6 +280,8 @@ export class TenantManager implements TenantManagerInterface {
   }
 
   async runAsTenant<T>(tenantIdOrSlug: string, fn: () => Promise<T>): Promise<T> {
+    // Request JSON can be an object such as { "$regex": "^glob" }, which a database would treat as a query.
+    if (typeof tenantIdOrSlug !== 'string' || !tenantIdOrSlug) throw new Error('[tenant-core] runAsTenant() needs a tenant id or slug (text).');
     const tenant =
       (await this.storage.getTenant(tenantIdOrSlug)) ??
       (await this.storage.getTenantBySlug(tenantIdOrSlug));
@@ -379,6 +431,7 @@ export class TenantManager implements TenantManagerInterface {
     await this.requireOrganization(organizationId);
     if (tenant.organizationId === organizationId) return tenant;
     if (tenant.organizationId) throw new TenantInOtherOrganizationError(tenant.id, tenant.organizationId);
+    await this.claimOrganization(tenant.id, organizationId);
     const updated = await this.storage.updateTenant(tenant.id, { organizationId });
     this.emitter.emit('organization.tenant.attached', { organizationId, tenantId: tenant.id });
     if (this.auditEnabled) {

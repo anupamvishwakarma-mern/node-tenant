@@ -119,6 +119,11 @@ export interface StorageAdapter {
   /** `{ organizationId: null }` must CLEAR the field (used by detachTenant). */
   updateTenant(id: string, data: Partial<Tenant>): Promise<Tenant>;
   deleteTenant(id: string): Promise<void>;
+  /**
+   * Set the organization only if the tenant has none or already has this one, in ONE database operation.
+   * `false`: another organization has it. Without this method, two attachTenant() calls at once can both succeed.
+   */
+  claimOrganization?(tenantId: string, organizationId: string): Promise<boolean>;
   /** Must support `{ organizationId }` as a filter. */
   listTenants(filter?: Partial<Tenant>): Promise<Tenant[]>;
 

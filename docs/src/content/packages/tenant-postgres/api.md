@@ -5,7 +5,7 @@
 
 **Simple explanation:** Creates the adapter for `createTenant({ adapter })`.
 
-`createPostgresAdapter({ connection, dbPrefix?, migrationsFolder? })` → `TenantDBAdapter`
+`createPostgresAdapter({ connection, dbPrefix?, migrationsFolder?, pool?, extensionsSchema?, adoptExisting? })` → `TenantDBAdapter`
 
 It throws without `connection`, and for an unsafe `dbPrefix`.
 
@@ -89,6 +89,8 @@ Names such as `tenants` and `audit_logs` are reserved.
 **Simple explanation:** The older function, for [manual wiring](guides.md#manual-wiring).
 
 `createPostgresDatabaseAdapter({ adminPool, getTenantPool?, template? })` → `DatabaseAdapter`
+
+Since 0.2.4 it refuses a `schema` tenant with the slug `public`, `information_schema` or `pg_…`. With 0.2.3 and older, deleting such a tenant drops a shared schema.
 
 | Parameter | Type | Default |
 |---|---|---|

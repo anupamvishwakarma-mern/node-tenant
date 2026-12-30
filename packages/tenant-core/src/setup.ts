@@ -283,7 +283,7 @@ export function createTenant<TRequest = HttpLikeRequest>(
     // The record can exist before its schema / database does (another server is still creating it, or the
     // process stopped in between). provision() creates only what is missing. Once per process.
     if (adapter && !options.database && tenant.strategy !== 'tenantId' && !provisioned.has(tenant.id)) {
-      await adapter.provision(tenant);
+      await adapter.provision(tenant, { existing: true });
       provisioned.add(tenant.id);
     }
     return tenant;

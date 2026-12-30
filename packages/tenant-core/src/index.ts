@@ -3,6 +3,7 @@ export * from './context.js';
 export * from './events.js';
 export * from './resolvers.js';
 export * from './permissions.js';
+export { guardStorage } from './guard.js';
 export * from './manager.js';
 export * from './slug.js';
 export * from './setup.js';

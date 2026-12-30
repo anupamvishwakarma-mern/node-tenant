@@ -1,5 +1,16 @@
 # @node-tenant/tenant-storage-prisma
 
+## 0.2.4
+
+### Patch Changes
+
+- Two `attachTenant()` calls at once can't put a tenant in two organizations (`claimOrganization()`).
+- **Security:** an empty or non-text tenant id returns nothing (shares, relationships, audit logs), and objects are refused as ids.
+- **Security:** `updateTenant()` changes only `name`, `slug`, `status`, `config`, `metadata` and `organizationId`; slugs match exactly.
+- `createPrismaStorage()` accepts clients made with `$extends()` or the `prisma-client` generator. A duplicate slug on update is a clear error.
+- Updated dependencies
+  - @node-tenant/tenant-core@0.3.3
+
 ## 0.2.3
 
 ### Patch Changes
