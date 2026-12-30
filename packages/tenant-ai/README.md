@@ -22,7 +22,7 @@ Your user's question → your AI model → @node-tenant/ai (checks + tenant scop
 npm install @node-tenant/ai@beta
 ```
 
-You also need `@node-tenant/tenant-core` (0.3.2 or later) with Mongoose or Prisma, as in the [5-Minute Quick Start](https://node-tenant.com/docs/quick-start). This guide starts from that app:
+You also need `@node-tenant/tenant-core` (0.3.2 or later) with Mongoose or Prisma 5 / 6 (Prisma 7 is not supported yet), as in the [5-Minute Quick Start](https://node-tenant.com/docs/quick-start). This guide starts from that app:
 
 ```
 my-tenant-app/
@@ -91,6 +91,15 @@ import { ai } from './ai.js';
 
 // new OpenAI() reads OPENAI_API_KEY from the environment
 const llm = openaiLLM({ client: new OpenAI(), model: 'gpt-5' });
+
+// FOR TRYING IT ONLY: signs every request in as an Acme user. Replace it with your real login.
+if (process.env.NODE_ENV !== 'production') {
+  const acme = await tenant.getTenant('acme');
+  app.use((req, res, next) => {
+    req.user = { id: 'demo-user', tenantId: acme.id, role: 'member' };
+    next();
+  });
+}
 
 app.post('/ask', async (req, res) => {
   // Anyone can type another subdomain or header. Check the logged-in user belongs to THIS tenant.
@@ -194,6 +203,31 @@ export const ai = createTenantAI({
   detectPII: true,
 });
 ```
+
+## Control what the AI sees
+
+```ts
+createTenantAI({
+  tenant,
+  models: [User, Order],
+  rowFilters: { User: { deletedAt: null } },        // soft delete: added to every read, join and write
+  onlyFields: { User: ['name', 'createdAt'] },      // allow-list: every other field is hidden
+  unhide: ['Order.salary'],                         // show a field hidden only because of its name
+  detectPII: true,
+  piiSearchable: ['Order.status'],                  // text fields that may still use contains / gt / lt
+  writes: { allow: { Order: { update: ['status'] } }, allowSelfApproval: false },
+});
+```
+
+Know these limits:
+
+- **Query middleware does not run.** `pre(/^find/)` hooks and Prisma extensions are skipped, so put soft delete in `rowFilters`. Mongoose does not convert types there: pass real `Date` and `ObjectId` values. Approved updates run schema validators, but not `save` or `findOneAndUpdate` hooks.
+- **`detectPII` is pattern matching.** It can miss things, and can mask a long order number as a phone number. While it is on, `contains`, `gt` and `lt` are refused on text fields.
+- **Hidden-by-name is a safety net,** not a guarantee. Check `ai.preview()`, or use `onlyFields`.
+- **`readOnlyConnection: true` is your promise.** The gateway can't check it; use a read-only database user.
+- **Only the `tenantId` strategy** works (not schema or database per tenant).
+- **With more than one server,** rate limits are per process; pass your own `history` and `writes.store`.
+- **SQLite:** `contains` can't search for `%` or `_`.
 
 ## Beta feedback
 

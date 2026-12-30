@@ -832,6 +832,15 @@ import { ai } from './ai.js';
 // new OpenAI() reads OPENAI_API_KEY from the environment
 const llm = openaiLLM({ client: new OpenAI(), model: 'gpt-5' });
 
+// FOR TRYING IT ONLY: signs every request in as an Acme user. Replace it with your real login.
+if (process.env.NODE_ENV !== 'production') {
+  const acme = await tenant.getTenant('acme');
+  app.use((req, res, next) => {
+    req.user = { id: 'demo-user', tenantId: acme.id, role: 'member' };
+    next();
+  });
+}
+
 app.post('/ask', async (req, res) => {
   // Anyone can type another subdomain or header. Check the logged-in user belongs to THIS tenant.
   // (req.user comes from YOUR login; tenant is already imported in server.js)
@@ -848,12 +857,12 @@ app.post('/ask', async (req, res) => {
   }
 });`;
 
-export const aiCurl = `# Log in as an Acme user first (your login route saves the session cookie in cookies.txt)
-curl -X POST http://acme.localhost:3000/ask -b cookies.txt -H "content-type: application/json" -d '{"question":"Who are our users?"}'
+export const aiCurl = `# The demo login above signs you in as an Acme user
+curl -X POST http://acme.localhost:3000/ask -H "content-type: application/json" -d '{"question":"Who are our users?"}'
 # Output (a real AI words it its own way): {"answer":"Acme has one user: Rahul (rahul@acme.com)."}
 
-# The same login on Globex's subdomain is refused
-curl -X POST http://globex.localhost:3000/ask -b cookies.txt -H "content-type: application/json" -d '{"question":"Who are our users?"}'
+# The same user on Globex's subdomain is refused
+curl -X POST http://globex.localhost:3000/ask -H "content-type: application/json" -d '{"question":"Who are our users?"}'
 # Output: {"error":"FORBIDDEN"}`;
 
 /** @snippet js ai-check */

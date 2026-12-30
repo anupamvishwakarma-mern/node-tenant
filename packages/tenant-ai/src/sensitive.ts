@@ -22,7 +22,25 @@ export const SENSITIVE_TERMS: readonly string[] = [
   'cvv',
   'iban',
   'privatekey',
+  'pwd',
+  'passcode',
+  'pin',
+  'dob',
+  'birthdate',
+  'birthday',
+  'dateofbirth',
+  'passport',
+  'salary',
+  'accesskey',
+  'secretkey',
+  'accountnumber',
+  'accountno',
+  'bankaccount',
+  'routingnumber',
 ];
+
+/** A word ENDING in one of these is sensitive too: `userpassword`, `clientsecret`, `refreshtoken`. */
+const SUFFIXES = ['password', 'passwd', 'passcode', 'pwd', 'secret', 'token'];
 
 const TERMS = new Set(SENSITIVE_TERMS);
 
@@ -41,16 +59,20 @@ function matchesTerm(word: string): boolean {
   // plural: tokens, cookies, cards, secrets, hashes, sessions
   if (word.endsWith('es') && TERMS.has(word.slice(0, -2))) return true;
   if (word.endsWith('s') && TERMS.has(word.slice(0, -1))) return true;
-  return false;
+  const singular = word.endsWith('s') ? word.slice(0, -1) : word;
+  return SUFFIXES.some((s) => singular.endsWith(s));
 }
 
 export function isSensitiveFieldName(name: string): boolean {
   const words = nameWords(name);
   for (let i = 0; i < words.length; i++) {
     const w = words[i]!;
-    if (matchesTerm(w)) return true;
     const next = words[i + 1];
+    if (w === 'pin' && next === 'code') continue; // pinCode is a postal code
+    if (matchesTerm(w)) return true;
     if (next !== undefined && matchesTerm(w + next)) return true;
+    const third = words[i + 2];
+    if (next !== undefined && third !== undefined && TERMS.has(w + next + third)) return true;
   }
   return false;
 }

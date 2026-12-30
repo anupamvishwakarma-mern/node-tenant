@@ -58,7 +58,7 @@ pnpm --filter @node-tenant/ai test                           # with the 4 TENANT
 node scripts/check-ai-imports.mjs                            # no provider SDK in the core entry
 pnpm --filter @node-tenant/ai publish --tag beta --access public --dry-run   # look at the file list first
 pnpm --filter @node-tenant/ai publish --tag beta --access public
-npm dist-tag add @node-tenant/ai@0.1.0-beta.1 latest         # use the version you just published
+npm dist-tag add @node-tenant/ai@0.1.0-beta.2 latest         # use the version you just published
 ```
 
 Why the last line: until there is a stable version, npm's `latest` tag also points at a beta, and `--tag beta` does not move

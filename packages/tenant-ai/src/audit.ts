@@ -19,17 +19,20 @@ export function createValueHasher(key?: string): (value: CompiledFilter['value']
 export class RateLimiter {
   private readonly hits = new Map<string, number[]>();
 
-  /** Record a hit; returns false when the key is over `max` in the last `windowMs`. */
-  take(key: string, max: number, windowMs: number, now = Date.now()): boolean {
-    const list = (this.hits.get(key) ?? []).filter((t) => t > now - windowMs);
-    if (list.length >= max) {
-      this.hits.set(key, list);
-      return false;
-    }
-    list.push(now);
-    this.hits.set(key, list);
-    if (this.hits.size > 10_000) this.sweep(now, windowMs);
-    return true;
+  /**
+   * Record one hit in EVERY bucket, or in none. Returns the index of the first full bucket
+   * (nothing recorded), or -1 when the hit was accepted. A refused call therefore never uses
+   * up another bucket: one user over their own limit can't drain the tenant's budget.
+   */
+  takeAll(buckets: Array<{ key: string; max: number; windowMs: number }>, now = Date.now()): number {
+    const lists = buckets.map((b) => (this.hits.get(b.key) ?? []).filter((t) => t > now - b.windowMs));
+    const full = lists.findIndex((list, i) => list.length >= buckets[i]!.max);
+    buckets.forEach((b, i) => {
+      if (full === -1) lists[i]!.push(now);
+      this.hits.set(b.key, lists[i]!);
+    });
+    if (this.hits.size > 10_000) this.sweep(now, Math.max(...buckets.map((b) => b.windowMs)));
+    return full;
   }
 
   private sweep(now: number, windowMs: number): void {

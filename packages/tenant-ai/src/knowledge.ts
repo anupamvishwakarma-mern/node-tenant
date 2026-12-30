@@ -257,6 +257,24 @@ export function createTenantKnowledge(options: KnowledgeOptions): TenantKnowledg
 interface StoreOptions {
   /** Max rows of the tenant ranked per search. Default 2000. */
   maxCandidates?: number;
+  /** Warning output. Default: console.warn. */
+  logger?: { warn(message: string): void };
+}
+
+/** Keep the newest `max` rows; warn once when older chunks are left out of a search. */
+function capCandidates<T>(options: StoreOptions, max: number): (rows: T[]) => T[] {
+  let warned = false;
+  return (rows) => {
+    if (rows.length <= max) return rows;
+    if (!warned) {
+      warned = true;
+      (options.logger ?? console).warn(
+        `[tenant-ai] WARNING: a tenant has more than ${max} knowledge chunks; only the newest ${max} are searched. ` +
+          'Raise maxCandidates or use a store on a vector database.',
+      );
+    }
+    return rows.slice(0, max);
+  };
 }
 
 const tagsToText = (tags: string[]) => (tags.length ? `|${tags.join('|')}|` : '');
@@ -288,6 +306,7 @@ export function createPrismaKnowledgeStore(delegate: unknown, options: StoreOpti
     deleteMany(a: unknown): Promise<{ count: number }>;
   };
   const max = options.maxCandidates ?? 2000;
+  const cap = capCandidates<Record<string, unknown>>(options, max);
   return {
     async add(chunks) {
       if (!chunks.length) return;
@@ -298,9 +317,9 @@ export function createPrismaKnowledgeStore(delegate: unknown, options: StoreOpti
       const rows = await d.findMany({
         where: { AND: [{ tenantId: q.tenantId }, { permission: { in: q.permissions } }, { OR: tagFilter }] },
         orderBy: { createdAt: 'desc' },
-        take: max,
+        take: max + 1,
       });
-      return rows
+      return cap(rows)
         .map(rowToChunk)
         .map((c) => ({ ...c, score: cosine(q.vector, c.vector) }))
         .sort((a, b) => b.score - a.score)
@@ -320,6 +339,7 @@ export function createMongooseKnowledgeStore(model: unknown, options: StoreOptio
     deleteMany(filter: unknown): Promise<{ deletedCount?: number }>;
   };
   const max = options.maxCandidates ?? 2000;
+  const cap = capCandidates<Record<string, unknown>>(options, max);
   return {
     async add(chunks) {
       if (!chunks.length) return;
@@ -329,9 +349,9 @@ export function createMongooseKnowledgeStore(model: unknown, options: StoreOptio
       const rows = await m
         .find({ tenantId: { $eq: q.tenantId }, permission: { $in: q.permissions }, $or: [{ tags: { $size: 0 } }, { tags: { $in: q.tags } }] })
         .sort({ createdAt: -1 })
-        .limit(max)
+        .limit(max + 1)
         .lean();
-      return rows
+      return cap(rows)
         .map((r) => ({ ...rowToChunk({ ...r, tags: '', vector: '[]' }), tags: (r['tags'] as string[]) ?? [], vector: (r['vector'] as number[]) ?? [] }))
         .map((c) => ({ ...c, score: cosine(q.vector, c.vector) }))
         .sort((a, b) => b.score - a.score)

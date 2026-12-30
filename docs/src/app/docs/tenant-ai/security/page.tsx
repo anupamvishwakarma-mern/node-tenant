@@ -18,7 +18,7 @@ const flow = [
 
 const canSee: Array<[string, string, string]> = [
   ["Models you list in models: [...]", "Yes", "Every other model and collection"],
-  ["Normal fields (name, status, total)", "Yes", "Fields named like password, token, secret, apiKey, card, otp"],
+  ["Normal fields (name, status, total)", "Yes", "Fields named like password, token, secret, apiKey, card, otp, pin, dob, salary"],
   ["Fields you redact", "Masked, hashed or removed", "The real value"],
   ["Rows of the current tenant", "Yes, up to 50 per query", "Rows of any other tenant"],
   ["The tenant field (tenantId)", "No", "It is hidden, and the AI may not filter on it"],
@@ -50,7 +50,11 @@ const limits: Array<[string, string]> = [
   ["AI rounds per question", "5, then MAX_ITERATIONS"],
   ["Rate limit", "120 queries per tenant and 30 per user, per minute. Kept in memory, per Node process"],
   ["Chat history, pending actions", "Kept in memory by default, per Node process. Pass your own store to share them"],
-  ["Personal-data scan (detectPII)", "Pattern matching. It can miss things, so hide private fields too"],
+  ["Personal-data scan (detectPII)", "Pattern matching. It can miss things, so hide private fields too. While on, contains / gt / lt are refused on text fields (allow some with piiSearchable)"],
+  ["Soft delete and query middleware", "pre(find) hooks and Prisma extensions do not run. Use rowFilters"],
+  ["ORM versions", "Mongoose 7 or later, Prisma 5 or 6. Prisma 7 is not supported yet"],
+  ["Tenant strategy", "tenantId only. Not schema or database per tenant"],
+  ["Read-only connection", "readOnlyConnection: true is your promise. The gateway can't check it"],
   ["Filters", "AND only. No OR inside one query (the AI can run two queries)"],
   ["Writes", "Off by default. With writes on: one record by id, only after a person approves. Never deletes"],
   ["Free-form SQL", "Not supported, and not planned without database-level protection"],

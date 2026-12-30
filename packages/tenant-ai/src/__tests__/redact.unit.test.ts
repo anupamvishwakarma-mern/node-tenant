@@ -39,3 +39,15 @@ describe('hash strategy', () => {
     expect(h('t1', 'a@b.example')).toMatch(/^hash:[0-9a-f]{16}$/);
   });
 });
+
+describe('accuracy', () => {
+  const run = (text: string) => scrubText(text, ['email', 'pan', 'phone'], new Set());
+  it('catches spelled-out emails and lowercase PANs', () => {
+    expect(run('write to a [at] b.com or c(at)d(dot)in')).not.toMatch(/b\.com|d\(dot/);
+    expect(run('pan abcde1234f')).toContain('[redacted:pan]');
+  });
+  it('leaves order numbers and date-times alone', () => {
+    for (const text of ['ORD-2026-000123456', 'invoice #1234567890', 'at 2026-12-30 14:30', 'at 30-12-2026 14:30']) expect(run(text)).toBe(text);
+    expect(run('call +91 98765 43210')).toContain('[redacted:phone]');
+  });
+});

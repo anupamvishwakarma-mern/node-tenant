@@ -39,15 +39,19 @@ const onlyDigits = (s: string) => s.replace(/\D/g, '');
 
 /** Order matters: more specific patterns run first. Each regex is global and bounded. */
 const DETECTORS: Record<PiiPattern, { re: RegExp; ok?: (m: string) => boolean }> = {
-  email: { re: /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})+/g },
+  // Also the spelled-out forms: `a [at] b.com`, `a(at)b(dot)com`.
+  email: { re: /[A-Za-z0-9._%+-]{1,64}(?:@| ?[[(] ?at ?[\])] ?)[A-Za-z0-9-]{1,63}(?:(?:\.| ?[[(] ?dot ?[\])] ?)[A-Za-z0-9-]{1,63})+/gi },
   card: { re: /(?<![\w-])(?:\d[ -]?){12,18}\d(?![\w-])/g, ok: (m) => luhn(onlyDigits(m)) },
   iban: { re: /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\b/g, ok: (m) => m.replace(/ /g, '').length >= 15 },
   aadhaar: { re: /(?<![\w-])[2-9]\d{3}[ -]?\d{4}[ -]?\d{4}(?![\w-])/g },
-  pan: { re: /\b[A-Z]{5}\d{4}[A-Z]\b/g },
+  pan: { re: /\b[A-Z]{5}\d{4}[A-Z]\b/gi },
   ssn: { re: /\b\d{3}-\d{2}-\d{4}\b/g },
   phone: {
-    re: /(?<![\w+])\+?\(?\d{1,4}\)?(?:[ .-]?\(?\d{2,5}\)?){2,4}(?![\w-])/g,
+    // Not after `#` or `ORD-`: those are reference numbers.
+    re: /(?<![\w+#]|[A-Za-z]-)\+?\(?\d{1,4}\)?(?:[ .-]?\(?\d{2,5}\)?){2,4}(?![\w-])/g,
     ok: (m) => {
+      // A date followed by a time is not a phone number.
+      if (/^(\d{4}[-.]\d{2}[-.]\d{2}|\d{2}[-.]\d{2}[-.]\d{4})/.test(m)) return false;
       const n = onlyDigits(m).length;
       return n >= 10 && n <= 15;
     },

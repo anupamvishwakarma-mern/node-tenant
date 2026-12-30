@@ -9,6 +9,8 @@ const ALWAYS_HIDDEN = new Set(['tenantId', 'tenant_id', '__v']);
 
 export interface SemanticOptions {
   hide?: string[];
+  onlyFields?: Record<string, string[]>;
+  unhide?: string[];
   redact?: string[] | Record<string, RedactStrategy>;
   permissions?: Record<string, Permission>;
 }
@@ -79,6 +81,22 @@ export function buildSemanticModel(entities: DiscoveredEntity[], options: Semant
     if (!byName.has(model)) throw new TenantAIError('CONFIG', `permissions: '${model}' is not in models: [...].`);
   }
 
+  // Allow-list: for a listed model only these fields (and `id`) are visible.
+  const allowed = new Map<string, Set<string>>();
+  for (const [model, list] of Object.entries(options.onlyFields ?? {})) {
+    if (!Array.isArray(list) || list.length === 0) throw new TenantAIError('CONFIG', `onlyFields.${model} must be a non-empty list of fields.`);
+    for (const f of list) requireField(byName, model, f, 'onlyFields');
+    allowed.set(model, new Set(list));
+  }
+  // Show a field the name check hides (e.g. 'Employee.salary'). Never the tenant field or ORM-hidden fields.
+  const unhidden = new Set<string>();
+  for (const entry of options.unhide ?? []) {
+    const dot = entry.indexOf('.');
+    if (dot < 1) throw new TenantAIError('CONFIG', `unhide: write it as 'Model.field' (got '${entry}').`);
+    requireField(byName, entry.slice(0, dot), entry.slice(dot + 1), 'unhide');
+    unhidden.add(entry);
+  }
+
   const result = new Map<string, SemanticEntity>();
   for (const e of entities) {
     if (hiddenModels.has(e.name)) continue;
@@ -97,7 +115,8 @@ export function buildSemanticModel(entities: DiscoveredEntity[], options: Semant
         f.hiddenByOrm === true ||
         f.name === e.tenantField ||
         ALWAYS_HIDDEN.has(f.name) ||
-        isSensitiveFieldName(f.name) ||
+        (isSensitiveFieldName(f.name) && !unhidden.has(`${e.name}.${f.name}`)) ||
+        (allowed.has(e.name) && f.name !== 'id' && !allowed.get(e.name)!.has(f.name)) ||
         hiddenEverywhere.has(f.name) ||
         hiddenFields.get(e.name)?.has(f.name) === true;
       if (hide || f.type === null) {
@@ -128,7 +147,7 @@ export function buildSemanticModel(entities: DiscoveredEntity[], options: Semant
     const relations = sem.relations as Map<string, SemanticRelation>;
     for (const r of e.relations) {
       if (!result.has(r.target)) continue; // not listed / hidden → the AI never learns it exists
-      if (isSensitiveFieldName(r.name) || hiddenFields.get(e.name)?.has(r.name) || hiddenEverywhere.has(r.name)) continue;
+      if ((isSensitiveFieldName(r.name) && !unhidden.has(`${e.name}.${r.name}`)) || hiddenFields.get(e.name)?.has(r.name) || hiddenEverywhere.has(r.name)) continue;
       // A relation reveals the target's id, which IS the foreign-key value. So if that value is
       // hidden or redacted (by the relation's own name, e.g. a Mongoose ref path, or by its
       // foreign-key field, e.g. Prisma's userId), the relation must not be includable either.

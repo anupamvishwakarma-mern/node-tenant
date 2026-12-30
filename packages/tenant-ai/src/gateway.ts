@@ -21,7 +21,7 @@ import type {
   SemanticEntity,
   ToolDefinition,
 } from './types.js';
-import { validatePlan, type ResolvedLimits } from './validate.js';
+import { parsePlanInput, validatePlan, type ResolvedLimits } from './validate.js';
 import { compileDefinitions, expandDefinition, type DefinitionInput } from './definitions.js';
 import {
   checkProposal,
@@ -52,6 +52,22 @@ export interface TenantAIOptions {
   models: unknown[];
   /** Hide more fields or whole models: `['User.phone', 'internalNotes', 'AuditTrail']`. */
   hide?: string[];
+  /** Allow-list per model: `{ User: ['name', 'age'] }`. Every other field of that model is hidden (`id` stays). */
+  onlyFields?: Record<string, string[]>;
+  /** Show a field that is hidden only because its name looks sensitive: `['Employee.salary']`. */
+  unhide?: string[];
+  /**
+   * A fixed filter per model, in the ORM's own form, added to every read, join and write:
+   * `{ User: { deletedAt: null } }`. Needed for soft delete: query middleware (`pre(/^find/)`,
+   * Prisma extensions) does NOT run for the gateway.
+   */
+  rowFilters?: Record<string, Record<string, unknown>>;
+  /**
+   * With `detectPII` on, `contains` / `gt` / `lt` on text fields are refused, because counting
+   * matches would rebuild a masked value. List the fields that hold no personal data to allow
+   * them there: `['Product.name']`.
+   */
+  piiSearchable?: string[];
   /**
    * Redact values before they reach the LLM. A list masks: `['email', 'User.phone']`.
    * Or pick a strategy per field / model: `{ 'User.email': 'hash', phone: 'mask', 'Customer.*': 'drop' }`.
@@ -226,9 +242,27 @@ export function createTenantAI(options: TenantAIOptions): TenantAI {
   }
   const models = buildSemanticModel([...sources.values()].map((s) => s.entity), {
     hide: options.hide,
+    onlyFields: options.onlyFields,
+    unhide: options.unhide,
     redact: options.redact,
     permissions: options.permissions,
   });
+
+  const rowFilters = new Map(Object.entries(options.rowFilters ?? {}));
+  for (const [model, filter] of rowFilters) {
+    if (!sources.has(model)) throw new TenantAIError('CONFIG', `rowFilters: '${model}' is not in models: [...].`);
+    if (!filter || typeof filter !== 'object' || Array.isArray(filter) || Object.keys(filter).length === 0) {
+      throw new TenantAIError('CONFIG', `rowFilters.${model} must be a non-empty filter object, e.g. { deletedAt: null }.`);
+    }
+    if (!sources.get(model)!.supportsRowFilters) throw new TenantAIError('CONFIG', `rowFilters.${model}: its discovery adapter can't apply row filters.`);
+  }
+  const piiSearchable = new Set(options.piiSearchable ?? []);
+  for (const entry of piiSearchable) {
+    const dot = entry.indexOf('.');
+    if (!models.get(entry.slice(0, dot))?.fields.has(entry.slice(dot + 1))) {
+      throw new TenantAIError('CONFIG', `piiSearchable: '${entry}' is not a visible 'Model.field'.`);
+    }
+  }
 
   const definitions = compileDefinitions(options.definitions, models, limits);
   const defInfo = [...definitions.values()].map((d) => ({ name: d.name, model: d.model, description: d.description }));
@@ -266,7 +300,6 @@ export function createTenantAI(options: TenantAIOptions): TenantAI {
   const writeInfo = [...writeRules.values()].map((r) => ({ model: r.model, create: [...r.create] as string[], update: [...r.update] as string[] }));
   const tools = buildToolDefinitions(models, limits, defInfo, Boolean(knowledge), writeInfo);
   const frozenToolsJson = JSON.stringify(tools);
-  const systemPrompt = buildSystemPrompt(models, limits, options.instructions, defInfo, Boolean(knowledge), writeInfo.length > 0);
   const hash = createValueHasher(options.auditHashKey);
   const redactHash = createRedactionHasher(options.auditHashKey);
   let piiPatterns: PiiPattern[];
@@ -275,7 +308,25 @@ export function createTenantAI(options: TenantAIOptions): TenantAI {
   } catch (err) {
     throw new TenantAIError('CONFIG', `detectPII: unknown pattern '${(err as Error).message}'. Use ${PII_PATTERNS.join(', ')}.`);
   }
+  const instructions = piiPatterns.length
+    ? [`On text fields use only eq, ne and in (not contains, gt or lt)${piiSearchable.size ? `, except: ${[...piiSearchable].join(', ')}` : ''}.`, options.instructions]
+        .filter(Boolean)
+        .join('\n')
+    : options.instructions;
+  const systemPrompt = buildSystemPrompt(models, limits, instructions, defInfo, Boolean(knowledge), writeInfo.length > 0);
   const limiter = new RateLimiter();
+
+  /** Both limits or neither. The user's is checked first, so refused calls never count against the tenant. */
+  const throttle = (tenantId: string, userId: string) => {
+    const buckets = [
+      ...(perUser ? [{ key: `u:${tenantId}:${userId}`, ...perUser, who: 'user' }] : []),
+      ...(perTenant ? [{ key: `t:${tenantId}`, ...perTenant, who: 'tenant' }] : []),
+    ];
+    if (!buckets.length) return;
+    const full = limiter.takeAll(buckets);
+    if (full !== -1) throw new TenantAIError('RATE_LIMITED', `Too many AI queries for this ${buckets[full]!.who}. Try again in a minute.`);
+  };
+  const rowFilter = (model: string) => rowFilters.get(model);
   const writeAudit =
     options.audit ??
     (async (entry: AIAuditEntry) => {
@@ -352,12 +403,7 @@ export function createTenantAI(options: TenantAIOptions): TenantAI {
       const user = requireUser(opts?.user);
 
       // S7: rate limits (rejected plans count too)
-      if (perTenant && !limiter.take(`t:${ctx.id}`, perTenant.max, perTenant.windowMs)) {
-        throw new TenantAIError('RATE_LIMITED', 'Too many AI queries for this tenant. Try again in a minute.');
-      }
-      if (perUser && !limiter.take(`u:${ctx.id}:${user.id}`, perUser.max, perUser.windowMs)) {
-        throw new TenantAIError('RATE_LIMITED', 'Too many AI queries for this user. Try again in a minute.');
-      }
+      throttle(ctx.id, user.id);
 
       // S6: validate against the semantic model; S7: limits
       // Phase 4: a named definition becomes ordinary filters, then the SAME validation runs.
@@ -366,6 +412,17 @@ export function createTenantAI(options: TenantAIOptions): TenantAI {
       const { query: q, capped } = validatePlan(expanded.plan, models, { ...limits, maxFilters: limits.maxFilters + expanded.extraFilters });
       describeForAudit(q, entry, hash);
       entry.capped = capped;
+
+      // Partial matches on text would rebuild a masked value one count at a time. Filters from the
+      // app's own definitions come first and are trusted; only the AI's filters are checked.
+      if (piiPatterns.length) {
+        const probe = q.filters
+          .slice(expanded.extraFilters)
+          .find((f) => f.type === 'string' && ['contains', 'gt', 'gte', 'lt', 'lte'].includes(f.op) && !piiSearchable.has(`${q.model}.${f.field}`));
+        if (probe) {
+          throw new TenantAIError('INVALID_PLAN', `'${probe.op}' is off for the text field '${probe.field}' while personal-data detection is on. Use eq, ne or in.`);
+        }
+      }
 
       // S8: permissions for every model the plan touches
       for (const name of entry.models) {
@@ -385,6 +442,7 @@ export function createTenantAI(options: TenantAIOptions): TenantAI {
             maxRows: limits.maxRows,
             adapterName: tenant.adapter?.name,
             scope: tenant.adapter ? (f, t) => tenant.adapter!.scope(f, t) as Record<string, unknown> : undefined,
+            rowFilter,
           }),
           limits.timeoutMs,
         );
@@ -406,6 +464,7 @@ export function createTenantAI(options: TenantAIOptions): TenantAI {
       if (err instanceof TenantAIError && err.code === 'AUDIT_FAILED') throw err;
       const e = err instanceof TenantAIError ? err : new TenantAIError('EXECUTION_FAILED', 'The query failed.');
       const outcome = e.code === 'PERMISSION_DENIED' || e.code === 'RATE_LIMITED' || e.code === 'NO_USER' ? 'denied' : e.code === 'INVALID_PLAN' ? 'rejected' : 'error';
+      if (!entry.models.length) describeRefused(plan, entry, hash);
       await finish(outcome, e.code);
       throw e;
     }
@@ -439,12 +498,7 @@ export function createTenantAI(options: TenantAIOptions): TenantAI {
     try {
       const user = requireUser(opts?.user);
       if (!knowledge) throw new TenantAIError('INVALID_PLAN', 'Knowledge search is not enabled.');
-      if (perTenant && !limiter.take(`t:${ctx.id}`, perTenant.max, perTenant.windowMs)) {
-        throw new TenantAIError('RATE_LIMITED', 'Too many AI queries for this tenant. Try again in a minute.');
-      }
-      if (perUser && !limiter.take(`u:${ctx.id}:${user.id}`, perUser.max, perUser.windowMs)) {
-        throw new TenantAIError('RATE_LIMITED', 'Too many AI queries for this user. Try again in a minute.');
-      }
+      throttle(ctx.id, user.id);
       if (typeof text !== 'string') throw new TenantAIError('INVALID_PLAN', 'Search needs { "query": "text" }.');
       entry.filters = [{ field: 'query', op: 'search', value: hash(text) }];
       const limit = Math.min(Math.max(1, Math.floor(Number(opts.limit ?? 5)) || 5), MAX_KNOWLEDGE_HITS);
@@ -472,6 +526,7 @@ export function createTenantAI(options: TenantAIOptions): TenantAI {
     maxRows: limits.maxRows,
     adapterName: tenant.adapter?.name,
     scope: tenant.adapter ? (f: unknown, t: string) => tenant.adapter!.scope(f, t) as Record<string, unknown> : undefined,
+    rowFilter,
   });
 
   /** Does `id` exist in `model` for THIS tenant? Uses the same scoped read path as queries. */
@@ -479,6 +534,20 @@ export function createTenantAI(options: TenantAIOptions): TenantAI {
     const { query: q } = validatePlan({ model, filters: [{ field: 'id', op: 'eq', value: id }], count: true }, models, limits);
     const r = await withTimeout(sources.get(model)!.execute(q, execCtx(tenantId)), limits.timeoutMs);
     return r.mode === 'count' && Number(r.count) === 1;
+  };
+
+  /** The current values of the fields an update would change. */
+  const currentValues = async (tenantId: string, p: CheckedProposal): Promise<NonNullable<PendingAction['before']>> => {
+    const fields = Object.keys(p.values);
+    const { query: q } = validatePlan({ model: p.model, filters: [{ field: 'id', op: 'eq', value: p.targetId! }], select: fields }, models, limits);
+    const r = await withTimeout(sources.get(p.model)!.execute(q, execCtx(tenantId)), limits.timeoutMs);
+    const row = r.mode === 'rows' ? r.rows[0] : undefined;
+    const out: NonNullable<PendingAction['before']> = {};
+    for (const f of fields) {
+      const v = row?.[f];
+      out[f] = v === null || v === undefined ? null : v instanceof Date ? v.toISOString() : typeof v === 'object' || typeof v === 'bigint' ? String(v) : (v as string | number | boolean);
+    }
+    return out;
   };
 
   /** Target record and every reference must belong to the current tenant. */
@@ -549,8 +618,7 @@ export function createTenantAI(options: TenantAIOptions): TenantAI {
 
   const propose = (change: unknown, opts: QueryOptions): Promise<PendingAction> =>
     audited('propose', opts, async (ctx, user, entry) => {
-      if (perTenant && !limiter.take(`t:${ctx.id}`, perTenant.max, perTenant.windowMs)) throw new TenantAIError('RATE_LIMITED', 'Too many AI queries for this tenant. Try again in a minute.');
-      if (perUser && !limiter.take(`u:${ctx.id}:${user.id}`, perUser.max, perUser.windowMs)) throw new TenantAIError('RATE_LIMITED', 'Too many AI queries for this user. Try again in a minute.');
+      throttle(ctx.id, user.id);
       const p = checkProposal(change, writeRules, models);
       describeAction(entry, p.model, p.values);
       // S8: the AI never does more than the person asking could.
@@ -558,6 +626,7 @@ export function createTenantAI(options: TenantAIOptions): TenantAI {
       needs(user, models.get(p.model)!.requiredPermission, p.model);
       await checkTenantRefs(ctx.id, p);
       const action = newAction(ctx.id, user.id, p, expiresInMs);
+      if (p.kind === 'update') action.before = await currentValues(ctx.id, p);
       await actionStore.put(action);
       entry.actionId = action.id;
       return action;
@@ -583,6 +652,9 @@ export function createTenantAI(options: TenantAIOptions): TenantAI {
         throw new TenantAIError('ACTION_CLOSED', 'This action expired. Ask again.');
       }
       if (a.status !== 'pending') throw new TenantAIError('ACTION_CLOSED', `This action is ${a.status}.`);
+      if (writesCfg?.allowSelfApproval === false && a.requestedBy === user.id) {
+        throw new TenantAIError('PERMISSION_DENIED', 'Another person must approve a change you asked for.');
+      }
       if (!(await actionStore.claim(ctx.id, a.id))) {
         const now = await actionStore.get(ctx.id, a.id);
         if (now?.status === 'executed') return now;
@@ -592,6 +664,12 @@ export function createTenantAI(options: TenantAIOptions): TenantAI {
         // Re-check everything at approval time: config, values, and that every id is still in this tenant.
         const p = checkProposal({ model: a.model, action: a.kind, ...(a.targetId ? { id: a.targetId } : {}), values: a.values }, writeRules, models);
         await checkTenantRefs(ctx.id, p);
+        if (a.before) {
+          const now = await currentValues(ctx.id, p);
+          if (Object.keys(a.before).some((k) => a.before![k] !== now[k])) {
+            throw new TenantAIError('ACTION_CLOSED', 'The record changed after this was proposed. Ask again.');
+          }
+        }
         const res = await withTimeout(writeSources.get(a.model)!.write!(toWriteOp(p), execCtx(ctx.id)), limits.timeoutMs);
         a = { ...a, status: 'executed', decidedBy: user.id, resultId: res.id };
         await actionStore.put(a);
@@ -673,7 +751,9 @@ export function createTenantAI(options: TenantAIOptions): TenantAI {
         try {
           content = await runTool(name, call.arguments, opts.user);
         } catch (err) {
-          if (!isRetryable(err)) throw err; // no tenant, denied, rate limited, audit failed → stop
+          // A model this user may not read is refused (and audited); the AI may answer from the rest.
+          const denied = err instanceof TenantAIError && err.code === 'PERMISSION_DENIED';
+          if (!isRetryable(err) && !denied) throw err; // no tenant, rate limited, audit failed → stop
           content = JSON.stringify({ error: (err as Error).message.replace('[tenant-ai] ', '') });
         }
         const toolName = name === KNOWLEDGE_TOOL_NAME || name === PROPOSE_TOOL_NAME ? name : QUERY_TOOL_NAME;
@@ -715,6 +795,25 @@ function describeForAudit(q: CompiledQuery, entry: AIAuditEntry, hash: (v: Compi
   entry.models = [...models];
   entry.fields = [...fields].map((f) => (f.includes('.') ? f : `${q.model}.${f}`));
   entry.filters = q.filters.map((f) => ({ field: f.field, op: f.op, value: hash(f.value) }));
+}
+
+/** A refused plan never compiled: record its shape, so probing can be investigated. Values stay hashed. */
+function describeRefused(input: unknown, entry: AIAuditEntry, hash: (v: CompiledFilter['value']) => string): void {
+  let plan: Record<string, unknown>;
+  try {
+    plan = parsePlanInput(input) as Record<string, unknown>;
+  } catch {
+    return;
+  }
+  if (!plan || typeof plan !== 'object' || Array.isArray(plan)) return;
+  // Names come from the AI: keep only short identifier-like ones, so a value can't hide in a name.
+  const name = (v: unknown) => (typeof v === 'string' && /^[\w. -]{1,60}$/.test(v) ? v : '[unreadable]');
+  const list = (v: unknown): unknown[] => (Array.isArray(v) ? v.slice(0, 20) : []);
+  const filters = list(plan['filters']).map((f) => (f ?? {}) as Record<string, unknown>);
+  if (plan['model'] !== undefined) entry.models = [name(plan['model'])];
+  const fields = [...filters.map((f) => f['field']), ...list(plan['select']), ...list(plan['groupBy']), ...list(plan['include'])];
+  entry.fields = [...new Set([...fields.map(name), ...Object.keys(plan).slice(0, 20).map((k) => `key:${name(k)}`)])];
+  entry.filters = filters.map((f) => ({ field: name(f['field']), op: name(f['op']), value: hash(f['value'] as CompiledFilter['value']) }));
 }
 
 /** S11: database rows go to the LLM as clearly labelled, untrusted DATA. Also used by the MCP server. */

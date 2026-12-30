@@ -143,6 +143,8 @@ export interface ExecutionContext {
   scope?: (query: Record<string, unknown>, tenantId: string) => Record<string, unknown>;
   /** Name of the database adapter (`'mongodb'`, `'postgres'`, …) or undefined. */
   adapterName?: string;
+  /** The app's fixed filter for a model (`rowFilters`), in the ORM's own `where` / filter form. */
+  rowFilter?: (model: string) => Record<string, unknown> | undefined;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -163,6 +165,8 @@ export interface AIModelSource {
    * Never deletes, never touches more than one row.
    */
   write?(op: WriteOp, ctx: ExecutionContext): Promise<{ id: string }>;
+  /** True when execute() and write() apply `ctx.rowFilter` to every model they touch. */
+  supportsRowFilters?: boolean;
 }
 
 /** One approved change (Phase 6). Values are already validated. */

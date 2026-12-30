@@ -3,6 +3,28 @@
 > Renamed from `@node-tenant/tenant-ai` on 2026-12-10 (never published under the old name).
 > No version was published before `0.1.0-beta.0`. The `0.1.1` entry that was here only recorded a tenant-core update inside the repo, so it is removed.
 
+## 0.1.0-beta.2
+
+Security fixes. Update from 0.1.0-beta.0 / beta.1.
+
+- **Prisma 7 is refused at startup** (peer range is now `>=5 <7`). Its data model does not describe relations, so an approved write could link to another tenant's record.
+- Rate limits: a refused call no longer counts against the tenant, so one user can't block everyone else.
+- Approved Mongoose updates run the schema validators.
+- More secret and personal field names are hidden (`pwd`, `pin`, `dob`, `salary`, `accountNumber`, `clientsecret`, ...). Use `unhide` to show one again.
+- With `detectPII` on, `contains` / `gt` / `lt` on text fields are refused; long text is scanned before it is cut.
+- A proposal is refused at approval if the record changed in the meantime.
+
+**Behaviour changes to check:** the two items above on hidden names and `detectPII`; `ask()` now hands `PERMISSION_DENIED` back to the AI instead of throwing (it is still audited).
+
+Also:
+
+- New options: `rowFilters` (soft delete), `onlyFields`, `unhide`, `piiSearchable`, `writes.allowSelfApproval`.
+- `contains` treats `%`, `_` and `[` as ordinary characters on SQL databases (SQLite refuses `%` and `_`).
+- A to-one Prisma reference into another tenant reads as "no record" instead of failing the query.
+- Refused plans are audited with their model, fields and operators.
+- Better PII patterns: `a [at] b.com`, lowercase PAN; dates and reference numbers are no longer read as phones.
+- The knowledge stores warn when a tenant has more chunks than are searched.
+
 ## 0.1.0-beta.1
 
 - The docs links on the npm page and in the README now open https://node-tenant.com. The old address no longer works.

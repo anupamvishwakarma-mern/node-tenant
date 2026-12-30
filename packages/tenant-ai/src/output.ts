@@ -100,22 +100,25 @@ export function scrubPassage(text: string, where: string, policy: OutputPolicy):
 
 /** Free-text PII scan on string values (and strings inside arrays). */
 function clean(v: unknown, where: string, policy: OutputPolicy): unknown {
-  if (!policy.patterns.length) return v;
   if (typeof v === 'string') {
+    // Scan FIRST, cut afterwards: cutting first would leave half an email that no pattern matches.
+    if (!policy.patterns.length) return cut(v);
     const found = new Set<PiiPattern>();
     const out = scrubText(v, policy.patterns, found);
     for (const kind of found) policy.pii.add(`${where}:${kind}`);
-    return out;
+    return cut(out);
   }
   if (Array.isArray(v)) return v.map((x) => clean(x, where, policy));
   return v;
 }
 
-/** Date → ISO, ObjectId/Decimal → string/number, BigInt → number or string, long strings cut. */
+const cut = (s: string) => (s.length > MAX_OUTPUT_STRING ? `${s.slice(0, MAX_OUTPUT_STRING)}…` : s);
+
+/** Date → ISO, ObjectId/Decimal → string/number, BigInt → number or string. Cutting is clean()'s job. */
 export function plain(v: unknown): unknown {
   if (v === null || v === undefined) return null;
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : v.toISOString();
-  if (typeof v === 'string') return v.length > MAX_OUTPUT_STRING ? `${v.slice(0, MAX_OUTPUT_STRING)}…` : v;
+  if (typeof v === 'string') return v;
   if (typeof v === 'number' || typeof v === 'boolean') return v;
   if (typeof v === 'bigint') return Number.isSafeInteger(Number(v)) ? Number(v) : v.toString();
   if (Array.isArray(v)) return v.map(plain);
