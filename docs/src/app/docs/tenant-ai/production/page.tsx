@@ -11,6 +11,8 @@ const checklist: Array<[string, string]> = [
   ["User belongs to the tenant", "After login, check req.user belongs to tenant.current(). Else 403. A subdomain or header is not a login."],
   ["Read-only database user", "Connect the AI models with a user that can only read. Set readOnlyConnection: true."],
   ["Check ai.preview()", "Read it line by line. Hide or redact anything the AI should not see."],
+  ["Soft delete", "Deleted rows stay visible unless you set rowFilters: query middleware does not run."],
+  ["Second approver", "If the person asking must not approve their own change, set writes.allowSelfApproval: false."],
   ["User from your login", "Build the user object (id, permission) from your session or token. Never from the request body or the question."],
   ["Right permission", "Give each user the lowest permission they need. The AI gets the same rights."],
   ["Audit hash key", "Set auditHashKey from an environment variable. Keep it secret and stable."],

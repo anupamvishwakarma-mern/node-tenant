@@ -677,6 +677,42 @@ export function defineSecuritySuite(
       noGlobex(calls.map((c) => c.messages));
     });
 
+    // ── Fixed row filters, PII filter probing, refused-plan audit ────────────
+    it('rowFilters hide rows everywhere: rows, counts, ids and joins', async () => {
+      const f = make({ rowFilters: { User: { age: 41 } } });
+      const users = rowsOf(await asAcme(() => f.query({ model: 'User' }, { user: READER })));
+      expect(users.map((u) => u['name'])).toEqual(['Amit']);
+      expect(await asAcme(() => f.query({ model: 'User', count: true }, { user: READER }))).toMatchObject({ count: 1 });
+      expect(rowsOf(await asAcme(() => f.query({ model: 'User', filters: [{ field: 'id', op: 'eq', value: acmeIds.users[0]! }] }, { user: READER })))).toEqual([]);
+      // a to-one join to a filtered-out row reads as no record, also two levels deep
+      const items = JSON.stringify(rowsOf(await asAcme(() => f.query({ model: 'OrderItem', include: ['order.user'] }, { user: READER }))));
+      expect(items).toContain('Amit');
+      expect(items).not.toContain('Rahul');
+      expect(() => make({ rowFilters: { Nope: { a: 1 } } })).toThrow(/rowFilters/);
+    });
+
+    it('detectPII: partial matches on text are refused, so a masked value cannot be rebuilt', async () => {
+      const safe = make({ detectPII: true, definitions: { 'blue things': 'Product where notes contains "blue"' } });
+      for (const op of ['contains', 'gt', 'lt']) {
+        await expectCode(asAcme(() => safe.query({ model: 'Product', filters: [{ field: 'notes', op, value: 'buyer@' }], count: true }, { user: READER })), 'INVALID_PLAN');
+      }
+      // the app's own definitions are trusted, and listed fields stay searchable
+      expect(await asAcme(() => safe.query({ definition: 'blue things', count: true }, { user: READER }))).toMatchObject({ count: 1 });
+      const listed = make({ detectPII: true, piiSearchable: ['Product.name'] });
+      expect(await asAcme(() => listed.query({ model: 'Product', filters: [{ field: 'name', op: 'contains', value: 'Pe' }], count: true }, { user: READER }))).toMatchObject({ count: 1 });
+    });
+
+    it('contains treats %, _ and [ as ordinary characters', async () => {
+      for (const value of ['%', '_', '[', 'P%n', 'P_n']) {
+        const r = await asAcme(() => ai.query({ model: 'Product', filters: [{ field: 'name', op: 'contains', value }], count: true }, { user: READER })).catch(
+          (e: unknown) => e,
+        );
+        // SQLite can't escape wildcards through Prisma, so it refuses instead
+        if (r instanceof TenantAIError) expect(r.code, value).toBe('INVALID_PLAN');
+        else expect(r, value).toMatchObject({ count: 0 });
+      }
+    });
+
     // ── Phase 6: write actions with human approval (these tests change data: keep them last) ──
     const WRITER = { id: 'writer-1', permission: 'write' as const };
     const writable = () =>
@@ -814,6 +850,52 @@ export function defineSecuritySuite(
       const audit = await auditOf(setup.acme.id);
       expect(audit.some((x) => x.event === 'reject' && x.actionId === a.id && x.outcome === 'accepted')).toBe(true);
       expect(audit.some((x) => x.event === 'approve' && x.outcome === 'denied')).toBe(true);
+    });
+
+    it('contains still finds text that really holds %, _ or [', async () => {
+      const w = make({ writes: { allow: { Product: { create: ['name', 'price'] } } } });
+      const a = await asAcme(() => w.propose({ model: 'Product', action: 'create', values: { name: '50%_off [x]', price: 1 } }, { user: WRITER }));
+      await asAcme(() => w.approve(a.id, { user: WRITER }));
+      for (const value of ['50%_off', '%', '_off [x', '[x]']) {
+        const r = await asAcme(() => w.query({ model: 'Product', filters: [{ field: 'name', op: 'contains', value }], count: true }, { user: READER })).catch(
+          (e: unknown) => e,
+        );
+        if (r instanceof TenantAIError) expect(r.code, value).toBe('INVALID_PLAN');
+        else expect(r, value).toMatchObject({ count: 1 });
+      }
+    });
+
+    it('a proposal does not overwrite a newer edit', async () => {
+      const w = writable();
+      const id = acmeIds.orders[2]!;
+      const propose = (status: string) => asAcme(() => w.propose({ model: 'Order', action: 'update', id, values: { status } }, { user: WRITER }));
+      const first = await propose('held');
+      const second = await propose('returned');
+      expect(first.before).toEqual({ status: 'paid' });
+      await asAcme(() => w.approve(second.id, { user: WRITER }));
+      await expectCode(asAcme(() => w.approve(first.id, { user: WRITER })), 'ACTION_CLOSED');
+      expect(await orderStatus(w, id)).toBe('returned');
+    });
+
+    it('allowSelfApproval: false needs a second person', async () => {
+      const w = make({ writes: { allow: { Order: { update: ['status'] } }, allowSelfApproval: false } });
+      const a = await asAcme(() => w.propose({ model: 'Order', action: 'update', id: acmeIds.orders[0]!, values: { status: 'checked' } }, { user: WRITER }));
+      await expectCode(asAcme(() => w.approve(a.id, { user: WRITER })), 'PERMISSION_DENIED');
+      expect(await asAcme(() => w.approve(a.id, { user: { id: 'writer-2', permission: 'write' } }))).toMatchObject({ status: 'executed' });
+    });
+
+    it('rowFilters also block writes to hidden rows', async () => {
+      const w = make({ writes: { allow: { Order: { update: ['status'] } } }, rowFilters: { Order: { amount: 999999 } } });
+      await expectCode(asAcme(() => w.propose({ model: 'Order', action: 'update', id: acmeIds.orders[0]!, values: { status: 'x' } }, { user: WRITER })), 'INVALID_PLAN');
+    });
+
+    it('a refused plan is audited with its shape, values hashed', async () => {
+      // through the gateway itself: front ends may refuse a plan before it gets here
+      const direct = createTenantAI({ tenant: setup.tenant, models: backend.models });
+      await expectCode(asAcme(() => direct.query({ model: 'User', filters: [{ field: 'passwordHash', op: 'eq', value: 'probe-value' }] }, { user: READER })), 'INVALID_PLAN');
+      const log = (await auditOf(setup.acme.id)).find((x) => x.outcome === 'rejected' && x.fields.includes('passwordHash'));
+      expect(log).toMatchObject({ models: ['User'], filters: [{ field: 'passwordHash', op: 'eq' }] });
+      expect(JSON.stringify(log)).not.toContain('probe-value');
     });
   });
 }

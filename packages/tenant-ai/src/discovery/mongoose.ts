@@ -36,7 +36,7 @@ interface MongooseModelLike {
   base: { Types: { ObjectId: { new (v: string): unknown; isValid(v: unknown): boolean } } };
   aggregate(pipeline: Array<Record<string, unknown>>): AggregateLike;
   insertMany?(docs: Array<Record<string, unknown>>): Promise<Array<{ _id: unknown; get?(path: string): unknown } & Record<string, unknown>>>;
-  updateOne?(filter: Record<string, unknown>, update: Record<string, unknown>): Promise<{ matchedCount?: number }>;
+  updateOne?(filter: Record<string, unknown>, update: Record<string, unknown>, options?: Record<string, unknown>): Promise<{ matchedCount?: number }>;
 }
 
 interface FieldInfo {
@@ -159,6 +159,20 @@ function getPath(doc: Record<string, unknown>, path: string): unknown {
   return cur;
 }
 
+/** AND the app's fixed filter for this model (soft delete, …) onto a filter. */
+function withRowFilter(model: string, ctx: ExecutionContext, filter: Record<string, unknown>): Record<string, unknown> {
+  const fixed = ctx.rowFilter?.(model);
+  return fixed ? { $and: [filter, fixed] } : filter;
+}
+
+/** Schema validation failures name the fields, never the values. */
+function asInvalidValue(err: unknown): unknown {
+  const e = err as { name?: string; errors?: Record<string, unknown>; path?: string };
+  if (e?.name !== 'ValidationError' && e?.name !== 'CastError') return err;
+  const paths = Object.keys(e.errors ?? {}).join(', ') || e.path || 'a field';
+  return new TenantAIError('INVALID_PLAN', `The model's validation refused the value of: ${paths}.`);
+}
+
 /** One instance per createTenantAI() call: caches inspections by model name. */
 export function createMongooseDiscovery(): DiscoveryAdapter {
   const infos = new Map<string, ModelInfo>();
@@ -235,7 +249,7 @@ export function createMongooseDiscovery(): DiscoveryAdapter {
               let: { fk: `$${rel.localPath}` },
               pipeline: [
                 // The tenant filter is INSIDE the join, before any row is returned.
-                { $match: { $and: [{ $expr: join }, scopeFor(target, ctx, {})] } },
+                { $match: withRowFilter(rel.target, ctx, { $and: [{ $expr: join }, scopeFor(target, ctx, {})] }) },
                 { $limit: ctx.maxRows },
                 ...lookups(target, inc.children, ctx),
                 { $project: projection(target, inc.select, inc.children) },
@@ -284,6 +298,7 @@ export function createMongooseDiscovery(): DiscoveryAdapter {
 
       return {
         entity,
+        supportsRowFilters: true,
         async write(op: WriteOp, ctx: ExecutionContext): Promise<{ id: string }> {
           if (!model.insertMany || !model.updateOne) throw new TenantAIError('CONFIG', 'This Mongoose model cannot write.');
           const tf = info.tenantPath;
@@ -295,18 +310,24 @@ export function createMongooseDiscovery(): DiscoveryAdapter {
             set[f.path] = v;
           }
           if (op.kind === 'create') {
-            const [doc] = await model.insertMany([{ ...set, [tf]: ctx.tenantId }]);
+            const [doc] = await model.insertMany([{ ...set, [tf]: ctx.tenantId }]).catch((err: unknown) => {
+              throw asInvalidValue(err);
+            });
             if (!doc || (doc.get ? doc.get(tf) : doc[tf]) !== ctx.tenantId) throw new TenantAIError('INTEGRITY_ERROR', 'The new document does not belong to this tenant.');
             return { id: String(doc._id) };
           }
           if (!model.base.Types.ObjectId.isValid(op.id)) throw new TenantAIError('NOT_FOUND', 'No such record in this account.');
-          const res = await model.updateOne({ $and: [{ _id: { $eq: new model.base.Types.ObjectId(op.id) } }, scopeFor(info, ctx, {})] }, { $set: set });
+          const target = { $and: [{ _id: { $eq: new model.base.Types.ObjectId(op.id) } }, scopeFor(info, ctx, {})] };
+          // runValidators: updates skip the schema's min / enum / required rules without it.
+          const res = await model.updateOne(withRowFilter(model.modelName, ctx, target), { $set: set }, { runValidators: true }).catch((err: unknown) => {
+            throw asInvalidValue(err);
+          });
           if (res.matchedCount !== 1) throw new TenantAIError('NOT_FOUND', 'No such record in this account.');
           return { id: op.id };
         },
         async execute(q: CompiledQuery, ctx: ExecutionContext): Promise<ExecutorResult> {
           const conditions = q.filters.map((f) => toMongo(info, f));
-          const match = scopeFor(info, ctx, conditions.length ? { $and: conditions } : {});
+          const match = withRowFilter(model.modelName, ctx, scopeFor(info, ctx, conditions.length ? { $and: conditions } : {}));
           const path = (name: string) => info.fields.get(name)!.path;
 
           if (q.mode === 'count') {

@@ -11,6 +11,30 @@ import { defineSecuritySuite } from './security-suite.js';
 
 defineSecuritySuite({ describe, it, expect, beforeAll, afterAll }, makeBackend, !URI, { label: 'mongoose' });
 
+describe.skipIf(!URI)('mongoose writes keep the schema rules', () => {
+  it('an approved update runs validators (min, enum, required)', async () => {
+    const db = await connect();
+    try {
+      const Item = db.conn.model(
+        'Item',
+        new Schema({ tenantId: String, name: { type: String, required: true }, price: { type: Number, min: 1 }, state: { type: String, enum: ['new', 'sold'] } }),
+      );
+      const { tenant, acme } = await makeTenantSetup();
+      const ai = createTenantAI({ tenant, models: [Item], writes: { allow: { Item: { update: ['name', 'price', 'state'] } } } });
+      const doc = await Item.create({ tenantId: acme.id, name: 'Pen', price: 10, state: 'new' });
+      const user = { id: 'w', permission: 'write' as const };
+      for (const values of [{ price: -500 }, { state: 'broken' }, { name: null }]) {
+        const action = await tenant.runAsTenant('acme', () => ai.propose({ model: 'Item', action: 'update', id: String(doc._id), values }, { user }));
+        await expect(tenant.runAsTenant('acme', () => ai.approve(action.id, { user }))).rejects.toMatchObject({ code: 'INVALID_PLAN' });
+      }
+      expect(await Item.findById(doc._id).lean()).toMatchObject({ name: 'Pen', price: 10, state: 'new' });
+    } finally {
+      await db.conn.dropDatabase();
+      await db.conn.close();
+    }
+  });
+});
+
 describe.skipIf(!URI)('mongoose discovery', () => {
   it('maps schema paths and refs; hides select:false paths; refuses a model without tenantId', async () => {
     const db = await connect();

@@ -82,6 +82,11 @@ export function createPrismaDiscovery(): DiscoveryAdapter {
       const all = modelsOf(client);
       const meta = all[delegate.$name];
       if (!meta) throw new TenantAIError('CONFIG', `Prisma model '${delegate.$name}' not found in the data model.`);
+      // Fail closed: Prisma 7 no longer says which fields are lists or foreign keys. Without that,
+      // an approved write could point at another tenant's record.
+      if (meta.fields.some((f) => typeof f.isList !== 'boolean')) {
+        throw new TenantAIError('CONFIG', 'This Prisma version is not supported: its data model does not describe relations. Use Prisma 5 or 6.');
+      }
 
       const nativeType = new Map<string, string>(); // field -> Prisma type (BigInt needs a cast)
       const entity: DiscoveredEntity = {
@@ -124,6 +129,17 @@ export function createPrismaDiscovery(): DiscoveryAdapter {
         return field.type;
       };
 
+      /** Prisma passes `%` and `_` through to SQL LIKE, so make the AI's text literal ourselves. */
+      const literal = (text: string): string => {
+        if (provider === 'postgresql' || provider === 'cockroachdb' || provider === 'mysql') return text.replace(/[\\%_]/g, '\\$&');
+        if (provider === 'sqlserver') return text.replace(/[[%_]/g, '[$&]');
+        // SQLite's LIKE has no default escape character, so these can't be matched literally.
+        if (provider !== 'mongodb' && /[%_]/.test(text)) {
+          throw new TenantAIError('INVALID_PLAN', "'contains' can't search for % or _ on this database. Search for another part of the text, or use eq.");
+        }
+        return text;
+      };
+
       const cast = (field: string, v: unknown): unknown => {
         if (v === null) return null;
         if (nativeType.get(field) === 'BigInt' && typeof v === 'number') {
@@ -147,18 +163,20 @@ export function createPrismaDiscovery(): DiscoveryAdapter {
           case 'in':
             return { [f.field]: { in: (f.value as unknown[]).map((v) => cast(f.field, v)) } };
           case 'contains':
-            return { [f.field]: insensitive ? { contains: f.value, mode: 'insensitive' } : { contains: f.value } };
+            const text = literal(String(f.value));
+            return { [f.field]: insensitive ? { contains: text, mode: 'insensitive' } : { contains: text } };
         }
       };
 
       const buildSelect = (model: string, select: string[], include: CompiledInclude[], ctx: ExecutionContext): Args => {
         const s: Args = { [TENANT_FIELD]: true };
+        if (ctx.rowFilter?.(model)) s[idOf(model)] = true; // needed to check a to-one row against the filter
         for (const name of select) s[name] = true;
         for (const inc of include) {
           const target = relationTarget(model, inc.relation);
           const child = buildSelect(target, inc.select, inc.children, ctx);
           // To-many: tenant filter inside the query. To-one: verified below (Prisma has no where on to-one).
-          s[inc.relation] = inc.kind === 'many' ? { select: child, where: { [TENANT_FIELD]: ctx.tenantId }, take: ctx.maxRows } : { select: child };
+          s[inc.relation] = inc.kind === 'many' ? { select: child, where: scoped(target, [], ctx), take: ctx.maxRows } : { select: child };
         }
         return s;
       };
@@ -170,14 +188,45 @@ export function createPrismaDiscovery(): DiscoveryAdapter {
         for (const inc of include) {
           const v = row[inc.relation];
           if (Array.isArray(v)) v.forEach((x) => verify(x as Record<string, unknown>, inc.children, ctx));
-          else if (v && typeof v === 'object') verify(v as Record<string, unknown>, inc.children, ctx);
+          else if (v && typeof v === 'object') {
+            // A to-one reference into another tenant (bad data) reads as "no record", like MongoDB.
+            if ((v as Record<string, unknown>)[TENANT_FIELD] !== ctx.tenantId) row[inc.relation] = null;
+            else verify(v as Record<string, unknown>, inc.children, ctx);
+          }
         }
       };
 
-      const idField = meta.fields.find((f) => f.isId)?.name ?? 'id';
+      /** Prisma can't filter a to-one relation inside the query, so check those rows afterwards. */
+      const applyRowFilters = async (rows: Array<Record<string, unknown>>, include: CompiledInclude[], ctx: ExecutionContext): Promise<void> => {
+        for (const inc of include) {
+          const related = rows.flatMap((r) => (r[inc.relation] ?? []) as Array<Record<string, unknown>>);
+          if (!related.length) continue;
+          if (inc.kind === 'one' && ctx.rowFilter?.(inc.target)) {
+            const key = idOf(inc.target);
+            const other = client[inc.target.charAt(0).toLowerCase() + inc.target.slice(1)] as PrismaDelegateLike;
+            const kept = await other.findMany({ where: scoped(inc.target, [{ [key]: { in: related.map((x) => x[key]) } }], ctx), select: { [key]: true } });
+            const ids = new Set(kept.map((x) => String(x[key])));
+            for (const r of rows) {
+              const v = r[inc.relation] as Record<string, unknown> | null;
+              if (v && !ids.has(String(v[key]))) r[inc.relation] = null;
+            }
+          }
+          await applyRowFilters(rows.flatMap((r) => (r[inc.relation] ?? []) as Array<Record<string, unknown>>), inc.children, ctx);
+        }
+      };
+
+      const idOf = (model: string) => all[model]?.fields.find((f) => f.isId)?.name ?? 'id';
+      const idField = idOf(delegate.$name);
+
+      /** `conditions` AND the app's fixed filter AND the tenant (always last, from ctx only). */
+      const scoped = (model: string, conditions: Args[], ctx: ExecutionContext): Args => {
+        const fixed = ctx.rowFilter?.(model);
+        return { AND: [...conditions, ...(fixed ? [fixed] : []), { [TENANT_FIELD]: ctx.tenantId }] };
+      };
 
       return {
         entity,
+        supportsRowFilters: true,
         async write(op: WriteOp, ctx: ExecutionContext): Promise<{ id: string }> {
           if (!delegate.create || !delegate.updateMany) throw new TenantAIError('CONFIG', 'This Prisma delegate cannot write.');
           const data: Args = {};
@@ -191,13 +240,12 @@ export function createPrismaDiscovery(): DiscoveryAdapter {
             return { id: String(row[idField]) };
           }
           // updateMany so the tenant condition is part of the WHERE (update() only takes unique fields).
-          const res = await delegate.updateMany({ where: { AND: [{ [idField]: { equals: op.id } }, { [TENANT_FIELD]: ctx.tenantId }] }, data });
+          const res = await delegate.updateMany({ where: scoped(delegate.$name, [{ [idField]: { equals: op.id } }], ctx), data });
           if (res.count !== 1) throw new TenantAIError('NOT_FOUND', 'No such record in this account.');
           return { id: op.id };
         },
         async execute(q: CompiledQuery, ctx: ExecutionContext): Promise<ExecutorResult> {
-          // The tenant condition is ALWAYS the last AND item, built from ctx.tenantId only.
-          const where: Args = { AND: [...q.filters.map(toWhere), { [TENANT_FIELD]: ctx.tenantId }] };
+          const where = scoped(delegate.$name, q.filters.map(toWhere), ctx);
 
           if (q.mode === 'count') return { mode: 'count', count: await delegate.count({ where }) };
           if (q.mode === 'aggregate') {
@@ -236,6 +284,7 @@ export function createPrismaDiscovery(): DiscoveryAdapter {
             take: q.limit,
           });
           for (const r of rows) verify(r, q.include, ctx);
+          await applyRowFilters(rows, q.include, ctx);
           return { mode: 'rows', rows };
         },
       };

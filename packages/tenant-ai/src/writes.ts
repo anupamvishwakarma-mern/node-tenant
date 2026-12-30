@@ -42,6 +42,8 @@ export interface WritesOptions {
   expiresInMs?: number;
   /** Where pending actions live. Default: in memory (one process). */
   store?: PendingActionStore;
+  /** May the person who asked the AI also approve the change? Default true. */
+  allowSelfApproval?: boolean;
 }
 
 export type ActionStatus = 'pending' | 'executing' | 'executed' | 'rejected' | 'failed' | 'expired';
@@ -57,6 +59,8 @@ export interface PendingAction {
   targetId?: string;
   /** JSON-safe values (dates as ISO strings). */
   values: Record<string, string | number | boolean | null>;
+  /** For update: what those fields held when the change was proposed. A later edit blocks approval. */
+  before?: Record<string, string | number | boolean | null>;
   status: ActionStatus;
   createdAt: string;
   expiresAt: string;

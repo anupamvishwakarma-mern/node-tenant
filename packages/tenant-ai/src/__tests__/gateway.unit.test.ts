@@ -55,9 +55,10 @@ describe('sensitive field names (S5)', () => {
     'password', 'passwordHash', 'hashedPassword', 'passwd', 'resetToken', 'refresh_token', 'tokens', 'clientSecret', 'salt',
     'otpCode', 'apiKey', 'api_key', 'APIKey', 'authorization', 'sessionId', 'cookies', 'ssn', 'aadhaarNumber', 'panNumber',
     'cardNumber', 'creditCard', 'cvv', 'iban', 'privateKey', 'private_key', 'profile.password',
+    'pwd', 'passcode', 'userpassword', 'refreshtoken', 'clientsecret', 'accessKey', 'pin', 'dob', 'dateOfBirth', 'accountNumber', 'passportNumber', 'salary',
   ])('%s is hidden', (name) => expect(isSensitiveFieldName(name)).toBe(true));
 
-  it.each(['company', 'panel', 'span', 'discarded', 'footprint', 'keyboard', 'name', 'email', 'age', 'status', 'cardinality'])(
+  it.each(['company', 'panel', 'span', 'discarded', 'footprint', 'keyboard', 'name', 'email', 'age', 'status', 'cardinality', 'pinCode', 'secretary', 'accountName', 'pinned', 'shipping'])(
     '%s stays visible',
     (name) => expect(isSensitiveFieldName(name)).toBe(false),
   );
@@ -140,7 +141,44 @@ describe('runtime limits and failures', () => {
     const { ai, asAcme } = await setup({ limits: { perUser: { max: 2 }, perTenant: { max: 3 } } });
     const q = (id: string) => codeOf(asAcme(() => ai.query({ model: 'Note' }, { user: { id, permission: 'read' } })));
     expect([await q('a'), await q('a'), await q('a')]).toEqual(['no error', 'no error', 'RATE_LIMITED']);
-    expect(await q('b')).toBe('RATE_LIMITED'); // tenant budget (3) used up
+    // a's refused call did not count against the tenant, so b still gets the third slot
+    expect(await q('b')).toBe('no error');
+    expect(await q('c')).toBe('RATE_LIMITED'); // tenant budget (3) used up
+  });
+
+  it('one user flooding the gateway does not lock out the rest of the tenant', async () => {
+    const { ai, asAcme } = await setup(); // defaults: 30 per user, 120 per tenant
+    const q = (id: string) => codeOf(asAcme(() => ai.query({ model: 'Note' }, { user: { id, permission: 'read' } })));
+    for (let i = 0; i < 125; i++) await q('noisy');
+    expect(await q('noisy')).toBe('RATE_LIMITED');
+    expect(await q('quiet')).toBe('no error');
+  });
+
+  it('long text is scanned before it is cut, so no half address gets through', async () => {
+    const long = `${'x'.repeat(985)} john.doe@example.com`;
+    const model: FakeModel = { ...Note, run: () => Promise.resolve({ mode: 'rows', rows: [{ name: long }] }) };
+    const s = await makeTenantSetup();
+    const ai = createTenantAI({ tenant: s.tenant, models: [model], discovery: [fakeDiscovery], detectPII: ['email'] });
+    const r = await s.tenant.runAsTenant('acme', () => ai.query({ model: 'Note' }, { user: READER }));
+    expect(JSON.stringify(r)).not.toMatch(/john|examp/);
+  });
+
+  it('refuses a Prisma client whose data model does not describe relations (Prisma 7)', async () => {
+    const delegate: Record<string, unknown> = { $name: 'Order', findMany: () => [], groupBy: () => [] };
+    delegate['$parent'] = { _runtimeDataModel: { models: { Order: { fields: [{ name: 'tenantId', kind: 'scalar', type: 'String' }] } } } };
+    const s = await makeTenantSetup();
+    expect(() => createTenantAI({ tenant: s.tenant, models: [delegate] })).toThrow(/Use Prisma 5 or 6/);
+  });
+
+  it('onlyFields is an allow-list; unhide shows a field the name check hid', async () => {
+    const Staff: FakeModel = { fake: true, name: 'Staff', fields: { name: 'string', salary: 'number', nickname: 'string' } };
+    const s = await makeTenantSetup();
+    const base = { tenant: s.tenant, models: [Staff], discovery: [fakeDiscovery] };
+    expect(createTenantAI(base).preview()).toContain('hidden:    tenantId, salary');
+    expect(createTenantAI({ ...base, unhide: ['Staff.salary'] }).preview()).toContain('fields:    name:string, salary:number, nickname:string');
+    expect(createTenantAI({ ...base, onlyFields: { Staff: ['name'] } }).preview()).toContain('hidden:    tenantId, salary, nickname');
+    expect(() => createTenantAI({ ...base, onlyFields: { Staff: ['nope'] } })).toThrow(/does not exist/);
+    expect(() => createTenantAI({ ...base, rowFilters: { Staff: { deletedAt: null } } })).toThrow(/can't apply row filters/);
   });
 
   it('no audit = no data (S9)', async () => {
@@ -160,7 +198,9 @@ describe('runtime limits and failures', () => {
 
     const guarded = (await setup({ permissions: { Note: 'admin' } })).ai;
     const denied = scriptedLLM([{ toolCalls: [{ id: '1', name: 'query_data', arguments: { model: 'Note' } }] }]);
-    expect(await codeOf(asAcme(() => guarded.ask('q', { llm: denied.llm, user: READER })))).toBe('PERMISSION_DENIED');
+    // a forbidden model goes back to the AI as an error; it can answer from something else
+    expect(await asAcme(() => guarded.ask('q', { llm: denied.llm, user: READER }))).toBe('done');
+    expect(denied.calls[1]!.messages.find((m) => m.role === 'tool')!.content).toMatch(/don't have 'admin' access/);
     expect(await codeOf(asAcme(() => ai.ask('q', { llm: denied.llm, user: undefined as never })))).toBe('NO_USER');
     expect(await codeOf(asAcme(() => ai.ask('', { llm: denied.llm, user: READER })))).toBe('INVALID_PLAN');
   });
