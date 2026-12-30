@@ -22,6 +22,12 @@ await tenant.close();
 
 **What happened here?** The dangerous name was saved as plain text. The adapter never puts values into the SQL text.
 
+**Schema and database tenants (0.2.4 or later):**
+
+- The adapter checks that each connection really is in the tenant's schema, and refuses it otherwise. Do not set PgBouncer's `ignore_startup_parameters = options`: it throws away the schema setting.
+- It marks each schema and database with the tenant's id. One that already exists is not used, and another tenant's is never dropped.
+- Still give every environment (production, staging) its own `dbPrefix` or server. Schemas and databases made before 0.2.4 have no mark until `ensureTenant()` runs for their tenant.
+
 Checklist:
 
 - [ ] Add `tenant_id` to every own query with the `tenantId` strategy.

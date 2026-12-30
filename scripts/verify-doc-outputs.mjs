@@ -84,7 +84,7 @@ try {
     tempDbs.add(`${db}_control`);
     const code = s.code
       .replaceAll("'mongodb://127.0.0.1:27017'", JSON.stringify(BASE))
-      .replaceAll("'tenant_control'", JSON.stringify(`${db}_control`));
+      .replaceAll("'tenant-control'", JSON.stringify(`${db}_control`));
     fs.writeFileSync(snippetFile, code);
     const r = spawnSync(process.execPath, [runnerFile], {
       cwd: exampleDir,

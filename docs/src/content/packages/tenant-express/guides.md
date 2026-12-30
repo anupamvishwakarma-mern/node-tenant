@@ -115,7 +115,17 @@ Body parsers and upload middleware such as `multer` work before and after the te
 
 Uploads after the tenant middleware need `tenant-core` 0.3.1 or newer. With an older version, place them before it.
 
-Other old middleware can still lose the tenant when it calls `next()` from the callback of its own database connection. Place it before the tenant middleware.
+**Security:** middleware that calls `next()` from its own shared queue or database connection can run your route with **no tenant or with another request's tenant**. Place it before the tenant middleware, or bind `next`:
+
+```js
+import { AsyncResource } from 'node:async_hooks';
+
+app.use((req, res, next) => oldMiddleware(req, res, AsyncResource.bind(next)));
+```
+
+An `async` `onNotFound` that fails goes to your error handler from tenant-core 0.3.3. With an older version it ends the Node process, so update.
+
+CORS: put `cors()` **before** the tenant middleware. A browser preflight has no tenant header, so it would get 401.
 
 ## Error handling
 
@@ -173,18 +183,18 @@ curl -s http://old.localhost:3000/
 
 ## Add req.tenant
 
-**Simple explanation:** Many Express apps like `req.tenant`. The library does not set it, so add three lines.
+**Simple explanation:** Many Express apps like to have the tenant on `req`. The library does not set it, so add three lines.
 
 ```js
 import { getCurrentTenant } from '@node-tenant/tenant-express';
 
 app.use((req, res, next) => {
-  req.tenant = getCurrentTenant(); // place it right after tenantMiddleware()
+  req.currentTenant = getCurrentTenant(); // place it right after tenantMiddleware()
   next();
 });
 ```
 
-**What happened here?** Every later route can read `req.tenant`.
+**What happened here?** Every later route can read `req.currentTenant`.
 
 In TypeScript, tell Express about it:
 

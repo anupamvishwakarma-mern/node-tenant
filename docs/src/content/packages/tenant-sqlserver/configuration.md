@@ -9,6 +9,7 @@
 |---|---|---|---|
 | `connection` | `string` | — | Connection string. Required. |
 | `dbPrefix` | `string` | `'tenant_'` | Prefix for per-tenant schemas / databases: `tenant_acme`. |
+| `adoptExisting` | `boolean` | `false` | 0.2.4+. Let a new tenant take over a schema / database that has no owner mark. |
 | `migrationsFolder` | `string` | — | Folder with `.sql` migration files. |
 
 ```js
@@ -49,6 +50,8 @@ mssql://USER:PASSWORD@HOST:PORT/DATABASE
 | `DATABASE` | `myapp` | — |
 | `?encrypt=` | `false` | `true` |
 | `?trustServerCertificate=` | `true` | `false` |
+
+Since 0.2.4 also `instanceName`, `domain`, `appName`, `multiSubnetFailover`, `connectionTimeout`, `requestTimeout`, `poolMax` and `poolMin`. Names and `true` / `false` ignore case. Other names print a warning.
 
 ```js
 import { parseSqlServerUrl } from '@node-tenant/tenant-sqlserver';

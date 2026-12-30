@@ -3,6 +3,10 @@
 > Renamed from `@node-tenant/tenant-ai` on 2026-12-10 (never published under the old name).
 > No version was published before `0.1.0-beta.0`. The `0.1.1` entry that was here only recorded a tenant-core update inside the repo, so it is removed.
 
+## 0.1.0-beta.3
+
+- Requires `tenant-core` 0.3.3 (security fixes). No change to the AI package's own code.
+
 ## 0.1.0-beta.2
 
 Security fixes. Update from 0.1.0-beta.0 / beta.1.

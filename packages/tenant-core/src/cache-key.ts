@@ -11,5 +11,12 @@ import { TenantContextManager } from './context.js';
  */
 export function tenantCacheKey(...parts: Array<string | number>): string {
   const ctx = TenantContextManager.currentOrThrow();
-  return ['tenant', ctx.id, ...parts.map(String)].join(':');
+  const text = parts.map((part) => {
+    // An object would become "[object Object]" and undefined "undefined": two users, one cache entry.
+    if (!['string', 'number', 'bigint', 'boolean'].includes(typeof part)) {
+      throw new Error(`[tenant-core] tenantCacheKey() takes text and numbers, got ${part === null ? 'null' : typeof part}.`);
+    }
+    return String(part).replace(/%/g, '%25').replace(/:/g, '%3A'); // ('a:b') and ('a', 'b') differ
+  });
+  return ['tenant', ctx.id, ...text].join(':');
 }

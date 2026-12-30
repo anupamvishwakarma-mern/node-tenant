@@ -9,7 +9,9 @@
 
 | Parameter | Type |
 |---|---|
-| `prisma` | Your `PrismaClient` |
+| `prisma` | Your `PrismaClient`. Since 0.2.4, also a client made with `$extends()` or the `prisma-client` generator |
+
+Since 0.2.4, `updateTenant()` changes only `name`, `slug`, `status`, `config`, `metadata` and `organizationId`.
 
 Errors you may see:
 

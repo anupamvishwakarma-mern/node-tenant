@@ -276,7 +276,7 @@ const databases = createMongoDBDatabaseAdapter({ client }); // a separate databa
 const tenant = createTenant({
   strategy: 'database',
   resolver: 'subdomain',
-  storage: createMongoStorage(client.db('tenant_control')),
+  storage: createMongoStorage(client.db('tenant-control')),
   database: databases,
 });
 
@@ -288,6 +288,8 @@ await client.close();
 ```
 
 **What happened here?** Creating Acme prepared its own database. `switchTenant()` returned that database.
+
+The tenant list has its own database, `tenant-control`. The hyphen matters: a tenant's database is `<dbPrefix><slug>`, and a slug can't contain one. **Already using `tenant_control`?** Keep the name (your tenant list is in it), update to `@node-tenant/tenant-mongodb` 0.2.4 or later, and check that no tenant has the slug `control`.
 
 ### Common Mistakes
 

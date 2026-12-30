@@ -55,6 +55,10 @@ It uses Prisma client extensions. The original `prisma` stays unchanged.
 |---|---|
 | `The "schema" strategy needs options.getClient(key)` | `getClient` is missing |
 | `getClient("acme") returned nothing` | Your function has no `return` |
+| `"public" is a database schema of its own` | A reserved slug (0.3.2+) |
+| `was used by another tenant` | A reused slug (0.3.2+). Drop or rename the schema, then restart |
+
+`disconnectTenantPrisma(prisma, key?)` (0.3.2+) disconnects and forgets the clients of one key, or all of them.
 | `Unsafe schema name` | The name has other characters than `a-z`, `0-9`, `_` |
 
 ```js

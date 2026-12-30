@@ -66,7 +66,8 @@ export interface TenantDBAdapter<TQuery = unknown, TConnection = unknown> {
   /** schema / database strategy: a connection (pool, Db, …) for that tenant. */
   switchTo(tenant: Tenant): Promise<TConnection>;
   /** Create the tenant's schema / database (called when a tenant is created). */
-  provision(tenant: Tenant): Promise<void>;
+  /** `existing`: the tenant record was already there, so an unmarked schema / database is its own. */
+  provision(tenant: Tenant, options?: { existing?: boolean }): Promise<void>;
   /** Drop the tenant's schema / database (called when a tenant is deleted). */
   deprovision(tenant: Tenant): Promise<void>;
   /** The common data API for one collection / table. */

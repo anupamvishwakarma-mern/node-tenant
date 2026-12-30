@@ -2,11 +2,62 @@ import pg from 'pg';
 import type { Pool, PoolClient } from 'pg';
 export type { Pool as PostgresPool };
 import type { TenantAdapterOptions, TenantDBAdapter } from '@node-tenant/tenant-core';
-import { createSqlAdapter, assertSafeSqlName, type SqlDialect, type SqlTarget } from '@node-tenant/tenant-core/sql';
+import { createSqlAdapter, assertSafeSqlName, type SqlDialect, type SqlOwner, type SqlTarget } from '@node-tenant/tenant-core/sql';
 
-export type PostgresAdapterOptions = TenantAdapterOptions;
 
 const DDL_LOCK = 'node_tenant_ddl';
+
+export interface PostgresAdapterOptions extends TenantAdapterOptions {
+  /** pg pool settings, for the main pool and every tenant pool (each has its own `max`). */
+  pool?: Pick<pg.PoolConfig, 'max' | 'connectionTimeoutMillis' | 'idleTimeoutMillis' | 'ssl' | 'statement_timeout'>;
+  /** schema strategy: a schema for extensions (e.g. citext), added to each tenant's search_path. Not `public`. */
+  extensionsSchema?: string;
+  /** Use a schema / database that already exists and was not made by this adapter. Default: refuse it. */
+  adoptExisting?: boolean;
+}
+
+/**
+ * Take `options=` out of the connection string. pg lets the string win over the `options` setting, so
+ * `?options=…` would silently replace the tenant's search_path and every tenant would share `public`.
+ */
+export function splitOptions(connection: string): { connectionString: string; options: string } {
+  const found: string[] = [];
+  const connectionString = connection
+    .replace(/([?&])options=([^&]*)(&|$)/gi, (_m, start: string, value: string, end: string) => {
+      found.push(decodeURIComponent(value.replace(/\+/g, ' ')));
+      return end ? start : '';
+    });
+  return { connectionString, options: found.join(' ') };
+}
+
+/**
+ * A client that refuses to work unless the server really put it in the tenant's schema. A pooler that
+ * ignores startup options (PgBouncer `ignore_startup_parameters = options`) or an old `pg` would
+ * otherwise leave it in `public` without any error.
+ */
+function schemaClient(schema: string): typeof pg.Client {
+  // pg's connect() has two overloads (callback and promise); one method serves both.
+  const Base = pg.Client as unknown as new (config?: pg.ClientConfig) => Omit<pg.Client, 'connect'> & { connect(cb: (err: Error) => void): void };
+  return class extends Base {
+    override connect(callback?: (err: Error) => void): any {
+      const run = (done: (err: Error) => void) =>
+        super.connect((err: Error) => {
+          if (err) return done(err);
+          this.query('SELECT current_schema() AS schema', (queryErr, result) => {
+            if (!queryErr && result.rows[0]?.schema === schema) return done(null as unknown as Error);
+            const error = queryErr ?? new Error(
+              `[tenant-postgres] The connection is not in schema "${schema}" (it is in "${result?.rows[0]?.schema}"). ` +
+                'Refusing it, or tenants would share data. A connection pooler must pass the `options` startup parameter.',
+            );
+            void this.end().catch(() => undefined);
+            done(error);
+          });
+        });
+      if (callback) return run(callback);
+      return new Promise<void>((resolve, reject) => run((err) => (err ? reject(err) : resolve())));
+    }
+  } as unknown as typeof pg.Client;
+}
 
 /** Each pool's connected clients, so endPool() can wait until their sockets have really closed. */
 const liveClients = new WeakMap<Pool, Set<PoolClient>>();
@@ -41,8 +92,13 @@ async function endPool(pool: Pool): Promise<void> {
 }
 
 /** Build the PostgreSQL dialect for the shared SQL engine. */
-export function createPostgresDialect(connection: string): SqlDialect<Pool> {
-  const main = newPool({ connectionString: connection });
+export function createPostgresDialect(
+  connection: string,
+  settings: Pick<PostgresAdapterOptions, 'pool' | 'extensionsSchema' | 'adoptExisting'> = {},
+): SqlDialect<Pool> {
+  const extensions = settings.extensionsSchema && assertSafeSqlName(settings.extensionsSchema);
+  if (extensions === 'public') throw new Error('[tenant-postgres] extensionsSchema can\'t be "public": tenants would see its tables.');
+  const main = newPool({ ...settings.pool, connectionString: connection });
   const tenantPools = new Map<string, Pool>();
   const schemaPools = new Map<string, Pool>();
 
@@ -50,7 +106,14 @@ export function createPostgresDialect(connection: string): SqlDialect<Pool> {
   const schemaPool = (name: string): Pool => {
     let p = schemaPools.get(name);
     if (!p) {
-      p = newPool({ connectionString: connection, options: `-c search_path=${assertSafeSqlName(name)}` });
+      const given = splitOptions(connection);
+      const searchPath = `${assertSafeSqlName(name)}${extensions ? `,${extensions}` : ''}`;
+      p = newPool({
+        ...settings.pool,
+        connectionString: given.connectionString,
+        options: `${given.options} -c search_path=${searchPath}`.trim(), // the last -c wins
+        Client: schemaClient(name),
+      } as pg.PoolConfig);
       schemaPools.set(name, p);
     }
     return p;
@@ -62,7 +125,7 @@ export function createPostgresDialect(connection: string): SqlDialect<Pool> {
     if (!p) {
       const url = new URL(connection);
       url.pathname = `/${assertSafeSqlName(target.name)}`;
-      p = newPool({ connectionString: url.toString() });
+      p = newPool({ ...settings.pool, connectionString: url.toString() });
       tenantPools.set(target.name, p);
     }
     return p;
@@ -91,6 +154,65 @@ export function createPostgresDialect(connection: string): SqlDialect<Pool> {
       await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [DDL_LOCK]);
       for (const s of statements) await c.query(s);
     });
+
+  /** One at a time between servers, so nobody sees a new schema / database before its owner mark. */
+  async function locked<T>(name: string, fn: (c: PoolClient) => Promise<T>): Promise<T> {
+    const client = await main.connect();
+    let unlocked = false;
+    try {
+      await client.query('SELECT pg_advisory_lock(7262, hashtext($1))', [name]);
+      try {
+        return await fn(client);
+      } finally {
+        unlocked = await client.query('SELECT pg_advisory_unlock(7262, hashtext($1))', [name]).then(() => true, () => false);
+      }
+    } finally {
+      client.release(!unlocked);
+    }
+  }
+
+  const MARK = 'node-tenant:';
+  const KINDS = {
+    schema: { keyword: 'SCHEMA', find: `SELECT obj_description(oid, 'pg_namespace') AS mark FROM pg_namespace WHERE nspname = $1` },
+    database: { keyword: 'DATABASE', find: `SELECT shobj_description(oid, 'pg_database') AS mark FROM pg_database WHERE datname = $1` },
+  } as const;
+  const setMark = (c: PoolClient, kind: keyof typeof KINDS, name: string, tenantId: string) =>
+    c.query(`COMMENT ON ${KINDS[kind].keyword} ${qi(name)} IS '${`${MARK}${tenantId}`.replace(/'/g, "''")}'`);
+
+  /** Create the schema / database, or check that the existing one is this tenant's. */
+  async function claim(kind: keyof typeof KINDS, name: string, owner: SqlOwner | undefined, create: string): Promise<void> {
+    assertSafeSqlName(name);
+    await locked(name, async (c) => {
+      const found = (await c.query(KINDS[kind].find, [name])).rows[0] as { mark: string | null } | undefined;
+      if (!found) {
+        await c.query(create);
+        if (owner) await setMark(c, kind, name, owner.tenantId);
+        return;
+      }
+      if (!owner || found.mark === `${MARK}${owner.tenantId}`) return;
+      const marked = found.mark?.startsWith(MARK);
+      if (!marked && (owner.existing || settings.adoptExisting)) {
+        // Made before 0.2.4, or by you. Marking needs ownership; without it, it stays unmarked.
+        await setMark(c, kind, name, owner.tenantId).catch(() => undefined);
+        return;
+      }
+      throw Object.assign(
+        new Error(
+          `[tenant-postgres] The ${kind} "${name}" already exists and belongs to ${marked ? 'another tenant' : 'something else'}. ` +
+            'Use another slug or dbPrefix' + (marked ? '.' : ', or set adoptExisting: true if it is really this tenant\'s.'),
+        ),
+        { code: 'TENANT_NAME_RESERVED' },
+      );
+    });
+  }
+
+  /** True when the schema / database carries another tenant's mark: it must not be dropped. */
+  async function isForeign(kind: keyof typeof KINDS, name: string, owner?: SqlOwner): Promise<boolean> {
+    const mark = (await main.query(KINDS[kind].find, [name])).rows[0]?.mark as string | undefined;
+    const foreign = !!owner && !!mark?.startsWith(MARK) && mark !== `${MARK}${owner.tenantId}`;
+    if (foreign) console.warn(`[tenant-postgres] Not dropping the ${kind} "${name}": it belongs to another tenant.`);
+    return foreign;
+  }
 
   const dialect: SqlDialect<Pool> = {
     name: 'postgres',
@@ -167,13 +289,9 @@ export function createPostgresDialect(connection: string): SqlDialect<Pool> {
       return r.rows.map((row) => String(row.table_name));
     },
 
-    async createSchema(name) {
-      assertSafeSqlName(name);
-      // Look first: CREATE SCHEMA IF NOT EXISTS needs the CREATE right even when the schema exists.
-      const exists = await main.query('SELECT 1 FROM pg_namespace WHERE nspname = $1', [name]);
-      if (!exists.rowCount) await ddl({ kind: 'main' }, [`CREATE SCHEMA IF NOT EXISTS ${qi(name)}`]);
-    },
-    async dropSchema(name) {
+    createSchema: (name, owner) => claim('schema', name, owner, `CREATE SCHEMA ${qi(name)}`),
+    async dropSchema(name, owner) {
+      if (await isForeign('schema', assertSafeSqlName(name), owner)) return;
       const p = schemaPools.get(name);
       if (p) {
         schemaPools.delete(name);
@@ -181,19 +299,10 @@ export function createPostgresDialect(connection: string): SqlDialect<Pool> {
       }
       await ddl({ kind: 'main' }, [`DROP SCHEMA IF EXISTS ${qi(assertSafeSqlName(name))} CASCADE`]);
     },
-    async createDatabase(name) {
-      assertSafeSqlName(name);
-      const exists = await main.query('SELECT 1 FROM pg_database WHERE datname = $1', [name]);
-      if (exists.rowCount) return;
-      try {
-        await main.query(`CREATE DATABASE ${qi(name)} TEMPLATE template1`); // cannot run inside a transaction
-      } catch (err) {
-        // created concurrently: duplicate_database, or the unique index of pg_database
-        if (!['42P04', '23505'].includes((err as { code?: string }).code ?? '')) throw err;
-      }
-    },
-    async dropDatabase(name) {
-      assertSafeSqlName(name);
+    // CREATE DATABASE cannot run inside a transaction
+    createDatabase: (name, owner) => claim('database', name, owner, `CREATE DATABASE ${qi(name)} TEMPLATE template1`),
+    async dropDatabase(name, owner) {
+      if (await isForeign('database', assertSafeSqlName(name), owner)) return;
       const p = tenantPools.get(name);
       if (p) {
         tenantPools.delete(name);
@@ -261,5 +370,5 @@ export function createPostgresDialect(connection: string): SqlDialect<Pool> {
  */
 export function createPostgresAdapter(options: PostgresAdapterOptions): TenantDBAdapter<Record<string, unknown>, Pool> {
   if (!options?.connection) throw new Error('[tenant-postgres] createPostgresAdapter() needs { connection: "postgres://…/myapp" }');
-  return createSqlAdapter(createPostgresDialect(options.connection), options);
+  return createSqlAdapter(createPostgresDialect(options.connection, options), options);
 }

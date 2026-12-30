@@ -1,5 +1,7 @@
+import mongoose from 'mongoose';
 import type { Schema } from 'mongoose';
 import { TenantContextManager, registerTenantDataCleaner } from '@node-tenant/tenant-core';
+import { assertMongooseVersion } from './version.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Strategy: 'tenantId' — one shared database, every document has a tenantId
@@ -25,7 +27,12 @@ export interface TenantIdPluginOptions {
 
 // ─── deleteTenant({ deleteData: true }) support ──────────────────────────────
 
-type CleanupModel = { deleteMany(filter: object): PromiseLike<{ deletedCount?: number }> };
+type CleanupModel = {
+  deleteMany(filter: object): PromiseLike<{ deletedCount?: number }>;
+  modelName?: string;
+  /** The model's connection. `_closeCalled` is set by close() and cleared when it opens again. */
+  db?: { _closeCalled?: boolean };
+};
 const cleanupModels = new Set<CleanupModel>();
 let cleanerRegistered = false;
 
@@ -45,6 +52,11 @@ function trackForCleanup(schema: Schema): void {
     registerTenantDataCleaner(async () => {
       let total = 0;
       for (const model of cleanupModels) {
+        // A closed connection can't delete anything, and would fail the whole deletion half way.
+        if (model.db?._closeCalled) {
+          console.warn(`[tenant-mongoose] deleteData skipped model "${model.modelName}": its connection is closed.`);
+          continue;
+        }
         const res = await model.deleteMany({});
         total += res?.deletedCount ?? 0;
       }
@@ -182,6 +194,13 @@ export function tenantIdPlugin(schema: Schema, options: TenantIdPluginOptions = 
   const field = options.field ?? 'tenantId';
   const strict = options.strict ?? true;
 
+  assertMongooseVersion(mongoose?.version);
+  if (field.includes('.')) throw new Error(`[tenant-mongoose] field "${field}" must be a top-level field, without a dot.`);
+  // translateAliases would rewrite an update on the alias into one on the tenant field, past the guard.
+  if ((schema.path(field) as { options?: { alias?: unknown } } | undefined)?.options?.alias) {
+    throw new Error(`[tenant-mongoose] The tenant field "${field}" can't have an alias.`);
+  }
+
   if (!schema.path(field)) {
     schema.add({ [field]: { type: String, required: true, index: options.index ?? true } });
   }
@@ -237,7 +256,11 @@ export function tenantIdPlugin(schema: Schema, options: TenantIdPluginOptions = 
   schema.pre('aggregate', function (this: any) {
     const tenantId = tenantIdOrThrow(strict, 'aggregate()');
     if (!tenantId) return;
-    this.pipeline().unshift({ $match: { [field]: tenantId } });
+    const pipeline = this.pipeline() as Array<{ $match?: AnyRecord }>;
+    const first = pipeline[0]?.$match;
+    // $text is only allowed in the very first stage, so the tenant condition joins that stage.
+    if (first && '$text' in first) pipeline[0] = { $match: { $and: [first, { [field]: tenantId }] } };
+    else this.pipeline().unshift({ $match: { [field]: tenantId } });
   });
 
   // insertMany: stamp every document.

@@ -1,5 +1,14 @@
 # @node-tenant/tenant-mysql
 
+## 0.2.4
+
+### Patch Changes
+
+- Security fixes: an object passed as a value can no longer act as SQL (`stringifyObjects`), a database that already exists is not adopted (new option `adoptExisting`), and another tenant's database is never dropped.
+- `mysql2` 3.17.0 or later is required. Tenant pools close idle connections; new option `pool`. `deleteTenant` stops waiting for an open transaction after 30 s.
+- Updated dependencies
+  - @node-tenant/tenant-core@0.3.3
+
 ## 0.2.3
 
 ### Patch Changes

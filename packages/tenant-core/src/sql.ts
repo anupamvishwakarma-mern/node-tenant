@@ -6,6 +6,7 @@
  * complete TenantDBAdapter: tenant-list storage, the common data API, strategies and
  * migrations. No driver is imported here.
  */
+import { guardStorage } from './guard.js';
 import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -16,7 +17,7 @@ import type {
   AdapterCapabilities, TenantAdapterOptions, TenantCollection, TenantDataFilter, TenantDBAdapter, TenantDocument, TenantFindOptions,
 } from './adapter.js';
 // Runtime values through the package's own name (one copy of every class across entries).
-import { assertCollectionName, scopeFilter, assertFieldName, assertValidTenantSlug } from '@node-tenant/tenant-core';
+import { assertCollectionName, scopeFilter, assertFieldName, assertFindOptions, assertValidTenantSlug } from '@node-tenant/tenant-core';
 
 export type SqlTarget = { kind: 'main' } | { kind: 'schema'; name: string } | { kind: 'database'; name: string };
 export type SqlRow = Record<string, unknown>;
@@ -64,10 +65,10 @@ export interface SqlDialect<TConnection = unknown> {
   /** Data-API tables in a target (for deleteData). */
   listDataTables(target: SqlTarget): Promise<string[]>;
   /** Create / drop a schema or database (name already validated). */
-  createSchema(name: string): Promise<void>;
-  dropSchema(name: string): Promise<void>;
-  createDatabase(name: string): Promise<void>;
-  dropDatabase(name: string): Promise<void>;
+  createSchema(name: string, owner?: SqlOwner): Promise<void>;
+  dropSchema(name: string, owner?: SqlOwner): Promise<void>;
+  createDatabase(name: string, owner?: SqlOwner): Promise<void>;
+  dropDatabase(name: string, owner?: SqlOwner): Promise<void>;
   /** Run one migration file's SQL so unqualified table names land in the target. */
   runMigration(target: SqlTarget, sqlText: string): Promise<void>;
   /** Create the `_tenant_migrations` table in the target if missing. */
@@ -172,7 +173,7 @@ function sqlStorage(d: SqlDialect, ready: () => Promise<void>): StorageAdapter {
   const getTenant = async (id: string) => { const r = await one('tenants', 'id', id); return r ? toTenant(r) : null; };
   const getOrg = async (id: string) => { const r = await one('tenant_organizations', 'id', id); return r ? toOrg(r) : null; };
 
-  return {
+  return guardStorage<StorageAdapter>({
     async createTenant(data) {
       const now = new Date();
       const row = {
@@ -190,6 +191,15 @@ function sqlStorage(d: SqlDialect, ready: () => Promise<void>): StorageAdapter {
     },
     getTenant,
     async getTenantBySlug(slug) { const r = await one('tenants', 'slug', slug); return r ? toTenant(r) : null; },
+    async claimOrganization(tenantId, organizationId) {
+      const col = d.qi('organization_id');
+      const r = await q(
+        `UPDATE ${t('tenants')} SET ${col} = ${p(1)}, ${d.qi('updated_at')} = ${p(2)} ` +
+          `WHERE ${d.qi('id')} = ${p(3)} AND (${col} IS NULL OR ${col} = ${p(4)})`,
+        [organizationId, new Date(), tenantId, organizationId],
+      );
+      return r.affected > 0;
+    },
     async updateTenant(id, data) {
       const sets: string[] = [];
       const params: unknown[] = [];
@@ -277,10 +287,16 @@ function sqlStorage(d: SqlDialect, ready: () => Promise<void>): StorageAdapter {
 
     async createResourceShare(data) {
       const row = {
-        id: randomUUID(), resource_type: data.resourceType, resource_id: data.resourceId, owner_tenant_id: data.ownerTenantId,
+        id: randomUUID() as string, resource_type: data.resourceType, resource_id: data.resourceId, owner_tenant_id: data.ownerTenantId,
         target_tenant_id: data.targetTenantId, permission: data.permission, expires_at: data.expiresAt ?? null,
         metadata: json(data.metadata), created_at: new Date(),
       };
+      // One share per owner, target and resource: sharing again replaces it, so one unshare removes the access.
+      const same = ['resource_type', 'resource_id', 'owner_tenant_id', 'target_tenant_id'] as const;
+      const where = same.map((c, i) => `${d.qi(c)} = ${p(i + 1)}`).join(' AND ');
+      const old = (await q(`SELECT ${d.qi('id')} FROM ${t('resource_shares')} WHERE ${where}`, same.map((c) => row[c]))).rows;
+      for (const o of old) await q(`DELETE FROM ${t('resource_shares')} WHERE ${d.qi('id')} = ${p(1)}`, [o['id']]);
+      if (old[0]) row.id = String(old[0]['id']);
       await insert('resource_shares', row);
       return toShare((await one('resource_shares', 'id', row.id))!);
     },
@@ -292,7 +308,14 @@ function sqlStorage(d: SqlDialect, ready: () => Promise<void>): StorageAdapter {
       add('owner_tenant_id', f.ownerTenantId); add('target_tenant_id', f.targetTenantId);
       return (await q(`SELECT * FROM ${t('resource_shares')}${where.length ? ` WHERE ${where.join(' AND ')}` : ''}`, params)).rows.map(toShare);
     },
-    async deleteResourceShare(id) { await q(`DELETE FROM ${t('resource_shares')} WHERE ${d.qi('id')} = ${p(1)}`, [id]); },
+    async deleteResourceShare(id) {
+      // Also removes duplicates made before 0.3.3, which would keep the access.
+      const share = await one('resource_shares', 'id', id);
+      if (!share) return;
+      const same = ['resource_type', 'resource_id', 'owner_tenant_id', 'target_tenant_id'] as const;
+      const where = same.map((c, i) => `${d.qi(c)} = ${p(i + 1)}`).join(' AND ');
+      await q(`DELETE FROM ${t('resource_shares')} WHERE ${where}`, same.map((c) => share[c]));
+    },
 
     async createAuditLog(data) {
       const row = {
@@ -306,7 +329,14 @@ function sqlStorage(d: SqlDialect, ready: () => Promise<void>): StorageAdapter {
       const n = Math.max(0, Math.floor(limit));
       return (await q(`SELECT * FROM ${t('audit_logs')} WHERE ${d.qi('tenant_id')} = ${p(1)} ORDER BY ${d.qi('created_at')} DESC, ${d.qi('id')}${d.limit(n)}`, [tenantId])).rows.map(toLog);
     },
-  };
+  });
+}
+
+/** Which tenant a schema / database is made or dropped for. */
+export interface SqlOwner {
+  tenantId: string;
+  /** The tenant record already existed: an unmarked schema / database belongs to it. */
+  existing?: boolean;
 }
 
 // ─── the adapter ─────────────────────────────────────────────────────────────
@@ -405,11 +435,12 @@ export function createSqlAdapter<TConnection>(
     async switchTo(tenant) {
       return d.connection(targetFor(tenant));
     },
-    async provision(tenant) {
+    async provision(tenant, opts) {
       const target = targetFor(tenant);
       await assertOwnName(target);
-      if (target.kind === 'schema') await d.createSchema(target.name);
-      if (target.kind === 'database') await d.createDatabase(target.name);
+      const owner: SqlOwner = { tenantId: tenant.id, existing: opts?.existing };
+      if (target.kind === 'schema') await d.createSchema(target.name, owner);
+      if (target.kind === 'database') await d.createDatabase(target.name, owner);
       gone.delete(tenant.id);
     },
     async deprovision(tenant) {
@@ -418,8 +449,8 @@ export function createSqlAdapter<TConnection>(
       await assertOwnName(target);
       gone.add(tenant.id);
       forget(target);
-      if (target.kind === 'schema') await d.dropSchema(target.name);
-      if (target.kind === 'database') await d.dropDatabase(target.name);
+      if (target.kind === 'schema') await d.dropSchema(target.name, { tenantId: tenant.id });
+      if (target.kind === 'database') await d.dropDatabase(target.name, { tenantId: tenant.id });
       forget(target); // a request may have filled it again during the drop
     },
 
@@ -448,7 +479,12 @@ export function createSqlAdapter<TConnection>(
       const selectSql = (table: string, w: { sql: string; params: unknown[] }, opts: TenantFindOptions = {}) => {
         const params = [...w.params];
         const order: string[] = [];
-        const sortEntry = Object.entries(opts.sort ?? {})[0];
+        const unknown = Object.keys(opts).filter((k) => k !== 'sort' && k !== 'limit');
+        if (unknown.length) throw new Error(`[${d.packageName}] find() does not support ${unknown.join(', ')}.`);
+        assertFindOptions(opts);
+        const sorts = Object.entries(opts.sort ?? {});
+        if (sorts.length > 1) throw new Error(`[${d.packageName}] find() sorts by one field only.`);
+        const sortEntry = sorts[0];
         if (sortEntry) {
           const [field, dir] = sortEntry;
           assertFieldName(field);
@@ -508,6 +544,8 @@ export function createSqlAdapter<TConnection>(
           });
         },
         async delete(filter) {
+          // delete(undefined) is usually a forgotten variable, not "delete everything". Pass {} for that.
+          if (!filter || typeof filter !== 'object') throw new Error(`[${d.packageName}] delete() needs a filter. Use delete({}) to delete all.`);
           return run(async ({ ctx, target, table }) => {
             const w = whereFilled(ctx.id, filter);
             return (await d.query(target, `DELETE FROM ${table} WHERE ${w.sql}`, w.params)).affected;

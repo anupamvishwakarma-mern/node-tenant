@@ -307,7 +307,8 @@ Permission order: `owner` ≥ `admin` ≥ `write` ≥ `read`.
 
 ### Advanced notes
 
-- `shareResource()` does not check that the resource exists or that the caller owns it. Check that before you call it.
+- **Security:** `shareResource()` does not check that the resource exists or that the caller owns it, and the library keeps no record of owners. A tenant that names itself as the target of someone else's item gets access to it. Before you call it, check in your own data that `ownerTenantId` is the current tenant and owns the item.
+- `canAccessResource()` answers `false` when `tenantId`, `resourceType` or `resourceId` is empty (0.3.3 or later; update if you use an older version).
 - Shares with an unreadable `expiresAt` count as expired.
 
 ## Organizations

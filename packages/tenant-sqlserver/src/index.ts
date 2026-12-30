@@ -53,9 +53,17 @@ export function createSQLServerDatabaseAdapter(
     }
   };
 
+  /** Slugs that are schemas of SQL Server itself: never a tenant's. */
+  const assertOwnSchema = (tenant: Tenant) => {
+    if (tenant.strategy === 'schema' && /^(dbo|guest|sys|information_schema|db_.*)$/i.test(tenant.slug)) {
+      throw new Error(`[tenant-sqlserver] The schema "${tenant.slug}" is not a tenant's. Use another slug.`);
+    }
+  };
+
   return {
     async createTenantDatabase(tenant: Tenant): Promise<void> {
       assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
+      assertOwnSchema(tenant);
       if (tenant.strategy === 'schema') {
         await adminPool.request().query(`
           IF NOT EXISTS (SELECT * FROM sys.schemas WHERE name = '${tenant.slug}')
@@ -71,6 +79,7 @@ export function createSQLServerDatabaseAdapter(
 
     async deleteTenantDatabase(tenant: Tenant): Promise<void> {
       assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
+      assertOwnSchema(tenant);
       if (tenant.strategy === 'schema') {
         await withDialect(adminPool, (dialect) => dialect.dropSchema!(tenant.slug));
       } else {

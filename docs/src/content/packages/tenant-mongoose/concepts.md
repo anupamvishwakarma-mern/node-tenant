@@ -44,7 +44,9 @@ What the plugin does:
 | A filter with another tenant's id, such as `deleteMany({ tenantId: otherId })` | Throws. Nothing is read, changed or deleted. |
 | Any query **without** a tenant | Throws. |
 
-**Not filtered:** raw `Model.collection.*` calls (they skip Mongoose) and `$lookup` into other collections.
+**Not filtered:** raw `Model.collection.*` calls (they skip Mongoose), `$lookup`, `$graphLookup` and `$unionWith` into other collections, `watch()`, `populate()` of a model without the plugin, and any query run with the option `middleware: false` (Mongoose 9).
+
+With a database per tenant (`createConnectionPool`): `deleteData: true` does not drop the tenant's database, and the slug can't be changed. Drop the database before you give the slug to another tenant.
 
 ### Common Mistakes
 

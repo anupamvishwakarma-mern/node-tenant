@@ -119,7 +119,7 @@ console.log(rahul.email);
 
 **What happened here?** Globex updated "all" users. Only Globex's users changed. Rahul in Acme kept his email.
 
-**Not filtered:** raw `Model.collection.*` calls (they skip Mongoose) and `$lookup` into other collections.
+**Not filtered:** raw `Model.collection.*` calls (they skip Mongoose), `$lookup`, `$graphLookup` and `$unionWith` into other collections, `watch()`, `populate()` of a model without the plugin, and any query run with the option `middleware: false` (Mongoose 9).
 
 ## `useTenantModel` — one database per tenant
 

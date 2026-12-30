@@ -9,7 +9,7 @@
 |---|---|---|
 | Node.js | TODO: [minimum version for this package] | The repository needs 20 or newer. CI tests on 20. |
 | PostgreSQL | TODO: [minimum server version] | CI tests on PostgreSQL 16. |
-| `pg` | 8.0.0 or newer | Peer dependency: a package you install yourself. |
+| `pg` | 8.3.0 or newer (tenant-postgres 0.2.4+) | Peer dependency: a package you install yourself. |
 
 Create the database `myapp`:
 

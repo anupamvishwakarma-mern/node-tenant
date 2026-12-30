@@ -18,13 +18,19 @@ function requestHost(req: HttpLikeRequest): string | null {
 
 /**
  * Resolves tenant from subdomain: acme.example.com → slug "acme"
+ *
+ * Without `baseDomain`, the first label of ANY host counts (acme.attacker.example is "acme").
+ * With `baseDomain: 'example.com'`, only `<slug>.example.com` matches.
  */
 export function subdomainResolver(
   storage: StorageAdapter,
+  options: { baseDomain?: string } = {},
 ): TenantResolverFn<HttpLikeRequest> {
+  const suffix = options.baseDomain ? `.${options.baseDomain.toLowerCase().replace(/^\.|\.$/g, '')}` : undefined;
   return async (req) => {
-    const subdomain = requestHost(req)?.split('.')[0];
-    if (!subdomain) return null;
+    const host = requestHost(req);
+    const subdomain = !suffix ? host?.split('.')[0] : host?.endsWith(suffix) ? host.slice(0, -suffix.length) : undefined;
+    if (!subdomain || (suffix && subdomain.includes('.'))) return null;
     const tenant = await storage.getTenantBySlug(subdomain);
     return tenant ? { tenantId: tenant.id, strategy: tenant.strategy } : null;
   };

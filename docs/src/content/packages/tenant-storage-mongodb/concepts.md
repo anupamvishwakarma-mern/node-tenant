@@ -22,15 +22,15 @@ import { createTenant } from '@node-tenant/tenant-core';
 import { createMongoStorage } from '@node-tenant/tenant-storage-mongodb';
 
 const client = await new MongoClient('mongodb://127.0.0.1:27017').connect();
-const tenant = createTenant({ resolver: 'subdomain', storage: createMongoStorage(client.db('tenant_control')) });
+const tenant = createTenant({ resolver: 'subdomain', storage: createMongoStorage(client.db('tenant-control')) });
 
 await tenant.addTenant({ name: 'Acme Corp', slug: 'acme' });
-console.log(await client.db('tenant_control').collection('tenants').countDocuments());
+console.log(await client.db('tenant-control').collection('tenants').countDocuments());
 await client.close();
 // Output: 1
 ```
 
-**What happened here?** Acme was saved in the `tenants` collection of `tenant_control`.
+**What happened here?** Acme was saved in the `tenants` collection of `tenant-control`.
 
 ### Common Mistakes
 
@@ -39,7 +39,7 @@ await client.close();
 
 ### Advanced notes
 
-A separate database for the list, such as `tenant_control`, lets you give it its own user and backups.
+A separate database for the list, such as `tenant-control`, lets you give it its own user and backups.
 
 ## Tenant identification
 
@@ -57,7 +57,7 @@ import { createTenant } from '@node-tenant/tenant-core';
 import { createMongoStorage } from '@node-tenant/tenant-storage-mongodb';
 
 const client = await new MongoClient('mongodb://127.0.0.1:27017').connect();
-const storage = createMongoStorage(client.db('tenant_control'));
+const storage = createMongoStorage(client.db('tenant-control'));
 const tenant = createTenant({ resolver: 'domain', storage });
 
 const acme = await tenant.addTenant({ name: 'Acme Corp', slug: 'acme' });
@@ -77,7 +77,7 @@ await client.close();
 
 ### Advanced notes
 
-There is no index on `tenants.id`, although the middleware reads by `id` on every request. For long tenant lists, [add one](production.md#performance-and-limits).
+Since 0.2.4 there is a unique index on `tenants.id`, which the middleware reads on every request. With an older version, [add it yourself](production.md#performance-and-limits).
 
 ## Tenant lifecycle
 
@@ -89,7 +89,7 @@ import { createTenant } from '@node-tenant/tenant-core';
 import { createMongoStorage } from '@node-tenant/tenant-storage-mongodb';
 
 const client = await new MongoClient('mongodb://127.0.0.1:27017').connect();
-const storage = createMongoStorage(client.db('tenant_control'));
+const storage = createMongoStorage(client.db('tenant-control'));
 const tenant = createTenant({ storage });
 
 const acme = await tenant.addTenant({ name: 'Acme Corp', slug: 'acme' });
@@ -116,7 +116,9 @@ There are no migrations for these collections. MongoDB creates them on first use
 
 ### Advanced notes
 
-`null` or `undefined` in `updateTenant()` removes a field from the record.
+Since 0.2.4, `updateTenant()` changes known fields only. `undefined` changes nothing, and `null` removes `organizationId` or `metadata`.
+
+**Security:** since 0.2.4, ids, slugs and filter values must be non-empty text, so request JSON such as `{ "$ne": null }` finds nothing. With 0.2.3 and older, check the type yourself. Sharing the same resource with the same tenant again replaces the share.
 
 ## The current tenant (context)
 

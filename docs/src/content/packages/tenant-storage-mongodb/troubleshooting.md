@@ -73,6 +73,7 @@ npm ls @node-tenant/tenant-core
 
 | Version | What changed |
 |---|---|
+| 0.2.4 | Security: ids and filter values must be text. New unique index on `id`. No new tenants until the unique slug index exists. |
 | 0.2.2 | Deleting a tenant removes its domains, shares and relationships. Domains are saved in lower case. |
 | 0.2.1 | `detachTenant()` really removes `organizationId`. New unique index on organization slugs. |
 

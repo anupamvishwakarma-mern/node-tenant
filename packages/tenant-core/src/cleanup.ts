@@ -7,7 +7,10 @@ import type { Tenant } from './types.js';
  */
 export type TenantDataCleaner = (tenant: Tenant) => Promise<number | void> | number | void;
 
-const cleaners = new Set<TenantDataCleaner>();
+// On globalThis, so a cleaner registered through require() also runs for code that used import.
+const shared = globalThis as { [key: symbol]: unknown };
+const KEY = Symbol.for('node-tenant.cleaners');
+const cleaners = (shared[KEY] ??= new Set<TenantDataCleaner>()) as Set<TenantDataCleaner>;
 
 /**
  * Register a cleaner used by `deleteTenant(id, { deleteData: true })`.

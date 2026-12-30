@@ -25,6 +25,7 @@ import {
   createTenant,
   assertCollectionName, scopeFilter,
   assertFieldName,
+  assertFindOptions,
   matchesFilter,
   compareValues,
   TenantManager,
@@ -68,6 +69,12 @@ function memoryStorage(): StorageAdapter {
     },
     async getTenant(id) { const t = tenants.get(id); return t ? { ...t } : null; },
     async getTenantBySlug(slug) { const t = [...tenants.values()].find((x) => x.slug === slug); return t ? { ...t } : null; },
+    async claimOrganization(tenantId, organizationId) {
+      const t = tenants.get(tenantId);
+      if (!t || (t.organizationId && t.organizationId !== organizationId)) return false;
+      t.organizationId = organizationId;
+      return true;
+    },
     async updateTenant(id, data) {
       const t = tenants.get(id);
       if (!t) throw new Error(`Tenant ${id} not found`);
@@ -113,10 +120,12 @@ function memoryStorage(): StorageAdapter {
     async getDomainByHost(host) { return [...domains.values()].find((d) => d.domain === host.toLowerCase()) ?? null; },
     async deleteDomain(id) { domains.delete(id); },
     async createRelationship(data) { const r = { id: randomUUID(), ...data, createdAt: now() }; rels.set(r.id, r); return r; },
-    async getRelationships(tenantId) { return [...rels.values()].filter((r) => r.sourceTenantId === tenantId || r.targetTenantId === tenantId); },
+    async getRelationships(tenantId) { if (!tenantId) return []; return [...rels.values()].filter((r) => r.sourceTenantId === tenantId || r.targetTenantId === tenantId); },
     async deleteRelationship(id) { rels.delete(id); },
-    async createResourceShare(data) { const s = { id: randomUUID(), ...data, createdAt: now() }; shares.set(s.id, s); return s; },
+    async createResourceShare(data) { const old = [...shares.values()].find((s) => s.resourceType === data.resourceType && s.resourceId === data.resourceId && s.ownerTenantId === data.ownerTenantId && s.targetTenantId === data.targetTenantId); const s = { ...data, id: old?.id ?? randomUUID(), createdAt: old?.createdAt ?? now() }; shares.set(s.id, s); return s; },
     async getResourceShares(f) {
+      // An empty value must never mean "any tenant".
+      if (Object.values(f).some((v) => typeof v !== 'string' || !v)) return [];
       return [...shares.values()].filter(
         (s) =>
           (!f.resourceType || s.resourceType === f.resourceType) &&
@@ -204,6 +213,7 @@ export function createMemoryAdapter(options: MemoryAdapterOptions = {}): TenantD
         },
         async find(filter, opts: TenantFindOptions = {}) {
           let rows = select(filter).sort((a, b) => a.seq - b.seq);
+          assertFindOptions(opts);
           const sort = Object.entries(opts.sort ?? {})[0];
           if (sort) {
             const [field, dir] = sort;
@@ -226,6 +236,7 @@ export function createMemoryAdapter(options: MemoryAdapterOptions = {}): TenantD
           return rows.length;
         },
         async delete(filter) {
+          if (!filter || typeof filter !== 'object') throw new Error('[tenant-memory] delete() needs a filter. Use delete({}) to delete all.');
           const { all } = scoped();
           const rows = new Set(select(filter));
           for (let i = all.length - 1; i >= 0; i--) if (rows.has(all[i]!)) all.splice(i, 1);

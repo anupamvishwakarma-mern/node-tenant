@@ -43,6 +43,13 @@ The strategy is saved on each tenant. Two requests can use two strategies in the
 | `pathResolver(storage, position = 1)` | A part of `req.url` | Your route keeps the tenant part |
 | `headerResolver(storage, headerName = 'x-tenant-id')` | A header | Any client can send it |
 
+**Security:**
+
+- `subdomainResolver` takes the first label of any host: `acme.attacker.example` is Acme. Pass your domain (tenant-core 0.3.3 or later): `subdomainResolver(storage, { baseDomain: 'myapp.com' })`.
+- In `chainResolvers(subdomainResolver(storage), headerResolver(storage))`, an unknown subdomain falls through to the header, which the client controls.
+- `pathResolver` reads `req.url`, which Express shortens under a mount. In `app.use('/:t', router)` it reads the part **after** `/:t`. Use it in `app.use()` without a path.
+- Always check that the signed-in user belongs to `getCurrentTenant()`, not to a value from the URL.
+
 With the path resolver, the tenant stays in the route:
 
 <!-- serve -->

@@ -58,6 +58,9 @@ export const PermissionEngine = {
   ): Promise<boolean> {
     const { tenantId, resourceType, resourceId, required } = opts;
 
+    // An empty value (e.g. `current()?.id` outside a request) must never match "any tenant".
+    if ([tenantId, resourceType, resourceId].some((v) => typeof v !== 'string' || !v)) return false;
+
     // MySQL and SQL Server compare text without case and accents by default. Ids must match exactly.
     const isSame = (s: ResourceShare) => s.resourceType === resourceType && s.resourceId === resourceId;
 

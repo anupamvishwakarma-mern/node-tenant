@@ -30,7 +30,8 @@ Checklist:
 - [ ] Use `adapter.scope()` in every native query with the `tenantId` strategy.
 - [ ] Turn on login for MongoDB, and do not open it to the internet.
 - [ ] Check in your app that the user belongs to the tenant.
-- [ ] Check the type of user input. `{ email: req.body.email }` can contain an object such as `{ $ne: null }`.
+- [ ] Check the type of user input in native queries: `{ email: req.body.email }` can contain an object such as `{ $ne: null }`. `tenant.db()` refuses such values; your own queries do not.
+- [ ] Don't rename the slug of a tenant with its own database (`updateTenant()` refuses it). Deletes are not coordinated between servers: stop the tenant's traffic before you delete it.
 - [ ] Use `null`, not `undefined`, to find documents without a field. `undefined` matches nothing.
 - [ ] Make a backup before `deleteTenant()`.
 

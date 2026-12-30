@@ -55,13 +55,13 @@ import { createTenant } from '@node-tenant/tenant-core';
 import { mongooseStorage } from '@node-tenant/tenant-storage-mongodb';
 
 // The tenant list lives in its own database, on its own connection
-const control = mongoose.createConnection('mongodb://127.0.0.1:27017/tenant_control');
+const control = mongoose.createConnection('mongodb://127.0.0.1:27017/tenant-control');
 const tenant = createTenant({ storage: mongooseStorage(control) });
 
 await tenant.addTenant({ name: 'Acme Corp', slug: 'acme' });
 console.log(control.name, (await tenant.listTenants()).length);
 await control.close();
-// Output: tenant_control 1
+// Output: tenant-control 1
 ```
 
 **What happened here?** The storage waited for the connection, then saved Acme there.
@@ -85,6 +85,7 @@ Pool size is a setting of your own client, for example `maxPoolSize` in the conn
 | `tenant_domains` | `domain` | Yes |
 | `resource_shares` | `resourceType`, `resourceId`, `targetTenantId` | No |
 | `audit_logs` | `tenantId`, `createdAt` | No |
+| `tenants` | `id` (0.2.4+) | Yes |
 
 ```js
 import './db.js';
@@ -111,12 +112,12 @@ import { MongoClient } from 'mongodb';
 import { createMongoStorage } from '@node-tenant/tenant-storage-mongodb';
 
 const client = await new MongoClient('mongodb://127.0.0.1:27017').connect();
-const storage = createMongoStorage(client.db('tenant_control'), { autoIndex: false });
+const storage = createMongoStorage(client.db('tenant-control'), { autoIndex: false });
 await storage.ensureIndexes(); // run this once, in your deploy script
 
-console.log((await client.db('tenant_control').collection('tenants').indexes()).map((index) => index.name));
+console.log((await client.db('tenant-control').collection('tenants').indexes()).map((index) => index.name));
 await client.close();
-// Output: [ '_id_', 'slug_1' ]
+// Output: [ '_id_', 'slug_1', 'id_1' ]
 ```
 
 **What happened here?** The app does not create indexes at runtime. Your deploy script does.
@@ -127,7 +128,7 @@ await client.close();
 
 ### Advanced notes
 
-If old data already has duplicates, the indexes can't be built. The app keeps working and Node prints a warning. Fix the data, then call `ensureIndexes()` to see the exact error.
+Until the unique slug or domain index exists (for example because old data has duplicates), reads work but new tenants, organizations and domains are refused. Node prints a warning. Fix the data, then call `ensureIndexes()` to see the exact error. The package tries again by itself. With 0.2.3 and older, the app kept creating tenants without that protection.
 
 ## Transactions and migrations
 

@@ -1,4 +1,3 @@
-import type { PrismaClient } from '@prisma/client';
 import type {
   StorageAdapter,
   Tenant,
@@ -8,6 +7,23 @@ import type {
   ResourceShare,
   AuditLog,
 } from '@node-tenant/tenant-core';
+import { guardStorage } from '@node-tenant/tenant-core';
+
+/**
+ * The models this adapter uses. Not `PrismaClient` from '@prisma/client': that type does not fit
+ * a client made with $extends(), or one from the `prisma-client` generator.
+ */
+export interface PrismaClientLike {
+  tenant: object;
+  tenantOrganization: object;
+  tenantDomain: object;
+  tenantRelationship: object;
+  resourceShare: object;
+  auditLog: object;
+}
+
+/** What updateTenant() may change. Anything else (id, strategy, nested writes) is ignored. */
+const TENANT_UPDATE_FIELDS = ['name', 'slug', 'status', 'config', 'metadata', 'organizationId'] as const;
 
 function toTenant(raw: any): Tenant {
   return {
@@ -52,8 +68,8 @@ function toOrg(raw: any): Organization {
  *   const storage = createPrismaStorage(prisma);
  *   const manager = new TenantManager({ storage });
  */
-export function createPrismaStorage(prisma: PrismaClient): StorageAdapter {
-  return {
+export function createPrismaStorage(prisma: PrismaClientLike): StorageAdapter {
+  return guardStorage<StorageAdapter>({
     // ── Tenants ──────────────────────────────────────────────────────────────
     async createTenant(data) {
       const raw = await (prisma as any).tenant
@@ -79,11 +95,24 @@ export function createPrismaStorage(prisma: PrismaClient): StorageAdapter {
 
     async getTenantBySlug(slug) {
       const raw = await (prisma as any).tenant.findUnique({ where: { slug } });
-      return raw ? toTenant(raw) : null;
+      // MySQL compares text without case and trailing spaces: a slug must match exactly.
+      return raw && raw.slug === slug ? toTenant(raw) : null;
+    },
+
+    async claimOrganization(tenantId, organizationId) {
+      const r = await (prisma as any).tenant.updateMany({
+        where: { id: tenantId, OR: [{ organizationId: null }, { organizationId }] },
+        data: { organizationId },
+      });
+      return r.count > 0;
     },
 
     async updateTenant(id, data) {
-      const raw = await (prisma as any).tenant.update({ where: { id }, data });
+      const patch: Record<string, unknown> = {};
+      for (const key of TENANT_UPDATE_FIELDS) if (data[key] !== undefined) patch[key] = data[key];
+      const raw = await (prisma as any).tenant
+        .update({ where: { id }, data: patch })
+        .catch(rethrowUnique(`Tenant slug "${data.slug}" already exists`));
       return toTenant(raw);
     },
 
@@ -129,6 +158,7 @@ export function createPrismaStorage(prisma: PrismaClient): StorageAdapter {
     },
 
     async getDomainByHost(host) {
+      if (typeof host !== 'string' || !host) return null;
       return (prisma as any).tenantDomain.findUnique({ where: { domain: host.toLowerCase() } }) as Promise<TenantDomain | null>;
     },
 
@@ -142,6 +172,7 @@ export function createPrismaStorage(prisma: PrismaClient): StorageAdapter {
     },
 
     async getRelationships(tenantId) {
+      if (typeof tenantId !== 'string' || !tenantId) return [];
       return (prisma as any).tenantRelationship.findMany({
         where: {
           OR: [{ sourceTenantId: tenantId }, { targetTenantId: tenantId }],
@@ -159,6 +190,8 @@ export function createPrismaStorage(prisma: PrismaClient): StorageAdapter {
     },
 
     async getResourceShares(filter) {
+      // An empty or non-text value must never mean "any tenant".
+      if (Object.values(filter).some((v) => typeof v !== 'string' || !v)) return [];
       const where: Record<string, unknown> = {};
       if (filter.resourceType) where['resourceType'] = filter.resourceType;
       if (filter.resourceId) where['resourceId'] = filter.resourceId;
@@ -179,11 +212,12 @@ export function createPrismaStorage(prisma: PrismaClient): StorageAdapter {
     },
 
     async listAuditLogs(tenantId, limit = 100) {
+      if (typeof tenantId !== 'string' || !tenantId) return [];
       return (prisma as any).auditLog.findMany({
         where: { tenantId },
         orderBy: { createdAt: 'desc' },
         take: limit,
       }) as Promise<AuditLog[]>;
     },
-  };
+  });
 }

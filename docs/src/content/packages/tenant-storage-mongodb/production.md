@@ -74,19 +74,19 @@ For tests without MongoDB, use [`createMemoryAdapter()`](../tenant-core/producti
 
 ## Performance and limits
 
-**Simple explanation:** The list is read on every request. Keep it fast with an index on `id`.
+**Simple explanation:** The list is read on every request. Since 0.2.4 the package creates an index on `id`. With an older version, or with `autoIndex: false` and no `ensureIndexes()`, add it:
 
 ```js
 import { MongoClient } from 'mongodb';
 
 const client = await new MongoClient('mongodb://127.0.0.1:27017').connect();
-const name = await client.db('tenant_control').collection('tenants').createIndex({ id: 1 }, { unique: true });
+const name = await client.db('tenant-control').collection('tenants').createIndex({ id: 1 }, { unique: true });
 console.log(name);
 await client.close();
 // Output: id_1
 ```
 
-**What happened here?** The middleware reads each tenant by `id`. The package has no index for that field, so we added one.
+**What happened here?** The middleware reads each tenant by `id`. This is the index for that field.
 
 | Limit | Value |
 |---|---|
@@ -97,7 +97,7 @@ TODO: [benchmark numbers — the repository has none]
 
 ### Common Mistakes
 
-- Skipping the `id` index with thousands of tenants. Every request then scans the collection.
+- Using 0.2.3 or older without the `id` index and thousands of tenants. Every request then scans the collection.
 
 ### Advanced notes
 

@@ -1,5 +1,16 @@
 # @node-tenant/tenant-sqlserver
 
+## 0.2.4
+
+### Patch Changes
+
+- **Security:** an existing schema or database is not adopted by a new tenant (new option `adoptExisting`), and another tenant's is never dropped. New ones carry an owner mark.
+- A schema tenant with procedures, functions, types, sequences or synonyms can be deleted.
+- The old `createSQLServerDatabaseAdapter()` refuses `dbo`, `guest`, `sys`, `information_schema` and `db_*` schemas.
+- Connection string options ignore case, and `instanceName`, `domain`, timeouts, pool size and more are passed on. An `encrypt` or `trustServerCertificate` value other than true / false is an error.
+- Updated dependencies
+  - @node-tenant/tenant-core@0.3.3
+
 ## 0.2.3
 
 ### Patch Changes

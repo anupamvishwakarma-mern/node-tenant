@@ -22,6 +22,13 @@ await tenant.close();
 
 **What happened here?** The dangerous name was saved as plain text. The adapter never puts values into the SQL text.
 
+**Schemas and databases (0.2.4+):**
+
+- Each new tenant schema / database is marked with its tenant (extended property `node_tenant_owner`). A marked one is never used or dropped for another tenant, also when two apps share one server.
+- A schema / database that exists without a mark is refused for a new tenant. Set `adoptExisting: true` only if it is really this tenant's.
+- Those made by 0.2.3 and older have no mark until the tenant is used with `ensureTenant()`. If two apps (such as staging and production) may share one, give each its own `dbPrefix` or server, and check before you delete.
+- `deleteTenant()` also drops procedures, functions, types and sequences of the tenant's schema.
+
 Checklist:
 
 - [ ] Add `tenant_id` to every own query with the `tenantId` strategy.

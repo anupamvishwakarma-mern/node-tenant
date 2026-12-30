@@ -41,6 +41,8 @@ Use the model name as in your schema: `exclude: ['Invoice']`.
 |---|---|---|---|
 | `getClient` | `(key, ctx) => PrismaClient` | — | Required for `schema` and `database`. Creates a client for one tenant. |
 | `schemaPrefix` | `string` | — | `'app'` gives the key `app_acme` (`schema` strategy). |
+| `maxClients` | `number` | No limit | 0.3.2+. Keeps this many tenant clients and disconnects the least recently used one. |
+| `allowSlugReuse` | `boolean` | `false` | 0.3.2+. Allow a new tenant with an earlier tenant's slug. Only if you drop its schema / database. |
 | `strategyOverrides` | `Record<tenantId, strategy>` | — | Another strategy for single tenants. |
 
 ```js

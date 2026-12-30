@@ -46,7 +46,7 @@ import { createTenant } from '@node-tenant/tenant-core';
 import { createMongoStorage } from '@node-tenant/tenant-storage-mongodb';
 
 const client = new MongoClient('mongodb://127.0.0.1:27017');
-const storage = createMongoStorage(async () => (await client.connect()).db('tenant_control'));
+const storage = createMongoStorage(async () => (await client.connect()).db('tenant-control'));
 const tenant = createTenant({ storage });
 
 await tenant.addTenant({ name: 'Acme Corp', slug: 'acme' }); // connects here
@@ -80,7 +80,7 @@ The function runs once. Its result is kept.
 import { MONGO_STORAGE_INDEXES } from '@node-tenant/tenant-storage-mongodb';
 
 console.log(MONGO_STORAGE_INDEXES.filter((index) => index.unique).map((index) => index.collection));
-// Output: [ 'tenants', 'tenant_organizations', 'tenant_domains' ]
+// Output: [ 'tenants', 'tenant_organizations', 'tenant_domains', 'tenants' ]
 ```
 
 **What happened here?** Three collections refuse doubles.

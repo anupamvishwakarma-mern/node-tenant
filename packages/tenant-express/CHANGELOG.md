@@ -1,5 +1,13 @@
 # @node-tenant/tenant-express
 
+## 0.1.6
+
+### Patch Changes
+
+- Requires `tenant-core` 0.3.3 (security fixes). An `async` `onNotFound` that rejects now goes to `next(err)` instead of ending the process.
+- Updated dependencies
+  - @node-tenant/tenant-core@0.3.3
+
 ## 0.1.5
 
 ### Patch Changes

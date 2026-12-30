@@ -1,5 +1,19 @@
 # @node-tenant/tenant-mongoose
 
+## 0.3.2
+
+### Patch Changes
+
+- Security fixes.
+
+  - **Mongoose 8.2.0 or later is required** (the plugin and the pool refuse older versions). Before 8.2.0, `bulkWrite()` and, on 7.x, `doc.deleteOne()` were not limited to the current tenant.
+  - `createConnectionPool()`: an unreachable server no longer ends the Node process, the main database is never handed to a tenant, and `deleteData` warns that the pool database stays.
+  - `deleteTenant({ deleteData: true })` skips models on a closed connection instead of failing half way.
+  - `$text` works in aggregations. A dotted or aliased tenant field is refused.
+
+- Updated dependencies
+  - @node-tenant/tenant-core@0.3.3
+
 ## 0.3.1
 
 ### Patch Changes

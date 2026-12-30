@@ -67,10 +67,10 @@ console.log(first.id === second.id);
 | Method | Returns |
 |---|---|
 | `insert(doc)` | The saved document with a new `id` |
-| `find(filter?, { limit?, sort? })` | A list, oldest first by default |
+| `find(filter?, { limit?, sort? })` | A list, oldest first by default. `sort` takes `1` or `-1` and `limit` a number from 0, else it throws (0.3.3+) |
 | `findOne(filter)` | One document or `null` |
 | `update(filter, patch)` | How many documents matched |
-| `delete(filter)` | How many were deleted |
+| `delete(filter)` | How many were deleted. Without a filter it throws (tenant-core 0.3.3+) |
 | `count(filter?)` | A number |
 
 ```js
@@ -124,7 +124,7 @@ Errors: no current tenant, an invalid collection or field name, or a reserved na
 | Method | Returns | Errors |
 |---|---|---|
 | `createTenant(data)` | `Promise<Tenant>` | Invalid or duplicate slug, `OrganizationNotFoundError` |
-| `updateTenant(id, data)` | `Promise<Tenant>` | Invalid slug, `TenantInOtherOrganizationError` |
+| `updateTenant(id, data)` | `Promise<Tenant>` | Invalid slug, `TenantInOtherOrganizationError`, a new slug for a tenant with its own database or schema, another `strategy`, an unknown `status` (0.3.3+) |
 | `deleteTenant(id, { deleteData? })` | `Promise<{ tenantId, deletedDocuments }>` | Not found |
 | `getTenant(id)`, `getTenantBySlug(slug)` | `Promise<Tenant \| null>` | — |
 | `listTenants(filter?)` | `Promise<Tenant[]>` | — |
@@ -185,13 +185,13 @@ Relationship types: `organization`, `collaboration`, `partner`, `marketplace`, `
 | `TenantContextManager.current()` | `TenantContext \| undefined` | — |
 | `TenantContextManager.currentOrThrow()` | `TenantContext` | Throws without a tenant |
 | `TenantContextManager.run(context, fn)` | The result of `fn` | Runs `fn` with this context. Checks nothing |
-| `subdomainResolver(storage)` | A resolver | Text before the first dot |
+| `subdomainResolver(storage, { baseDomain? })` | A resolver | Text before the first dot. With `baseDomain` (0.3.3+), only `<slug>.<baseDomain>` |
 | `domainResolver(storage)` | A resolver | Needs `storage.createDomain()` |
 | `pathResolver(storage, position = 1)` | A resolver | — |
 | `headerResolver(storage, headerName = 'x-tenant-id')` | A resolver | Accepts an id or a slug |
 | `chainResolvers(...resolvers)` | A resolver | First match wins |
 | `createHttpTenantMiddleware(manager, resolver, options?)` | Middleware | Same as `tenant.middleware()` |
-| `tenantCacheKey(...parts)` | `string` | Throws without a tenant |
+| `tenantCacheKey(...parts)` | `string` | Throws without a tenant, and for objects, `null` or `undefined` (0.3.3+). `:` inside a part becomes `%3A` |
 
 <!-- run-only -->
 ```js
@@ -279,6 +279,8 @@ Cleaners are global: every `TenantManager` in the process uses them. `TenantMana
 
 Plugin hooks: `onInstall`, `onTenantCreate`, `onTenantUpdate`, `onTenantDelete`, `onTenantResolved`, `onTenantSwitch`.
 
+Since 0.3.3 a hook that fails after a change (`onTenantCreate`, `onTenantUpdate`, `onTenantDelete`) is logged and the call succeeds, because the change is already saved. The tenant context is frozen: code can't change `current().id`.
+
 ```js
 import { TenantEventEmitter } from '@node-tenant/tenant-core';
 
@@ -345,7 +347,7 @@ Do not send `OrgAccessDeniedError.reason` to the client. It can show which tenan
 
 | Group | Methods |
 |---|---|
-| Tenants | `createTenant`, `getTenant`, `getTenantBySlug`, `updateTenant`, `deleteTenant`, `listTenants` |
+| Tenants | `createTenant`, `getTenant`, `getTenantBySlug`, `updateTenant`, `deleteTenant`, `listTenants`, and optional `claimOrganization(tenantId, organizationId)` (0.3.3+) |
 | Organizations | `createOrganization`, `getOrganization`, `updateOrganization`, `deleteOrganization`, `listOrganizations` |
 | Domains | `createDomain`, `getDomainByHost`, `deleteDomain` |
 | Relationships | `createRelationship`, `getRelationships`, `deleteRelationship` |
@@ -396,6 +398,8 @@ Helpers for adapter authors:
 | `assertAdapterSupports(adapter, strategy)` | Throws `UnsupportedStrategyError` |
 | `assertCollectionName(name)`, `assertFieldName(name)` | Check names |
 | `matchesFilter(doc, filter)`, `compareValues(a, b)` | Filter and sort rules |
+| `assertFindOptions(options)` | 0.3.3+. Throws for a `sort` other than `1` / `-1` or a `limit` below 0 |
+| `guardStorage(storage)` | 0.3.3+. Wraps your own `StorageAdapter`: ids and filter values that are not non-empty text never reach it |
 | `ADAPTER_PACKAGES` | The adapters shown in the setup error |
 | `createOrgAccess(manager, options, extra?)`, `assertOrgAccessOptions(options)` | Organization switching without `createTenant()` |
 | `FORGEABLE_TENANT_HEADERS` | Headers that `orgAdminMiddleware()` deletes |

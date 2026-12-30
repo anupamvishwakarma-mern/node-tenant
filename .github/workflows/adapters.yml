@@ -49,3 +49,24 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:adapters
+
+  # The oldest Mongoose that tenant-mongoose allows.
+  mongoose-oldest:
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7
+        ports: ['57017:27017']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @node-tenant/tenant-mongoose add -D mongoose@8.2.0
+      - run: pnpm --filter @node-tenant/tenant-core build
+      - run: pnpm --filter @node-tenant/tenant-mongoose test
+        env:
+          TENANT_TEST_MONGO_URI: mongodb://127.0.0.1:57017

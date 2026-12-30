@@ -22,6 +22,10 @@ await tenant.close();
 
 **What happened here?** The dangerous name was saved as plain text. The adapter never puts values into the SQL text.
 
+**Upgrade to 0.2.4 or later.** With 0.2.3 and `mysql2` 3.16.3 or older, an object passed as an id (from a JSON body) is read as SQL and can change or delete every tenant row.
+
+**Database tenants (0.2.4+):** each database holds the tenant's id in the table `_tenant_owner`. A database that already exists is not used, and another tenant's is never dropped. Still give every environment (production, staging) its own `dbPrefix` or server: databases made before 0.2.4 have no mark until `ensureTenant()` runs for their tenant. `deleteTenant()` waits at most 30 s for an open transaction on the database.
+
 Checklist:
 
 - [ ] Add `tenant_id` to every own query with the `tenantId` strategy.

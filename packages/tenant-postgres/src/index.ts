@@ -25,6 +25,14 @@ export function createPostgresDatabaseAdapter(
 ): DatabaseAdapter {
   const { adminPool, getTenantPool, template = 'template1' } = options;
 
+  /** A schema tenant named `public` or `pg_…` would be, and on delete would drop, a shared schema. */
+  const assertTenantSlug = (tenant: Tenant) => {
+    assertValidTenantSlug(tenant.slug);
+    if (tenant.strategy === 'schema' && (tenant.slug === 'public' || tenant.slug === 'information_schema' || tenant.slug.startsWith('pg_'))) {
+      throw Object.assign(new Error(`[tenant-postgres] "${tenant.slug}" is a PostgreSQL schema, not a tenant's.`), { code: 'TENANT_NAME_RESERVED' });
+    }
+  };
+
   /** One connection for the tenant. The slug must be validated first. */
   async function tenantConnection(tenant: Tenant): Promise<PoolClient> {
     const tenantPool = getTenantPool?.(tenant.slug);
@@ -49,7 +57,7 @@ export function createPostgresDatabaseAdapter(
 
   return {
     async createTenantDatabase(tenant: Tenant): Promise<void> {
-      assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
+      assertTenantSlug(tenant); // never interpolate an unsafe slug into SQL
       if (tenant.strategy === 'schema') {
         await adminPool.query(`CREATE SCHEMA IF NOT EXISTS "${tenant.slug}"`);
       } else if (tenant.strategy === 'database') {
@@ -66,7 +74,7 @@ export function createPostgresDatabaseAdapter(
     },
 
     async deleteTenantDatabase(tenant: Tenant): Promise<void> {
-      assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
+      assertTenantSlug(tenant); // never interpolate an unsafe slug into SQL
       if (tenant.strategy === 'schema') {
         await adminPool.query(`DROP SCHEMA IF EXISTS "${tenant.slug}" CASCADE`);
       } else if (tenant.strategy === 'database') {
@@ -85,12 +93,12 @@ export function createPostgresDatabaseAdapter(
     },
 
     async switchTenant(tenant: Tenant): Promise<PoolClient> {
-      assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
+      assertTenantSlug(tenant); // never interpolate an unsafe slug into SQL
       return tenantConnection(tenant);
     },
 
     async migrateTenant(tenant: Tenant, migrationPath?: string): Promise<void> {
-      assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
+      assertTenantSlug(tenant); // never interpolate an unsafe slug into SQL
       if (!migrationPath) throw new Error('migrationPath is required for PostgreSQL migrations');
 
       const client = await tenantConnection(tenant);
@@ -117,7 +125,7 @@ export function createPostgresDatabaseAdapter(
     },
 
     async seedTenant(tenant: Tenant, seedFn?: (connection: unknown) => Promise<void>): Promise<void> {
-      assertValidTenantSlug(tenant.slug); // never interpolate an unsafe slug into SQL
+      assertTenantSlug(tenant); // never interpolate an unsafe slug into SQL
       if (!seedFn) throw new Error('seedFn is required');
       const client = await tenantConnection(tenant);
       try {

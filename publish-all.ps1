@@ -13,7 +13,7 @@ $ErrorActionPreference = "Continue"
 $Root = $PSScriptRoot
 
 # Only packages that are already on npm are published: the REQUIRED packages (5),
-# the PRISMA packages (2) and the SQL adapters (3) (see process.md §2).
+# the PRISMA packages (2), the SQL adapters (3) and the AI package (beta) (see process.md §2).
 # Keep this list, the root "release" script and the "ignore" list in
 # .changeset/config.json in step: a package that depends on tenant-core must be
 # republished whenever tenant-core gets a new minor version (0.x caret ranges).
@@ -25,13 +25,14 @@ $packages = @(
     "tenant-core",
     "tenant-express",
     "tenant-mongoose",
+    "tenant-storage-mongodb",
     "tenant-mongodb",
     "tenant-postgres",
     "tenant-mysql",
     "tenant-sqlserver",
-    "tenant-storage-mongodb",
     "tenant-storage-prisma",
-    "tenant-prisma"
+    "tenant-prisma",
+    "tenant-ai"
 )
 
 $success = @()
@@ -70,20 +71,24 @@ foreach ($pkg in $packages) {
         Write-Host "   npm will print a link. Open it and approve with your security key." -ForegroundColor Cyan
     }
 
+    # npm refuses a pre-release (0.1.0-beta.x) without a tag. "latest" is what installs get today.
+    $publishArgs = @("publish", "--access", "public", "--no-git-checks")
+    if ($version -match "-") { $publishArgs += @("--tag", "latest") }
+    if ($otp) { $publishArgs += @("--otp", $otp) }
+
     Push-Location $pkgPath
     # Output is NOT captured: npm must be able to show the security-key link and
     # read ENTER from this terminal. Capturing it hid the link and failed with EOTP.
-    if ($otp) {
-        pnpm publish --access public --no-git-checks --otp $otp
-    } else {
-        pnpm publish --access public --no-git-checks
-    }
+    pnpm @publishArgs
     $exitCode = $LASTEXITCODE
     Pop-Location
 
     if ($exitCode -eq 0) {
         Write-Host "   OK: $pkg published successfully`n" -ForegroundColor Green
         $success += $pkg
+        if ($version -match "-beta") {
+            Write-Host "   Also move the beta tag: npm dist-tag add $name@$version beta`n" -ForegroundColor Cyan
+        }
     } else {
         Write-Host "   FAILED: $pkg (see the npm output above)`n" -ForegroundColor Red
         $failed += $pkg

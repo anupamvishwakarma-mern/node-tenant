@@ -114,6 +114,7 @@ export function createSequelizeStorage(sequelize: Sequelize): StorageAdapter {
 
     async createRelationship(data) { return (await TenantRelationship.create(data as any)).toJSON() as any; },
     async getRelationships(tenantId) {
+      if (typeof tenantId !== 'string' || !tenantId) return [];
       const { Op } = await import('sequelize');
       const rows = await TenantRelationship.findAll({ where: { [Op.or]: [{ sourceTenantId: tenantId }, { targetTenantId: tenantId }] } });
       return rows.map((r) => r.toJSON() as any);
@@ -122,6 +123,8 @@ export function createSequelizeStorage(sequelize: Sequelize): StorageAdapter {
 
     async createResourceShare(data) { return (await ResourceShare.create(data as any)).toJSON() as any; },
     async getResourceShares(filter) {
+      // An empty or non-text value must never mean "any tenant".
+      if (Object.values(filter).some((v) => typeof v !== 'string' || !v)) return [];
       const rows = await ResourceShare.findAll({ where: filter as any });
       return rows.map((r) => r.toJSON() as any);
     },
@@ -129,6 +132,7 @@ export function createSequelizeStorage(sequelize: Sequelize): StorageAdapter {
 
     async createAuditLog(data) { return (await AuditLog.create({ ...data as any, createdAt: new Date() })).toJSON() as any; },
     async listAuditLogs(tenantId, limit = 100) {
+      if (typeof tenantId !== 'string' || !tenantId) return [];
       const rows = await AuditLog.findAll({ where: { tenantId }, order: [['createdAt', 'DESC']], limit });
       return rows.map((r) => r.toJSON() as any);
     },
