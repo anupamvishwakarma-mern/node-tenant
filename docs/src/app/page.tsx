@@ -7,6 +7,26 @@ import { tenantJs } from "@/content/snippets";
 import { ComingSoonBadge } from "@/components/ComingSoon";
 import { comingSoon } from "@/content/roadmap";
 import { TenantAiCard } from "@/components/TenantAiCard";
+import { SITE_URL } from "@/content/site";
+
+/** Structured data: tells search engines what this site and the project are. */
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "WebSite", name: "node-tenant", url: SITE_URL },
+    {
+      "@type": "SoftwareSourceCode",
+      name: "node-tenant",
+      description: "Multi-tenancy for Node.js: MongoDB, PostgreSQL, MySQL, SQL Server and Prisma.",
+      url: SITE_URL,
+      codeRepository: "https://github.com/anupamvishwakarma-mern/node-tenant",
+      programmingLanguage: "TypeScript",
+      runtimePlatform: "Node.js",
+      license: "https://opensource.org/licenses/MIT",
+      author: { "@type": "Person", name: "Anupam Vishwakarma" },
+    },
+  ],
+};
 
 const features = [
   {
@@ -50,6 +70,7 @@ const databases = ["MongoDB", "PostgreSQL", "MySQL", "SQL Server", "Prisma"];
 export default function HomePage() {
   return (
     <div className="flex min-h-screen flex-col bg-white">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <SiteHeader />
 
       {/* Hero */}

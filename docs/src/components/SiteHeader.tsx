@@ -6,7 +6,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 w-full border-b border-gray-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
         <Link href="/" className="flex shrink-0 items-center">
-          <Image src="/logo.png" alt="node-tenant logo" width={186} height={62} className="h-auto w-32 sm:w-[186px]" />
+          <Image src="/logo.png" alt="node-tenant logo" width={186} height={62} loading="eager" className="h-auto w-32 sm:w-[186px]" />
         </Link>
         <nav className="flex items-center gap-3 text-sm font-semibold sm:gap-6">
           <Link href="/docs" className="text-gray-700 hover:text-[#087ea4] max-[359px]:hidden">

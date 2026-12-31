@@ -67,6 +67,11 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: securityHeaders },
       {
+        // The link preview picture must load on other sites too.
+        source: "/opengraph-image",
+        headers: [{ key: "Cross-Origin-Resource-Policy", value: "cross-origin" }],
+      },
+      {
         source: "/:path*",
         // GTM preview (Tag Assistant) talks to the window that opened the page, which this header
         // cuts off. Preview links carry ?gtm_debug=…, so leave the header out for them.
