@@ -222,7 +222,7 @@ const options = {
 
 - Returning the same client for every key. Then all tenants share the data.
 - `DATABASE_URL` that already contains `?`. Then add `&schema=` in place of `?schema=`.
-- Expecting `deleteTenant()` to drop the schema. This package does not.
+- Expecting `deleteTenant()` to drop the schema. This package does not. Since tenant-core 0.3.4 the slug of a `schema` / `database` tenant stays taken: drop the schema, then call `tenant.manager.releaseSlug(slug)`.
 
 ### Advanced notes
 

@@ -9,6 +9,7 @@
 |---|---|---|---|
 | `connection` | `string` | — | Connection string. Required. |
 | `dbPrefix` | `string` | `'tenant_'` | Prefix for per-tenant databases: `tenant_acme`. |
+| `tablePrefix` | `string` | — | 0.2.5+. In front of every table the adapter makes: `'nt_'` gives `nt_tenants`, `nt_users`. Use it when your database already has tables with these names. Set it before the first start: changing it later hides the data. |
 | `migrationsFolder` | `string` | — | Folder with `.sql` migration files. |
 | `pool` | object | See below | 0.2.4+. `connectionLimit`, `maxIdle`, `idleTimeout`, `connectTimeout`, `ssl`, for every pool. Tenant pools keep at most 1 idle connection for 10 s. |
 | `adoptExisting` | `boolean` | `false` | 0.2.4+. Use a tenant database that already exists and was not made by this adapter. |

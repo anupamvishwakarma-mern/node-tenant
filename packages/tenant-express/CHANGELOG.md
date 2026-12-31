@@ -1,5 +1,11 @@
 # @node-tenant/tenant-express
 
+## 0.1.7
+
+### Patch Changes
+
+- Requires `tenant-core` 0.3.4. No change to this package's own code.
+
 ## 0.1.6
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @node-tenant/tenant-postgres
 
+## 0.2.5
+
+### Patch Changes
+
+- Connections that can't be opened fail after 30 seconds instead of waiting forever.
+- A migration and its record are saved in one transaction. Files that can't run in one (such as `CREATE INDEX CONCURRENTLY`) run as before.
+- New option `tablePrefix`. A table of yours with the same name (`users`, `audit_logs`, …) now gives a clear error instead of `column does not exist`.
+
 ## 0.2.4
 
 ### Patch Changes

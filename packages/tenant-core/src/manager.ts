@@ -18,7 +18,7 @@ import { TenantEventEmitter } from './events.js';
 import { TenantContextManager } from './context.js';
 import { PermissionEngine } from './permissions.js';
 import { assertValidTenantSlug } from './slug.js';
-import { DELETING, assertNotBeingDeleted } from './deleting.js';
+import { DELETED, DELETING, assertNotBeingDeleted, isDeleted } from './deleting.js';
 import { getTenantDataCleaners, type TenantDataCleaner } from './cleanup.js';
 import {
   OrganizationNotEmptyError,
@@ -43,6 +43,12 @@ export interface DeleteTenantOptions {
    * fails, the tenant record is kept, so you can fix the problem and retry.
    */
   deleteData?: boolean;
+  /**
+   * `schema` / `database` tenants without a database adapter (tenant-prisma, createConnectionPool): the slug
+   * stays reserved after delete, so no new tenant reads the old data. `true` frees it: only if you have
+   * dropped the schema / database.
+   */
+  releaseSlug?: boolean;
 }
 
 export interface DeleteTenantResult {
@@ -106,6 +112,12 @@ export class TenantManager implements TenantManagerInterface {
     assertStatus(data.status);
 
     const existing = await this.storage.getTenantBySlug(data.slug);
+    if (isDeleted(existing)) {
+      throw new Error(
+        `[tenant-core] Tenant slug "${data.slug}" already exists: it belonged to a deleted tenant whose schema / database ` +
+          'may still hold data. Drop that, then call manager.releaseSlug(slug).',
+      );
+    }
     if (existing) {
       throw new Error(`[tenant-core] Tenant slug "${data.slug}" already exists`);
     }
@@ -163,6 +175,8 @@ export class TenantManager implements TenantManagerInterface {
 
   async updateTenant(id: string, data: Partial<Tenant>): Promise<Tenant> {
     if (data.status !== undefined) assertStatus(data.status);
+    // A deleted tenant's record only keeps its slug: nothing may bring it back.
+    if (isDeleted(await this.storage.getTenant(id))) throw new Error(`[tenant-core] Tenant "${id}" not found`);
     if (data.slug !== undefined) {
       assertValidTenantSlug(data.slug);
       // The database / schema is named after the slug. A rename would leave the data behind, and a new
@@ -204,9 +218,16 @@ export class TenantManager implements TenantManagerInterface {
   async deleteTenant(id: string, options: DeleteTenantOptions = {}): Promise<DeleteTenantResult> {
     if (typeof id !== 'string' || !id) throw new Error('[tenant-core] tenantId must be a non-empty string.');
     const tenant = await this.storage.getTenant(id);
-    if (!tenant) throw new Error(`Tenant ${id} not found`);
+    if (!tenant || isDeleted(tenant)) throw new Error(`Tenant ${id} not found`);
 
-    const ownDatabase = this.database && (tenant.strategy === 'database' || tenant.strategy === 'schema');
+    const separate = tenant.strategy === 'database' || tenant.strategy === 'schema';
+    const ownDatabase = this.database && separate;
+    if (ownDatabase && !options.deleteData) {
+      throw new Error(
+        `[tenant-core] Deleting "${tenant.slug}" drops its ${tenant.strategy} with all data. ` +
+          'Pass { deleteData: true } to confirm, or set its status to "inactive" to keep the data.',
+      );
+    }
     if (ownDatabase || options.deleteData) {
       // Stop the tenant first: a request that still writes would create its database again (MongoDB) or
       // leave rows behind.
@@ -243,6 +264,18 @@ export class TenantManager implements TenantManagerInterface {
 
     await this.storage.deleteTenant(id);
 
+    // Without a database adapter the schema / database is not dropped here: keep the slug taken.
+    if (separate && !this.database && !options.releaseSlug) {
+      await this.storage.createTenant({
+        name: tenant.name,
+        slug: tenant.slug,
+        strategy: tenant.strategy,
+        status: 'inactive',
+        config: {},
+        metadata: { [DELETED]: true },
+      });
+    }
+
     // Requests that were already running may have written since then: the adapter deletes its rows once more.
     if (options.deleteData && !ownDatabase) {
       await clean(this.dataCleaners).catch((err: unknown) => {
@@ -258,15 +291,23 @@ export class TenantManager implements TenantManagerInterface {
 
   async getTenant(id: string): Promise<Tenant | null> {
     if (typeof id !== 'string' || !id) return null;
-    return this.storage.getTenant(id);
+    const tenant = await this.storage.getTenant(id);
+    return isDeleted(tenant) ? null : tenant;
   }
 
   async getTenantBySlug(slug: string): Promise<Tenant | null> {
-    return this.storage.getTenantBySlug(slug);
+    const tenant = await this.storage.getTenantBySlug(slug);
+    return isDeleted(tenant) ? null : tenant;
+  }
+
+  /** Free the slug of a deleted tenant. Drop its schema / database first: the next owner would read it. */
+  async releaseSlug(slug: string): Promise<void> {
+    const tenant = await this.storage.getTenantBySlug(slug);
+    if (tenant && isDeleted(tenant)) await this.storage.deleteTenant(tenant.id);
   }
 
   async listTenants(filter?: Partial<Tenant>): Promise<Tenant[]> {
-    return this.storage.listTenants(filter);
+    return (await this.storage.listTenants(filter)).filter((t) => !isDeleted(t));
   }
 
   // ─── Context ────────────────────────────────────────────────────────────────
@@ -283,8 +324,8 @@ export class TenantManager implements TenantManagerInterface {
     // Request JSON can be an object such as { "$regex": "^glob" }, which a database would treat as a query.
     if (typeof tenantIdOrSlug !== 'string' || !tenantIdOrSlug) throw new Error('[tenant-core] runAsTenant() needs a tenant id or slug (text).');
     const tenant =
-      (await this.storage.getTenant(tenantIdOrSlug)) ??
-      (await this.storage.getTenantBySlug(tenantIdOrSlug));
+      (await this.getTenant(tenantIdOrSlug)) ??
+      (await this.getTenantBySlug(tenantIdOrSlug));
 
     if (!tenant) throw new Error(`Tenant "${tenantIdOrSlug}" not found`);
     assertNotBeingDeleted(tenant);
@@ -472,7 +513,7 @@ export class TenantManager implements TenantManagerInterface {
 
   private async requireTenant(id: string): Promise<Tenant> {
     const tenant = typeof id === 'string' && id ? await this.storage.getTenant(id) : null;
-    if (!tenant) throw new Error(`[tenant-core] Tenant "${String(id)}" not found`);
+    if (!tenant || isDeleted(tenant)) throw new Error(`[tenant-core] Tenant "${String(id)}" not found`);
     return tenant;
   }
 

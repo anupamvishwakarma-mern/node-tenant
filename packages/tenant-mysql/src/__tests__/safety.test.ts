@@ -52,7 +52,7 @@ describe.skipIf(!URL_)('real MySQL', { timeout: 60_000 }, () => {
     await two.adapter.deprovision({ ...acme, id: 'someone-else' });
     expect(await admin(`SELECT tenant_id FROM ${PREFIX}acme._tenant_owner`)).toEqual([{ tenant_id: acme.id }]);
 
-    await one.tenant.deleteTenant(acme.id);
+    await one.tenant.deleteTenant(acme.id, { deleteData: true });
     expect(await admin(`SHOW DATABASES LIKE '${PREFIX}acme'`)).toHaveLength(0);
     expect(await admin(`SHOW TABLES FROM ${PREFIX}reports`)).toHaveLength(1);
     await one.adapter.close?.();

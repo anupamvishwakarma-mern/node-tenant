@@ -1,6 +1,6 @@
 {
   "name": "@node-tenant/tenant-mongodb",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "MongoDB adapter for @node-tenant/tenant: createMongoAdapter() (storage + tenant.db() + strategies), plus the manual database-per-tenant adapter",
   "license": "MIT",
   "homepage": "https://node-tenant.com/docs/tenant-mongodb",

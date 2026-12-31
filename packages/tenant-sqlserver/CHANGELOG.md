@@ -1,5 +1,11 @@
 # @node-tenant/tenant-sqlserver
 
+## 0.2.5
+
+### Patch Changes
+
+- New option `tablePrefix`. A table of yours with the same name (`users`, `audit_logs`, …) now gives a clear error instead of `column does not exist`.
+
 ## 0.2.4
 
 ### Patch Changes

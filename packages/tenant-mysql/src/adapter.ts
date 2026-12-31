@@ -2,9 +2,9 @@ import { createHash } from 'node:crypto';
 import mysql from 'mysql2/promise';
 import type { Pool, PoolOptions, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { TenantAdapterOptions, TenantDBAdapter } from '@node-tenant/tenant-core';
-import { createSqlAdapter, assertSafeSqlName, type SqlDialect, type SqlOwner, type SqlResult, type SqlTarget } from '@node-tenant/tenant-core/sql';
+import { createSqlAdapter, prefixControlTables, type SqlTableOptions, assertSafeSqlName, type SqlDialect, type SqlOwner, type SqlResult, type SqlTarget } from '@node-tenant/tenant-core/sql';
 
-export interface MysqlAdapterOptions extends TenantAdapterOptions {
+export interface MysqlAdapterOptions extends TenantAdapterOptions, SqlTableOptions {
   /**
    * mysql2 pool settings. They apply to the main pool and to every tenant pool. Tenant pools keep at most
    * 1 idle connection for 10 s by default, so many tenants don't use up the server's connections.
@@ -158,7 +158,7 @@ export function createMysqlDialect(
     }),
     jsonOrder: (field, dir, next) => ({ sql: `JSON_EXTRACT(\`data\`, ${next()}) ${dir}`, params: [`$.${field}`] }),
 
-    async ensureControlTables() {
+    async ensureControlTables(prefix) {
       const ddl = [
         `CREATE TABLE IF NOT EXISTS \`tenants\` (
           \`id\` VARCHAR(64) PRIMARY KEY, \`name\` TEXT NOT NULL, \`slug\` VARCHAR(64) NOT NULL UNIQUE,
@@ -183,7 +183,7 @@ export function createMysqlDialect(
           \`actor_id\` VARCHAR(255), \`resource_type\` VARCHAR(128), \`resource_id\` VARCHAR(255), \`metadata\` JSON,
           \`created_at\` DATETIME(3) NOT NULL, INDEX \`audit_logs_tenant_idx\` (\`tenant_id\`, \`created_at\`))`,
       ];
-      for (const s of ddl) await main.query(s);
+      for (const s of prefixControlTables(ddl, prefix)) await main.query(s);
     },
     async ensureDataTable(target, name) {
       await poolFor(target).query(

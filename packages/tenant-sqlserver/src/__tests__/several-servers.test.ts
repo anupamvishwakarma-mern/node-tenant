@@ -64,7 +64,7 @@ describe.skipIf(!URL_ENV)('SQL Server: several app servers', () => {
     const [a, b] = [server('schema'), server('schema')];
     await a.ensureTenant({ name: 'S', slug: 'shop' });
     await a.runAsTenant('shop', () => a.db('notes').insert({ n: 1 }));
-    await b.deleteTenant('shop');
+    await b.deleteTenant('shop', { deleteData: true });
     await b.ensureTenant({ name: 'S', slug: 'shop' });
     await a.runAsTenant('shop', async () => {
       await a.db('notes').insert({ n: 2 });

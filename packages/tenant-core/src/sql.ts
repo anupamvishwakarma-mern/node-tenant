@@ -59,7 +59,8 @@ export interface SqlDialect<TConnection = unknown> {
   jsonOrder(field: string, dir: 'ASC' | 'DESC', next: () => string): SqlFragment;
 
   /** Create the tenant-list tables if missing (idempotent). */
-  ensureControlTables(): Promise<void>;
+  /** `prefix` goes in front of the control table names (see prefixControlTables). */
+  ensureControlTables(prefix?: string): Promise<void>;
   /** Create a data-API table (seq, id, tenant_id, data) if missing (idempotent). */
   ensureDataTable(target: SqlTarget, name: string): Promise<void>;
   /** Data-API tables in a target (for deleteData). */
@@ -70,7 +71,11 @@ export interface SqlDialect<TConnection = unknown> {
   createDatabase(name: string, owner?: SqlOwner): Promise<void>;
   dropDatabase(name: string, owner?: SqlOwner): Promise<void>;
   /** Run one migration file's SQL so unqualified table names land in the target. */
-  runMigration(target: SqlTarget, sqlText: string): Promise<void>;
+  /**
+   * Run one migration file. A dialect with transactional DDL also runs `record` in the same transaction
+   * and returns true; otherwise the caller writes the record afterwards.
+   */
+  runMigration(target: SqlTarget, sqlText: string, record?: { sql: string; params: unknown[] }): Promise<boolean | void>;
   /** Create the `_tenant_migrations` table in the target if missing. */
   ensureMigrationsTable(target: SqlTarget): Promise<void>;
   /** A native connection for switchTo(). */
@@ -110,9 +115,9 @@ const TENANT_COLS: Record<string, string> = {
   organizationId: 'organization_id', config: 'config', metadata: 'metadata', createdAt: 'created_at', updatedAt: 'updated_at',
 };
 
-function sqlStorage(d: SqlDialect, ready: () => Promise<void>): StorageAdapter {
+function sqlStorage(d: SqlDialect, ready: () => Promise<void>, prefix: string): StorageAdapter {
   const main: SqlTarget = { kind: 'main' };
-  const t = (name: string) => d.table(main, name);
+  const t = (name: string) => d.table(main, prefix + name);
   const p = (i: number) => d.param(i);
   const q = async (sql: string, params: unknown[] = []) => {
     await ready();
@@ -341,20 +346,93 @@ export interface SqlOwner {
 
 // ─── the adapter ─────────────────────────────────────────────────────────────
 
+/** Options every SQL adapter takes, besides TenantAdapterOptions. */
+export interface SqlTableOptions {
+  /**
+   * Put in front of every table this adapter makes (the tenant list and the `tenant.db()` tables), so they
+   * don't collide with your own: `'nt_'` gives `nt_tenants`, `nt_users`. Set it before the first start:
+   * changing it later hides the existing data. Default: none.
+   */
+  tablePrefix?: string;
+}
+
+/** Add the table prefix to the control tables (and their indexes) in a dialect's DDL. */
+export function prefixControlTables(statements: string[], prefix = ''): string[] {
+  const names = new RegExp(`(["\\x60\\['])(${Object.keys(CONTROL_COLUMNS).join('|')})(?=["\\x60\\]']|_tenant_idx|_lookup_idx)`, 'g');
+  return prefix ? statements.map((s) => s.replace(names, `$1${prefix}$2`)) : statements;
+}
+
+/** The columns each control table must have. A table of the app with the same name lacks some. */
+// _tenant_migrations is made by migrate(), without the prefix.
+const CONTROL_COLUMNS: Record<Exclude<(typeof SQL_CONTROL_TABLES)[number], '_tenant_migrations'>, string[]> = {
+  tenants: ['id', 'name', 'slug', 'strategy', 'status', 'organization_id', 'config', 'metadata', 'created_at', 'updated_at'],
+  tenant_organizations: ['id', 'name', 'slug', 'metadata', 'created_at', 'updated_at'],
+  tenant_domains: ['id', 'tenant_id', 'domain', 'is_primary', 'created_at'],
+  tenant_relationships: ['id', 'source_tenant_id', 'target_tenant_id', 'type', 'metadata', 'created_at'],
+  resource_shares: ['id', 'resource_type', 'resource_id', 'owner_tenant_id', 'target_tenant_id', 'permission', 'expires_at', 'metadata', 'created_at'],
+  audit_logs: ['id', 'tenant_id', 'action', 'actor_id', 'resource_type', 'resource_id', 'metadata', 'created_at'],
+};
+
+/**
+ * Create tables, then check their columns. "CREATE TABLE IF NOT EXISTS" silently keeps a table of the app
+ * with the same name, and everything after it fails with "column does not exist".
+ */
+async function createAndCheck(
+  d: SqlDialect,
+  target: SqlTarget,
+  create: () => Promise<void>,
+  tables: Array<[string, string[]]>,
+): Promise<void> {
+  const check = async () => {
+    for (const [name, columns] of tables) {
+      try {
+        await d.query(target, `SELECT ${columns.map((c) => d.qi(c)).join(', ')} FROM ${d.table(target, name)} WHERE 1 = 0`);
+      } catch (err) {
+        const message = (err as Error).message;
+        if (!/column/i.test(message)) continue; // e.g. the table is not there: not a clash
+        throw Object.assign(
+          new Error(
+            `[${d.packageName}] The table "${name}" already exists and is not node-tenant's (${message}). ` +
+              'Rename your table, or set the tablePrefix option.',
+          ),
+          { code: 'TENANT_TABLE_CONFLICT' },
+        );
+      }
+    }
+  };
+  try {
+    await create();
+  } catch (err) {
+    await check(); // the clearer error, if a table of the app is the cause
+    throw err;
+  }
+  await check();
+}
+
 /** Turn a dialect into a full TenantDBAdapter. */
 export function createSqlAdapter<TConnection>(
   d: SqlDialect<TConnection>,
-  options: Pick<TenantAdapterOptions, 'dbPrefix' | 'migrationsFolder'> = {},
+  options: Pick<TenantAdapterOptions, 'dbPrefix' | 'migrationsFolder'> & SqlTableOptions = {},
 ): TenantDBAdapter<Record<string, unknown>, TConnection> {
   const prefix = options.dbPrefix ?? 'tenant_';
   if (!/^[a-z0-9_]*$/.test(prefix)) throw new Error(`[${d.packageName}] Unsafe dbPrefix ${JSON.stringify(prefix)}`);
 
+  const tables = options.tablePrefix ?? '';
+  if (tables && !/^[a-z][a-z0-9_]{0,29}$/.test(tables)) {
+    throw new Error(`[${d.packageName}] Unsafe tablePrefix ${JSON.stringify(tables)} (a-z, 0-9, _; start with a letter; max 30).`);
+  }
+
   let controlReady: Promise<void> | undefined;
   const ready = () => {
-    controlReady ??= d.ensureControlTables().catch((err) => { controlReady = undefined; throw err; });
+    controlReady ??= createAndCheck(
+      d,
+      { kind: 'main' },
+      () => d.ensureControlTables(tables),
+      Object.entries(CONTROL_COLUMNS).map(([name, columns]): [string, string[]] => [tables + name, columns]),
+    ).catch((err) => { controlReady = undefined; throw err; });
     return controlReady;
   };
-  const storage = sqlStorage(d, ready);
+  const storage = sqlStorage(d, ready, tables);
   const reserved = new Set<string>(SQL_CONTROL_TABLES);
 
   const targetFor = (t: Pick<TenantContext, 'strategy' | 'slug'>): SqlTarget => {
@@ -368,7 +446,8 @@ export function createSqlAdapter<TConnection>(
     const key = tableKey(target, name);
     let pr = ensured.get(key);
     if (!pr) {
-      pr = d.ensureDataTable(target, name).catch((err) => { ensured.delete(key); throw err; });
+      pr = createAndCheck(d, target, () => d.ensureDataTable(target, name), [[name, ['seq', 'id', 'tenant_id', 'data']]])
+        .catch((err) => { ensured.delete(key); throw err; });
       ensured.set(key, pr);
     }
     return pr;
@@ -456,14 +535,15 @@ export function createSqlAdapter<TConnection>(
 
     collection<T extends object>(name: string, getContext: () => TenantContext): TenantCollection<T> {
       assertCollectionName(name);
+      assertCollectionName(tables + name); // together they must still be a valid table name
       if (reserved.has(name)) throw new Error(`[${d.packageName}] "${name}" is reserved for the tenant list.`);
       const prep = async () => {
         const ctx = getContext();
         if (gone.has(ctx.id)) throw new Error(`[${d.packageName}] Tenant "${ctx.slug}" was deleted.`);
         const target = targetFor(ctx);
         await ready();
-        await ensureTable(target, name);
-        return { ctx, target, table: d.table(target, name) };
+        await ensureTable(target, tables + name);
+        return { ctx, target, table: d.table(target, tables + name) };
       };
       type Prepared = Awaited<ReturnType<typeof prep>>;
       const run = async <R>(fn: (p: Prepared) => Promise<R>): Promise<R> => {
@@ -472,7 +552,7 @@ export function createSqlAdapter<TConnection>(
           return await fn(p);
         } catch (err) {
           if (!d.isMissingTable?.(err)) throw err;
-          ensured.delete(tableKey(p.target, name)); // create the table again, then try once more
+          ensured.delete(tableKey(p.target, tables + name)); // create the table again, then try once more
           return fn(await prep());
         }
       };
@@ -567,7 +647,7 @@ export function createSqlAdapter<TConnection>(
       const main: SqlTarget = { kind: 'main' };
       let total = 0;
       for (const name of await d.listDataTables(main)) {
-        if (reserved.has(name)) continue;
+        if (!name.startsWith(tables) || reserved.has(name.slice(tables.length))) continue;
         total += (await d.query(main, `DELETE FROM ${d.table(main, name)} WHERE ${d.qi('tenant_id')} = ${d.param(1)}`, [tenant.id])).affected;
       }
       return total;
@@ -584,12 +664,12 @@ export function createSqlAdapter<TConnection>(
         const done = new Set(doneRows.map((r) => String(r['name'])));
         for (const file of files) {
           if (done.has(file)) continue;
-          await d.runMigration(target, await readFile(join(dir, file), 'utf8'));
-          await d.query(
-            target,
-            `INSERT INTO ${d.table(target, '_tenant_migrations')} (${d.qi('name')}, ${d.qi('applied_at')}) VALUES (${d.param(1)}, ${d.param(2)})`,
-            [file, new Date()],
-          );
+          const record = {
+            sql: `INSERT INTO ${d.table(target, '_tenant_migrations')} (${d.qi('name')}, ${d.qi('applied_at')}) VALUES (${d.param(1)}, ${d.param(2)})`,
+            params: [file, new Date()],
+          };
+          const recorded = await d.runMigration(target, await readFile(join(dir, file), 'utf8'), record);
+          if (!recorded) await d.query(target, record.sql, record.params);
         }
       };
       // One at a time: here, and between servers. Otherwise two of them run the same file twice.

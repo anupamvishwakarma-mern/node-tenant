@@ -1,5 +1,14 @@
 # @node-tenant/tenant-mongoose
 
+## 0.3.3
+
+### Patch Changes
+
+- `deleteData` drops the pool's database of a `database` tenant.
+- A closed connection fails the delete (before anything is deleted) instead of being skipped.
+- `maxConnections` pool option; idle sockets close after 60 seconds.
+- Requires `tenant-core` 0.3.4.
+
 ## 0.3.2
 
 ### Patch Changes

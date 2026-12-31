@@ -457,7 +457,7 @@ export function defineAdapterContractTests(t: ContractTestApi, o: AdapterContrac
         expect((await tenant.runAsTenant(s1.slug, () => notes().find())).map((d) => d.text)).toEqual(['one']);
         expect((await tenant.runAsTenant(s2.slug, () => notes().find())).map((d) => d.text)).toEqual(['two']);
         expect(await adapter.switchTo(s1)).toBeTruthy();
-        await tenant.deleteTenant(s1.id);
+        await tenant.deleteTenant(s1.id, { deleteData: true });
         // re-created with the same slug → a fresh, empty schema / database
         const again = await add(`${strategy}_1`, strategy);
         expect(await tenant.runAsTenant(again.slug, () => notes().count())).toBe(0);
@@ -496,7 +496,7 @@ export function defineAdapterContractTests(t: ContractTestApi, o: AdapterContrac
     // ── delete ──
     it('delete tenant → get returns null', async () => {
       const bye = await add('bye');
-      await tenant.deleteTenant(bye.id);
+      await tenant.deleteTenant(bye.id, { deleteData: true });
       expect(await tenant.getTenant(bye.id)).toBeNull();
       expect(await tenant.getTenant(slug('bye'))).toBeNull();
     }, timeout);
@@ -527,7 +527,7 @@ export function defineAdapterContractTests(t: ContractTestApi, o: AdapterContrac
           const old = await add(`again_${strategy}`, strategy);
           if (!(await other.getTenant(old.id))) return; // an in-memory adapter: every instance is its own world
           await other.runAsTenant(old.slug, () => other.db('again_notes').insert({ old: true }));
-          await tenant.deleteTenant(old.id);
+          await tenant.deleteTenant(old.id, { deleteData: true });
           const fresh = await add(`again_${strategy}`, strategy);
           await other.runAsTenant(fresh.slug, () => other.db('again_notes').insert({ old: false }));
           expect(await tenant.runAsTenant(fresh.slug, () => tenant.db('again_notes').find())).toHaveLength(1);
@@ -572,7 +572,7 @@ export function defineAdapterContractTests(t: ContractTestApi, o: AdapterContrac
       const canRead = () => tenant.manager.canAccessResource({ tenantId: stays.id, resourceType: 'doc', resourceId: slug('d'), required: 'read' });
       expect(await canRead()).toBe(true);
 
-      await tenant.deleteTenant(gone.id);
+      await tenant.deleteTenant(gone.id, { deleteData: true });
       expect(await canRead()).toBe(false);
       expect(await tenant.manager.getRelationships(stays.id)).toEqual([]);
       await tenant.storage.createDomain({ tenantId: stays.id, domain: host, isPrimary: true }); // free again

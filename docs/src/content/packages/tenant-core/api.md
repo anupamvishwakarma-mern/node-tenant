@@ -37,7 +37,7 @@ console.log(first.id === second.id);
 | `tenant.ensureTenant(input)` | `Promise<Tenant>` | Returns the existing tenant if the slug exists |
 | `tenant.getTenant(idOrSlug)` | `Promise<Tenant \| null>` | — |
 | `tenant.listTenants(filter?)` | `Promise<Tenant[]>` | Example filter: `{ status: 'active' }` |
-| `tenant.deleteTenant(idOrSlug, { deleteData? })` | `Promise<{ tenantId, deletedDocuments }>` | Throws if not found. [Can drop a database](concepts.md#tenant-lifecycle) |
+| `tenant.deleteTenant(idOrSlug, { deleteData?, releaseSlug? })` | `Promise<{ tenantId, deletedDocuments }>` | Throws if not found. 0.3.4+: dropping a database needs `deleteData: true`. [More](concepts.md#tenant-lifecycle) |
 | `tenant.runAsTenant(idOrSlug, fn)` | `Promise` with the result of `fn` | Throws if not found. Does not check the status |
 | `tenant.current()` | `TenantContext \| undefined` | — |
 | `tenant.currentOrThrow()` | `TenantContext` | Throws without a tenant |
@@ -125,7 +125,8 @@ Errors: no current tenant, an invalid collection or field name, or a reserved na
 |---|---|---|
 | `createTenant(data)` | `Promise<Tenant>` | Invalid or duplicate slug, `OrganizationNotFoundError` |
 | `updateTenant(id, data)` | `Promise<Tenant>` | Invalid slug, `TenantInOtherOrganizationError`, a new slug for a tenant with its own database or schema, another `strategy`, an unknown `status` (0.3.3+) |
-| `deleteTenant(id, { deleteData? })` | `Promise<{ tenantId, deletedDocuments }>` | Not found |
+| `deleteTenant(id, { deleteData?, releaseSlug? })` | `Promise<{ tenantId, deletedDocuments }>` | Not found, or a database would be dropped without `deleteData` |
+| `releaseSlug(slug)` | `Promise<void>` | 0.3.4+. Frees the slug of a deleted `schema` / `database` tenant |
 | `getTenant(id)`, `getTenantBySlug(slug)` | `Promise<Tenant \| null>` | — |
 | `listTenants(filter?)` | `Promise<Tenant[]>` | — |
 | `current`, `currentOrThrow()` | The current context | `currentOrThrow()` throws without a tenant |
@@ -397,6 +398,7 @@ Helpers for adapter authors:
 | `isTenantDBAdapter(value)` | Is this an adapter? |
 | `assertAdapterSupports(adapter, strategy)` | Throws `UnsupportedStrategyError` |
 | `assertCollectionName(name)`, `assertFieldName(name)` | Check names |
+| `prefixControlTables(statements, prefix)` (`/sql`) | 0.3.4+. Puts `tablePrefix` in front of the control tables in a dialect's DDL |
 | `matchesFilter(doc, filter)`, `compareValues(a, b)` | Filter and sort rules |
 | `assertFindOptions(options)` | 0.3.3+. Throws for a `sort` other than `1` / `-1` or a `limit` below 0 |
 | `guardStorage(storage)` | 0.3.3+. Wraps your own `StorageAdapter`: ids and filter values that are not non-empty text never reach it |

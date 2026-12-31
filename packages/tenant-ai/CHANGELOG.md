@@ -3,6 +3,12 @@
 > Renamed from `@node-tenant/tenant-ai` on 2026-12-10 (never published under the old name).
 > No version was published before `0.1.0-beta.0`. The `0.1.1` entry that was here only recorded a tenant-core update inside the repo, so it is removed.
 
+## 0.1.0-beta.4
+
+- More names are hidden by default: MFA/TOTP, tax and national ids, licence, recovery and backup codes, security questions. Use `unhide` if you need one.
+- A field name in `rowFilters` that does not exist is now an error.
+- Requires `tenant-core` 0.3.4. No change to this package's own code.
+
 ## 0.1.0-beta.3
 
 - Requires `tenant-core` 0.3.3 (security fixes). No change to the AI package's own code.

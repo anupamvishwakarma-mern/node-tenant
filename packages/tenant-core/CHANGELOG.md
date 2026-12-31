@@ -1,5 +1,15 @@
 # @node-tenant/tenant-core
 
+## 0.3.4
+
+### Patch Changes
+
+- Deleting a `schema` / `database` tenant with a database adapter needs `deleteData: true`.
+- Without a database adapter, the slug of a deleted `schema` / `database` tenant stays taken until `releaseSlug()`.
+- `createTenant({ baseDomain })` for the subdomain resolver; `pathResolver` reads `originalUrl`.
+- SQL adapters: new option `tablePrefix`, and a clear error when a table of the app has the name of one of theirs.
+- A dialect can save a migration and its record in one transaction (`runMigration(target, sql, record)`); `ensureControlTables(prefix)` and `prefixControlTables()` are new.
+
 ## 0.3.3
 
 ### Patch Changes

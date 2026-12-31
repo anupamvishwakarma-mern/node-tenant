@@ -13,6 +13,7 @@ export interface SemanticOptions {
   unhide?: string[];
   redact?: string[] | Record<string, RedactStrategy>;
   permissions?: Record<string, Permission>;
+  rowFilters?: Record<string, Record<string, unknown>>;
 }
 
 /**
@@ -87,6 +88,22 @@ export function buildSemanticModel(entities: DiscoveredEntity[], options: Semant
     if (!Array.isArray(list) || list.length === 0) throw new TenantAIError('CONFIG', `onlyFields.${model} must be a non-empty list of fields.`);
     for (const f of list) requireField(byName, model, f, 'onlyFields');
     allowed.set(model, new Set(list));
+  }
+  // A typo such as `deletdAt: null` matches every row, so soft-deleted rows would show.
+  const checkFilter = (model: string, filter: unknown): void => {
+    if (!filter || typeof filter !== 'object') return;
+    for (const [key, value] of Object.entries(filter)) {
+      if (['AND', 'OR', 'NOT', '$and', '$or', '$nor'].includes(key)) {
+        for (const part of Array.isArray(value) ? value : [value]) checkFilter(model, part);
+        continue;
+      }
+      const e = byName.get(model)!;
+      const known = (name: string) => name === 'id' || name === '_id' || e.fields.some((f) => f.name === name) || e.relations.some((r) => r.name === name);
+      if (!known(key) && !known(key.split('.')[0]!)) throw new TenantAIError('CONFIG', `rowFilters: '${model}.${key}' does not exist.`);
+    }
+  };
+  for (const [model, filter] of Object.entries(options.rowFilters ?? {})) {
+    if (byName.has(model)) checkFilter(model, filter);
   }
   // Show a field the name check hides (e.g. 'Employee.salary'). Never the tenant field or ORM-hidden fields.
   const unhidden = new Set<string>();

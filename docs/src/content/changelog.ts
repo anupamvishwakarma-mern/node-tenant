@@ -18,6 +18,35 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    id: "2026-12-31-sql-tables",
+    date: "31 December 2026",
+    title: "Migrations and your own tables",
+    versions: [
+      ["tenant-core", "0.3.4"],
+      ["tenant-postgres", "0.2.5"],
+      ["tenant-mysql", "0.2.5"],
+      ["tenant-sqlserver", "0.2.5"],
+      ["tenant-express", "0.1.7"],
+      ["tenant-mongoose", "0.3.3"],
+      ["tenant-mongodb", "0.2.5"],
+      ["tenant-storage-mongodb", "0.2.5"],
+      ["tenant-storage-prisma", "0.2.5"],
+      ["tenant-prisma", "0.3.3"],
+      ["tenant-ai", "0.1.0-beta.4"],
+    ],
+    added: [
+      "PostgreSQL, MySQL and SQL Server adapters have a `tablePrefix` option, so their tables don't collide with yours.",
+      "`createTenant({ baseDomain })`, `releaseSlug()`, and a `maxConnections` option for `createConnectionPool`.",
+    ],
+    fixed: [
+      "tenant-postgres: a migration and its record are saved together, so a failed run can simply be repeated.",
+      "A table of your own with the same name as one of ours now gives a clear error.",
+      "Up to tenant-core 0.3.3: the slug of a deleted schema / database tenant could be given to a new tenant while the old data was still there.",
+      "`pathResolver` under a mounted router, typos in AI `rowFilters`, and more sensitive field names.",
+    ],
+    update: ["`npm install @node-tenant/tenant-core@latest` and your adapter. Deleting a tenant with its own database now needs `deleteData: true`.", "Set `tablePrefix` only on a new install: changing it later hides existing data."],
+  },
+  {
     id: "2026-12-30-isolation",
     date: "30 December 2026",
     title: "Security fixes for tenant isolation",

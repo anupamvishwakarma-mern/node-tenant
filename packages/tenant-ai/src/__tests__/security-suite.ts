@@ -689,6 +689,7 @@ export function defineSecuritySuite(
       expect(items).toContain('Amit');
       expect(items).not.toContain('Rahul');
       expect(() => make({ rowFilters: { Nope: { a: 1 } } })).toThrow(/rowFilters/);
+      expect(() => make({ rowFilters: { User: { deletdAt: null } } })).toThrow(/does not exist/); // a typo would hide nothing
     });
 
     it('detectPII: partial matches on text are refused, so a masked value cannot be rebuilt', async () => {
