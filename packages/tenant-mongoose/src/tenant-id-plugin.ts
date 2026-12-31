@@ -31,7 +31,7 @@ type CleanupModel = {
   deleteMany(filter: object): PromiseLike<{ deletedCount?: number }>;
   modelName?: string;
   /** The model's connection. `_closeCalled` is set by close() and cleared when it opens again. */
-  db?: { _closeCalled?: boolean };
+  db?: { _closeCalled?: boolean; _nodeTenantPool?: boolean; models?: Record<string, unknown> };
 };
 const cleanupModels = new Set<CleanupModel>();
 let cleanerRegistered = false;
@@ -51,12 +51,20 @@ function trackForCleanup(schema: Schema): void {
     // Runs inside the deleted tenant's context, so deleteMany({}) is scoped by this plugin.
     registerTenantDataCleaner(async () => {
       let total = 0;
+      // A closed connection can't delete anything. Fail BEFORE deleting, so the tenant stays and can be retried.
       for (const model of cleanupModels) {
-        // A closed connection can't delete anything, and would fail the whole deletion half way.
-        if (model.db?._closeCalled) {
-          console.warn(`[tenant-mongoose] deleteData skipped model "${model.modelName}": its connection is closed.`);
+        if (!model.db?._closeCalled) continue;
+        // Closed by the pool, or the model was removed with deleteModel(): nothing left to do with it.
+        if (model.db._nodeTenantPool || (model.modelName && model.db.models && !(model.modelName in model.db.models))) {
+          cleanupModels.delete(model);
           continue;
         }
+        throw new Error(
+          `[tenant-mongoose] deleteData: the connection of model "${model.modelName}" is closed, so its documents ` +
+            "can't be deleted. Open it again, or remove the model with connection.deleteModel(name), then retry.",
+        );
+      }
+      for (const model of cleanupModels) {
         const res = await model.deleteMany({});
         total += res?.deletedCount ?? 0;
       }

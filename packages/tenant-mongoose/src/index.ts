@@ -54,30 +54,35 @@ export function createConnectionPool(
   baseUri: string,
   dbPrefix = 'tenant_',
   connectOptions: ConnectOptions = {},
+  /** `maxConnections`: keep at most this many; the least recently used one is closed. Default: no limit. */
+  poolOptions: { maxConnections?: number } = {},
 ): ConnectionFactory {
   assertMongooseVersion(mongoose.version);
   const cache = new Map<string, Connection>();
   const mainDb = /^mongodb(?:\+srv)?:\/\/[^/]+\/([^?]+)/.exec(baseUri)?.[1];
 
-  // The pool can't drop databases for you: say so instead of reporting a silent "0 deleted".
-  registerTenantDataCleaner((tenant) => {
-    if (tenant.strategy === 'database' && cache.has(tenant.slug)) {
-      console.warn(
-        `[tenant-mongoose] deleteData does not drop the pool database "${dbPrefix}${tenant.slug}". ` +
-          'Drop it yourself (or use @node-tenant/tenant-mongodb) before the slug is used again.',
-      );
-    }
+  const isReserved = (dbName: string) =>
+    dbName.toLowerCase() === mainDb?.toLowerCase() || ['admin', 'local', 'config'].includes(dbName);
+
+  // deleteData drops the tenant's database: without it, the next tenant with this slug would read it.
+  registerTenantDataCleaner(async (tenant) => {
+    if (tenant.strategy !== 'database' || isReserved(`${dbPrefix}${tenant.slug}`)) return;
+    const conn = factory(tenant.slug);
+    await conn.asPromise();
+    await conn.dropDatabase();
   });
 
-  return (slug: string) => {
+  const factory = (slug: string): Connection => {
     assertValidTenantSlug(slug);
     let conn = cache.get(slug);
     if (!conn) {
       const dbName = `${dbPrefix}${slug}`;
-      if (dbName.toLowerCase() === mainDb?.toLowerCase() || ['admin', 'local', 'config'].includes(dbName)) {
+      if (isReserved(dbName)) {
         throw new Error(`[tenant-mongoose] The database "${dbName}" is not a tenant's. Use another slug or dbPrefix.`);
       }
-      const created = mongoose.createConnection(baseUri, { ...connectOptions, dbName });
+      // Idle sockets close after a minute; maxConnections also closes whole connections.
+      const created = mongoose.createConnection(baseUri, { maxIdleTimeMS: 60_000, ...connectOptions, dbName });
+      (created as unknown as { _nodeTenantPool?: boolean })._nodeTenantPool = true;
       // Without this handler an unreachable server ends the Node process. Queries still get their error,
       // and the next call connects again.
       created.asPromise?.().catch((err: unknown) => {
@@ -85,9 +90,18 @@ export function createConnectionPool(
         console.error(`[tenant-mongoose] Could not connect to "${dbName}": ${(err as Error).message}`);
         void created.close().catch(() => undefined);
       });
-      cache.set(slug, created);
       conn = created;
+    } else {
+      cache.delete(slug); // set again below: the Map's order is the order of last use
+    }
+    cache.set(slug, conn);
+    const max = poolOptions.maxConnections;
+    while (max && cache.size > Math.max(1, max)) {
+      const [oldSlug, old] = cache.entries().next().value as [string, Connection];
+      cache.delete(oldSlug);
+      void old.close().catch(() => undefined); // close() lets running operations finish
     }
     return conn;
   };
+  return factory;
 }

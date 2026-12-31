@@ -201,6 +201,7 @@ await tenant.close();
 - `migrateAll()` stops at the first error. Tenants before it are done. Fix the file and run it again.
 - If a statement in a file fails, PostgreSQL undoes the whole file. This is not true for files that contain their own `COMMIT`.
 - `CREATE INDEX CONCURRENTLY` needs a file of its own, with one statement.
+- Since 0.2.5 a file and its record in `_tenant_migrations` are saved in one transaction: a failed run saves nothing and can be repeated. A file that can't run in a transaction is saved first and recorded afterwards.
 - There are no "down" migrations. To undo something, write a new file.
 
 ## Transactions

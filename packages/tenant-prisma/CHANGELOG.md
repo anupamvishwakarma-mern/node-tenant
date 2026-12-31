@@ -1,5 +1,11 @@
 # @node-tenant/tenant-prisma
 
+## 0.3.3
+
+### Patch Changes
+
+- Requires `tenant-core` 0.3.4. No change to this package's own code.
+
 ## 0.3.2
 
 ### Patch Changes

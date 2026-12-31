@@ -2,12 +2,12 @@ import pg from 'pg';
 import type { Pool, PoolClient } from 'pg';
 export type { Pool as PostgresPool };
 import type { TenantAdapterOptions, TenantDBAdapter } from '@node-tenant/tenant-core';
-import { createSqlAdapter, assertSafeSqlName, type SqlDialect, type SqlOwner, type SqlTarget } from '@node-tenant/tenant-core/sql';
+import { createSqlAdapter, prefixControlTables, type SqlTableOptions, assertSafeSqlName, type SqlDialect, type SqlOwner, type SqlTarget } from '@node-tenant/tenant-core/sql';
 
 
 const DDL_LOCK = 'node_tenant_ddl';
 
-export interface PostgresAdapterOptions extends TenantAdapterOptions {
+export interface PostgresAdapterOptions extends TenantAdapterOptions, SqlTableOptions {
   /** pg pool settings, for the main pool and every tenant pool (each has its own `max`). */
   pool?: Pick<pg.PoolConfig, 'max' | 'connectionTimeoutMillis' | 'idleTimeoutMillis' | 'ssl' | 'statement_timeout'>;
   /** schema strategy: a schema for extensions (e.g. citext), added to each tenant's search_path. Not `public`. */
@@ -96,6 +96,8 @@ export function createPostgresDialect(
   connection: string,
   settings: Pick<PostgresAdapterOptions, 'pool' | 'extensionsSchema' | 'adoptExisting'> = {},
 ): SqlDialect<Pool> {
+  // Without a limit a server that accepts but never answers leaves requests waiting forever.
+  settings = { ...settings, pool: { connectionTimeoutMillis: 30_000, ...settings.pool } };
   const extensions = settings.extensionsSchema && assertSafeSqlName(settings.extensionsSchema);
   if (extensions === 'public') throw new Error('[tenant-postgres] extensionsSchema can\'t be "public": tenants would see its tables.');
   const main = newPool({ ...settings.pool, connectionString: connection });
@@ -244,8 +246,8 @@ export function createPostgresDialect(
     }),
     jsonOrder: (field, dir, next) => ({ sql: `"data" -> ${next()} ${dir}`, params: [field] }),
 
-    ensureControlTables: () =>
-      ddl({ kind: 'main' }, [
+    ensureControlTables: (prefix) =>
+      ddl({ kind: 'main' }, prefixControlTables([
         `CREATE TABLE IF NOT EXISTS "tenants" (
           "id" VARCHAR(64) PRIMARY KEY, "name" TEXT NOT NULL, "slug" VARCHAR(64) NOT NULL UNIQUE,
           "strategy" VARCHAR(16) NOT NULL, "status" VARCHAR(16) NOT NULL, "organization_id" VARCHAR(64),
@@ -269,7 +271,7 @@ export function createPostgresDialect(
           "created_at" TIMESTAMPTZ NOT NULL)`,
         `CREATE INDEX IF NOT EXISTS "audit_logs_tenant_idx" ON "audit_logs" ("tenant_id", "created_at")`,
         `CREATE INDEX IF NOT EXISTS "resource_shares_lookup_idx" ON "resource_shares" ("resource_type", "resource_id", "target_tenant_id")`,
-      ]),
+      ], prefix)),
     ensureDataTable: (target, name) =>
       ddl(target, [
         `CREATE TABLE IF NOT EXISTS ${table(target, name)} (
@@ -311,9 +313,33 @@ export function createPostgresDialect(
       await main.query(`DROP DATABASE IF EXISTS ${qi(name)} WITH (FORCE)`);
     },
 
-    async runMigration(target, sqlText) {
+    async runMigration(target, sqlText, record) {
       // schema: a pool pinned to the tenant's schema, so unqualified names land there
-      await (target.kind === 'schema' ? schemaPool(target.name) : poolFor(target)).query(sqlText);
+      const pool = target.kind === 'schema' ? schemaPool(target.name) : poolFor(target);
+      if (!record) {
+        await pool.query(sqlText);
+        return false;
+      }
+      // The file and its record in one transaction: both are saved, or neither.
+      const client = await pool.connect();
+      let broken = false;
+      try {
+        await client.query('BEGIN');
+        await client.query(sqlText);
+        await client.query('RESET search_path'); // a dump file may have changed it
+        await client.query(record.sql, record.params);
+        await client.query('COMMIT');
+        return true;
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => (broken = true));
+        // CREATE INDEX CONCURRENTLY, VACUUM, COMMIT in a DO block: they can't run inside a transaction.
+        const code = (err as { code?: string }).code;
+        if (code !== '25001' && code !== '2D000') throw err;
+        await client.query(sqlText);
+        return false;
+      } finally {
+        client.release(broken);
+      }
     },
     ensureMigrationsTable: (target) =>
       ddl(target, [

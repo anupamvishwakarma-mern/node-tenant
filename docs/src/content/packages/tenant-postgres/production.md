@@ -64,7 +64,7 @@ const tenant = createTenant({
 const slugs = [`${run}acme`, `${run}globex`];
 
 afterAll(async () => {
-  for (const slug of slugs) await tenant.deleteTenant(slug); // drops their databases
+  for (const slug of slugs) await tenant.deleteTenant(slug, { deleteData: true }); // drops their databases
   await tenant.close();
 });
 
@@ -118,3 +118,8 @@ TODO: [benchmark numbers — the repository has none]
 ### Advanced notes
 
 Reads per request for finding the tenant: [tenant-core: Performance](../tenant-core/production.md#performance-and-limits).
+
+## Connections and pool size
+
+- Since 0.2.5 a connection that can't be opened fails after 30 seconds. Change it with `pool: { connectionTimeoutMillis }`.
+- `database` tenants have one pool each. Keep `active tenants × pool.max × app servers` below the server's `max_connections`. Example: 12 tenants × 3 × 2 servers = 72, under the default 100. If queries fail under load, lower `pool.max` or add PgBouncer.

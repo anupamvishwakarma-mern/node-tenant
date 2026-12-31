@@ -9,6 +9,8 @@
 |---|---|---|
 | `{"error":"Tenant not found"}` (401) | The resolver found no tenant | Check the address or header. Check that the tenant exists. |
 | `{"error":"Tenant is suspended"}` (403) | The tenant is paused | `tenant.manager.updateTenant(id, { status: 'active' })` |
+| `Deleting "..." drops its database with all data` | 0.3.4+ asks you to confirm | `deleteTenant(id, { deleteData: true })` |
+| `slug "..." already exists: it belonged to a deleted tenant` | Its schema / database may still hold data | Drop it, then `tenant.manager.releaseSlug(slug)` |
 | `Tenant "..." is being deleted` | `deleteTenant()` started and did not finish | Call `deleteTenant()` again. |
 | `is not a tenant's. Use another slug or dbPrefix.` | `dbPrefix` + slug is the name of the main database, or of a system database | Choose another slug or `dbPrefix`. |
 | `No tenant context active` | The code runs without a tenant | Put the route after `tenant.middleware()`, or use `tenant.runAsTenant()`. |

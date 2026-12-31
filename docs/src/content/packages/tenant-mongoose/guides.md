@@ -314,7 +314,7 @@ await tenant.runAsTenant('globex', async () => {
 });
 
 await getConnection('globex').close();
-await tenant.deleteTenant('globex'); // clean up the demo: this also drops myapp_globex
+await tenant.deleteTenant('globex', { deleteData: true }); // clean up the demo: this also drops myapp_globex
 await tenant.close();
 // Output: myapp_globex 1
 ```

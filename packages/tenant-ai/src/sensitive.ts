@@ -37,6 +37,18 @@ export const SENSITIVE_TERMS: readonly string[] = [
   'accountno',
   'bankaccount',
   'routingnumber',
+  'mfa',
+  'totp',
+  'taxid',
+  'taxnumber',
+  'gstin',
+  'nationalid',
+  'drivinglicense',
+  'driverlicense',
+  'recoverycode',
+  'backupcode',
+  'securityanswer',
+  'securityquestion',
 ];
 
 /** A word ENDING in one of these is sensitive too: `userpassword`, `clientsecret`, `refreshtoken`. */

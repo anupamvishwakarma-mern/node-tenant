@@ -3,6 +3,8 @@ import type { StorageAdapter, TenantResolverFn, TenantResolutionResult } from '.
 // ─── Built-in resolvers ───────────────────────────────────────────────────────
 
 export type HttpLikeRequest = {
+  /** Express: the URL before a mounted router removed its part. */
+  originalUrl?: string;
   hostname?: string;
   headers?: Record<string, string | string[] | undefined>;
   url?: string;
@@ -58,7 +60,8 @@ export function pathResolver(
   position = 1,
 ): TenantResolverFn<HttpLikeRequest> {
   return async (req) => {
-    const url = req.url ?? req.path ?? '';
+    // originalUrl: in a mounted Express router `url` has lost its first part, which may be the tenant.
+    const url = req.originalUrl ?? req.url ?? req.path ?? '';
     // without the query string: /acme?page=2 is the tenant "acme"
     const segments = (url.split(/[?#]/)[0] ?? '').split('/').filter(Boolean);
     const slug = segments[position - 1];

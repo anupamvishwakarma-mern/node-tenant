@@ -30,7 +30,7 @@ describe.skipIf(!URI)('MongoDB database tenants', () => {
         void tenant.runAsTenant('shop', () => tenant.db('notes').insert({ round })).catch(() => undefined);
       }, 3);
       await new Promise((r) => setTimeout(r, 40));
-      await tenant.deleteTenant('shop');
+      await tenant.deleteTenant('shop', { deleteData: true });
       await new Promise((r) => setTimeout(r, 40));
       clearInterval(timer);
       const { c, r } = await names();

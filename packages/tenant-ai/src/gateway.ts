@@ -244,6 +244,8 @@ export function createTenantAI(options: TenantAIOptions): TenantAI {
     hide: options.hide,
     onlyFields: options.onlyFields,
     unhide: options.unhide,
+    // only where filters work at all: the others get that error below
+    rowFilters: Object.fromEntries(Object.entries(options.rowFilters ?? {}).filter(([m]) => sources.get(m)?.supportsRowFilters)),
     redact: options.redact,
     permissions: options.permissions,
   });

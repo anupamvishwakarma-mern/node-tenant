@@ -9,6 +9,7 @@
 |---|---|---|---|
 | `connection` | `string` | — | Connection string. Required. |
 | `dbPrefix` | `string` | `'tenant_'` | Prefix for per-tenant schemas / databases: `tenant_acme`. |
+| `tablePrefix` | `string` | — | 0.2.5+. In front of every table the adapter makes: `'nt_'` gives `nt_tenants`, `nt_users`. Use it when your database already has tables with these names. Set it before the first start: changing it later hides the data. |
 | `adoptExisting` | `boolean` | `false` | 0.2.4+. Let a new tenant take over a schema / database that has no owner mark. |
 | `migrationsFolder` | `string` | — | Folder with `.sql` migration files. |
 

@@ -37,7 +37,7 @@ describe('connection pool failures', () => {
 });
 
 describe.skipIf(!URI)('real MongoDB', () => {
-  it('$text stays first in an aggregation, and deleteData skips closed connections', async () => {
+  it('$text stays first in an aggregation, and deleteData fails on a closed connection', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const dbName = `safety_${Date.now().toString(36)}`;
     const conn = await mongoose.createConnection(URI!, { dbName }).asPromise();
@@ -56,7 +56,13 @@ describe.skipIf(!URI)('real MongoDB', () => {
     const found = await asTenant('a', () => Note.aggregate([{ $match: { $text: { $search: 'blue' } } }]));
     expect(found).toHaveLength(1);
     const { getTenantDataCleaners } = await import('@node-tenant/tenant-core');
-    for (const clean of getTenantDataCleaners()) await asTenant('a', async () => clean({ id: 'a', slug: 'a', strategy: 'tenantId' } as never));
+    const cleanA = async () => {
+      for (const clean of getTenantDataCleaners()) await asTenant('a', async () => clean({ id: 'a', slug: 'a', strategy: 'tenantId' } as never));
+    };
+    await expect(cleanA()).rejects.toThrow('is closed');
+    expect(await asTenant('a', () => Note.countDocuments())).toBe(1); // nothing deleted yet, so it can be retried
+    closed.deleteModel('TextNote');
+    await cleanA();
     expect(await asTenant('a', () => Note.countDocuments())).toBe(0);
     expect(await asTenant('b', () => Note.countDocuments())).toBe(1);
     await conn.dropDatabase();

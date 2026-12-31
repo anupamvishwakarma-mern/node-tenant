@@ -63,6 +63,12 @@ const getConnection = createConnectionPool(process.env.MONGO_URI, 'myapp_', { ma
 
 `dbPrefix` is not checked. Never build it from user input.
 
+### Deleting and many tenants (0.3.3+)
+
+- `deleteTenant(id, { deleteData: true })` drops the database of a `database` tenant made by the pool.
+- The fourth parameter limits the pool: `createConnectionPool(uri, 'myapp_', {}, { maxConnections: 50 })`. The connection used longest ago is closed, so ask the pool again instead of keeping a model. Idle sockets close after 60 seconds (`maxIdleTimeMS`).
+- `tenantIdPlugin` data is only deleted for models that are imported in the process that deletes. A closed connection now fails the delete, so you can retry.
+
 ## Environment variables
 
 **Simple explanation:** The package reads none. Your `db.js` reads them.

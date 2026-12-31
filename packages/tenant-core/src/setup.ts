@@ -79,6 +79,11 @@ export interface CreateTenantOptions<TRequest = HttpLikeRequest> {
   resolver?: BuiltInResolverName | TenantResolverFn<TRequest>;
   /** Header name used by the `'header'` shortcut. Default: `'x-tenant-id'`. */
   headerName?: string;
+  /**
+   * For `resolver: 'subdomain'`: your own domain, e.g. `'myapp.com'`. Only `<slug>.myapp.com` is a tenant.
+   * Without it the first part of ANY host is read, so `acme.attacker.net` is "acme".
+   */
+  baseDomain?: string;
   /** URL segment used by the `'path'` shortcut (1 = first segment). Default: `1`. */
   pathPosition?: number;
   /** Advanced / manual wiring: database adapter for the `'schema'` / `'database'` strategies. */
@@ -172,7 +177,11 @@ function buildResolver<TRequest>(
       builtIn = headerResolver(storage, options.headerName ?? 'x-tenant-id');
       break;
     case 'subdomain':
-      builtIn = subdomainResolver(storage);
+      // only in production: on localhost any host is fine
+      if (!options.baseDomain && process.env['NODE_ENV'] === 'production') {
+        console.warn("[tenant-core] resolver: 'subdomain' without baseDomain reads any host. Set baseDomain: 'yourdomain.com'.");
+      }
+      builtIn = subdomainResolver(storage, { baseDomain: options.baseDomain });
       break;
     case 'domain':
       builtIn = domainResolver(storage);

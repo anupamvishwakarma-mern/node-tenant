@@ -60,7 +60,7 @@ const tenant = createTenant({
 });
 
 afterAll(async () => {
-  for (const one of await tenant.listTenants()) await tenant.deleteTenant(one.id); // drops their databases
+  for (const one of await tenant.listTenants()) await tenant.deleteTenant(one.id, { deleteData: true }); // drops their databases
   await tenant.close();
 });
 

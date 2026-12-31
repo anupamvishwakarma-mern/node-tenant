@@ -1,9 +1,9 @@
 import sql from 'mssql';
 import type { ConnectionPool, config as MssqlConfig } from 'mssql';
 import type { TenantAdapterOptions, TenantDBAdapter } from '@node-tenant/tenant-core';
-import { createSqlAdapter, assertSafeSqlName, type SqlDialect, type SqlOwner, type SqlResult, type SqlTarget } from '@node-tenant/tenant-core/sql';
+import { createSqlAdapter, prefixControlTables, type SqlTableOptions, assertSafeSqlName, type SqlDialect, type SqlOwner, type SqlResult, type SqlTarget } from '@node-tenant/tenant-core/sql';
 
-export interface SqlServerAdapterOptions extends TenantAdapterOptions {
+export interface SqlServerAdapterOptions extends TenantAdapterOptions, SqlTableOptions {
   /**
    * Let a new tenant take over a schema / database that exists but has no owner mark (made by you, or by
    * 0.2.3 and older). Default: false. A schema / database marked for another tenant is never taken over.
@@ -204,9 +204,9 @@ export function createSqlServerDialect(
       params: [`$.${field}`, `$.${field}`],
     }),
 
-    ensureControlTables: () => {
+    ensureControlTables: (prefix) => {
       const t = (name: string, cols: string) => `IF OBJECT_ID(N'${name}', N'U') IS NULL CREATE TABLE ${qi(name)} (${cols})`;
-      return ddl({ kind: 'main' }, [
+      return ddl({ kind: 'main' }, prefixControlTables([
         t('tenants', `[id] VARCHAR(64) PRIMARY KEY, [name] NVARCHAR(400) NOT NULL, [slug] VARCHAR(64) NOT NULL UNIQUE,
           [strategy] VARCHAR(16) NOT NULL, [status] VARCHAR(16) NOT NULL, [organization_id] VARCHAR(64),
           [config] NVARCHAR(MAX), [metadata] NVARCHAR(MAX), [created_at] DATETIME2(3) NOT NULL, [updated_at] DATETIME2(3) NOT NULL`),
@@ -223,7 +223,7 @@ export function createSqlServerDialect(
           [actor_id] NVARCHAR(255), [resource_type] NVARCHAR(128), [resource_id] NVARCHAR(255), [metadata] NVARCHAR(MAX),
           [created_at] DATETIME2(3) NOT NULL`),
         `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'audit_logs_tenant_idx') CREATE INDEX [audit_logs_tenant_idx] ON [audit_logs] ([tenant_id], [created_at])`,
-      ]);
+      ], prefix));
     },
     ensureDataTable: (target, name) =>
       ddl(target, [

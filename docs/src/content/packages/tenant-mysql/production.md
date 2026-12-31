@@ -62,7 +62,7 @@ const tenant = createTenant({
 const slugs = [`${run}acme`, `${run}globex`];
 
 afterAll(async () => {
-  for (const slug of slugs) await tenant.deleteTenant(slug); // drops their databases
+  for (const slug of slugs) await tenant.deleteTenant(slug, { deleteData: true }); // drops their databases
   await tenant.close();
 });
 

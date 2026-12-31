@@ -260,6 +260,9 @@ await tenant.close();
 - `deleteTenant()` of a `schema` or `database` tenant has three steps. It stops the tenant (status `inactive`), drops the schema or database, then removes the record. Requests get 403 and `runAsTenant()` throws `is being deleted`.
 - If one of these steps fails, the tenant stays `inactive`. Call `deleteTenant()` again. To keep the tenant, set its status to `active` with `manager.updateTenant()`, but only if its data is still there.
 - Stop background jobs of a tenant on your other servers before you delete it. With MongoDB, a write that is already running there can create the database again.
+- Since 0.3.4, deleting a tenant that has its own schema or database (with a database adapter) needs `{ deleteData: true }`.
+- Without a database adapter (tenant-prisma, `createConnectionPool`), nothing drops the schema or database for you. The slug then stays taken, so no new tenant reads the old data. Drop it, then call `tenant.manager.releaseSlug(slug)`.
+- Stop queue jobs and schedulers of a tenant before you delete it. Code that was already running can write rows after the delete.
 - `deleteTenant()` also removes the tenant's domains, shares and relationships. The audit log stays.
 - With `deleteData`, data cleaners run first. If one fails, the tenant record stays and you can try again.
 - MongoDB has no built-in migrations. `tenant.migrate()` prints a reminder there.

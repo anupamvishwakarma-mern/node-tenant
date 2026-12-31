@@ -31,6 +31,7 @@ describe('createConnectionPool (database-per-tenant)', () => {
     const conn = pool('acme') as any;
     expect(createConnection).toHaveBeenCalledWith('mongodb://localhost:27017/?authSource=admin', {
       dbName: 'tenant_acme',
+      maxIdleTimeMS: 60_000,
     });
     expect(conn.dbName).toBe('tenant_acme');
   });

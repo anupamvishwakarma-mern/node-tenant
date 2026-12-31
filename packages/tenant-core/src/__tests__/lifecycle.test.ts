@@ -51,13 +51,13 @@ describe('a database that fails half-way', () => {
       adapter.deprovision = drop;
       throw new Error('connection lost');
     };
-    await expect(tenant.deleteTenant('going')).rejects.toThrow('connection lost');
+    await expect(tenant.deleteTenant('going', { deleteData: true })).rejects.toThrow('connection lost');
     expect(during).toMatch(/is being deleted/);
     await expect(tenant.ensureTenant({ name: 'N', slug: 'going' })).rejects.toThrow(/is being deleted/);
     // the maintainer can also keep it
     await tenant.manager.updateTenant(t.id, { status: 'active' });
     expect(await tenant.runAsTenant('going', async () => 'works')).toBe('works');
-    await tenant.deleteTenant('going');
+    await tenant.deleteTenant('going', { deleteData: true });
     expect(await tenant.getTenant('going')).toBeNull();
   });
 
@@ -72,9 +72,9 @@ describe('a database that fails half-way', () => {
     const tenant = createTenant({ adapter, strategy: 'database' });
     await tenant.addTenant({ name: 'Old', slug: 'shop' });
     failOnce(adapter, 'deprovision', 'connection lost');
-    await expect(tenant.deleteTenant('shop')).rejects.toThrow('connection lost');
+    await expect(tenant.deleteTenant('shop', { deleteData: true })).rejects.toThrow('connection lost');
     await expect(tenant.addTenant({ name: 'New', slug: 'shop' })).rejects.toThrow(/already exists/);
-    await tenant.deleteTenant('shop'); // try again
+    await tenant.deleteTenant('shop', { deleteData: true }); // try again
     expect(await tenant.getTenant('shop')).toBeNull();
   });
 

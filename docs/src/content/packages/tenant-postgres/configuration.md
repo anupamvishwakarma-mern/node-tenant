@@ -9,6 +9,7 @@
 |---|---|---|---|
 | `connection` | `string` | — | Connection string. Required. |
 | `dbPrefix` | `string` | `'tenant_'` | Prefix for per-tenant schemas / databases: `tenant_acme`. |
+| `tablePrefix` | `string` | — | 0.2.5+. In front of every table the adapter makes: `'nt_'` gives `nt_tenants`, `nt_users`. Use it when your database already has tables with these names. Set it before the first start: changing it later hides the data. |
 | `migrationsFolder` | `string` | — | Folder with `.sql` migration files. |
 | `pool` | object | `pg` defaults | 0.2.4+. `max`, `connectionTimeoutMillis`, `idleTimeoutMillis`, `ssl`, `statement_timeout`, for every pool. `max` is per pool: each `schema` / `database` tenant has its own. |
 | `extensionsSchema` | `string` | — | 0.2.4+. A schema for extensions such as `citext`, added to each tenant's `search_path`. Not `public`. |
